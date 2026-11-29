@@ -70,7 +70,10 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
              covers. A halo in the surface colour was tried on top of that and
              measured 1.1:1 against the washes, which is a class that does
              nothing. */
-          className="absolute top-1/2 right-0 h-4 w-3 -translate-y-1/2 rounded bg-comment-ink text-surface opacity-0 group-hover/line:opacity-100 hover:bg-comment-ink/90 hover:text-surface focus-visible:opacity-100"
+          className={cn(
+            "absolute top-1/2 right-0 h-4 w-3 -translate-y-1/2 rounded bg-comment-ink text-surface opacity-0 group-hover/line:opacity-100 hover:bg-comment-ink hover:text-surface focus-visible:opacity-100",
+            line.kind !== "context" && "change-action",
+          )}
           aria-label={named(side, at, span)}
           title="Comment on this line — shift ↑/↓ reaches for more"
           onClick={() => commentary.select.open(side, at)}

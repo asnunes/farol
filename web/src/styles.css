@@ -253,6 +253,21 @@
   --longest-row: calc(var(--gutter) * var(--gutter-count, 1) + (var(--longest-line, 0) + 2) * 1ch);
 }
 
+/* Center the action over the sign in the first character of code, including
+   when a split row wraps. The glyph and its button share the same spot. */
+.ln > .change-action {
+  left: calc(100% + 0.5ch);
+  top: 0.5lh;
+  translate: -50% -50%;
+  font: inherit;
+  z-index: 1;
+}
+
+/* A stacked removal has an empty new-side gutter before its minus sign. */
+.stack-row .ln:has(+ .blank) > .change-action {
+  left: calc(100% + var(--gutter) + 0.5ch);
+}
+
 /* The numbers stay at the left edge while the code scrolls under them, or a
    line read off to the right has no number to comment on. Opaque, in the
    row's own tint, so the code passing under it does not show through. */
