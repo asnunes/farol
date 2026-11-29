@@ -29,8 +29,8 @@ import type { DiffLine, Side } from "@/api";
  *
  * The `+` comes up on the whole line rather than on this cell, which is why the
  * group it answers to is declared by whoever draws the line and not here: the
- * row in unified, one column of it in split. The gutter is four characters wide
- * and the reader's pointer is on the code, so a control that only appeared over
+ * row in unified, one column of it in split. The reader's pointer is usually
+ * on the code, so a control that only appeared over
  * the numbers was a control nobody found. */
 export function LineNumber({ line, side, tint, reach, commentary }: LineNumberProps) {
   const at = numberOn(line, side);
@@ -40,7 +40,7 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
   return (
     <div
       className={cn(
-        "ln relative shrink-0 pr-3 text-right text-ink-muted select-none",
+        "ln relative shrink-0 pr-1 text-right text-ink-muted select-none",
         tint,
         open && "cursor-pointer",
       )}

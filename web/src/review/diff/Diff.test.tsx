@@ -185,7 +185,7 @@ describe("commenting on the diff", () => {
   it.each(["unified", "split"] as const)(
     "raises the plus from the whole line, code included, in %s",
     (view) => {
-      // The gutter is four characters wide and the reader's pointer is on the
+      // The gutter is narrow and the reader's pointer is usually on the
       // code, so a control that only came up over the numbers was a control
       // nobody found. jsdom resolves no `:hover`, so what is checked is the
       // wiring that decides it: the reveal answers to a group, and the element
@@ -653,6 +653,21 @@ describe("pending comments with no thread here", () => {
       el.getAttribute("data-pending") ?? "row",
     );
     expect(drawn).toEqual(["PRRC_file", "row", "row", "PRRC_line"]);
+  });
+});
+
+describe("line number width", () => {
+  it.each([9, 10, 99, 100, 999, 1000])("fits the last displayed line at %i", (number) => {
+    const one = diff();
+    one.lineCount = 2000;
+    const hunk = one.hunks[0];
+    hunk.oldStart = hunk.newStart = number - 1;
+    hunk.lines[0].oldNumber = hunk.lines[0].newNumber = number - 1;
+    hunk.lines[1].newNumber = number;
+
+    const { container } = render(<Diff diff={one} file={file()} view="unified" comments={[]} actions={noComments()} />);
+    const pane = container.querySelector<HTMLElement>(".diff");
+    expect(pane?.style.getPropertyValue("--line-number-width")).toBe(`${String(number).length}ch`);
   });
 });
 
