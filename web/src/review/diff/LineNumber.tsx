@@ -40,7 +40,7 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
   return (
     <div
       className={cn(
-        "ln relative shrink-0 pr-1 text-right text-ink-muted select-none",
+        "ln relative shrink-0 pr-3 text-right text-ink-muted select-none",
         tint,
         open && "cursor-pointer",
       )}
@@ -55,6 +55,7 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
       }
       onMouseEnter={commentary ? () => commentary.select.extend(line) : undefined}
     >
+      {at}
       {open && (
         <Button
           variant="ghost"
@@ -69,7 +70,7 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
              covers. A halo in the surface colour was tried on top of that and
              measured 1.1:1 against the washes, which is a class that does
              nothing. */
-          className="absolute top-1/2 left-1 size-4 -translate-y-1/2 rounded bg-comment-ink text-surface opacity-0 group-hover/line:opacity-100 hover:bg-comment-ink/90 hover:text-surface focus-visible:opacity-100"
+          className="absolute top-1/2 right-0 h-4 w-3 -translate-y-1/2 rounded bg-comment-ink text-surface opacity-0 group-hover/line:opacity-100 hover:bg-comment-ink/90 hover:text-surface focus-visible:opacity-100"
           aria-label={named(side, at, span)}
           title="Comment on this line — shift ↑/↓ reaches for more"
           onClick={() => commentary.select.open(side, at)}
@@ -92,7 +93,6 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
           <Plus className="size-3" strokeWidth={3} aria-hidden="true" />
         </Button>
       )}
-      {at}
     </div>
   );
 }

@@ -194,9 +194,9 @@
   --radius-lg: calc(var(--radius) + 2px);
 }
 
-/* Leave room beside the digits for the comment button and its spacing. */
+/* Four digits and the comment button fit in the same compact column. */
 .diff {
-  --gutter: calc(var(--line-number-width) + 1.75rem);
+  --gutter: max(2.75rem, calc(var(--line-number-width) + 0.75rem));
 }
 
 /* The one thing utilities cannot express: the diff is a two-column grid whose
