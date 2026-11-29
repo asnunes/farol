@@ -16,9 +16,9 @@ export function Status({ waiting }: StatusProps) {
         <WaitingIcon waiting={waiting} />
         {waitingLine(waiting)}
       </p>
-      {/* Beside the words it qualifies: at the far edge it read as belonging
-          to nothing. */}
-      <HarnessMark harness={waiting.on} />
+      {/* At the far edge, under the thread's own actions: beside the words
+          it crowded them. */}
+      <HarnessMark harness={waiting.on} className="ml-auto" />
     </div>
   );
 }
