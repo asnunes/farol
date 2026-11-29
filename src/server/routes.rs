@@ -39,6 +39,7 @@ pub(super) fn review_router(state: Arc<AppState>) -> Router {
         )
         .route("/comments/{id}", delete(threads::close_comment))
         .route("/comments/{id}/send", post(threads::send_comment))
+        .route("/comments/{id}/send-anyway", post(threads::send_anyway))
         .route("/comments/{id}/replies", post(threads::reply_comment))
         .route("/comments/{id}/generate", post(github::generate_pending))
         .route(

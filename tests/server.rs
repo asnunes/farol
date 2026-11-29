@@ -2088,6 +2088,66 @@ fn write_comment(s: &Serving) -> String {
 }
 
 #[test]
+fn the_shared_server_advances_the_review_queue_and_honors_send_anyway() {
+    let inbox = Inbox::new();
+    let env = inbox.env();
+    let s = Serving::from_session(
+        &env.iter()
+            .map(|(k, v)| (*k, v.as_str()))
+            .collect::<Vec<_>>(),
+    );
+    let first = write_comment(&s);
+    let next = write_comment(&s);
+    let urgent = write_comment(&s);
+    for id in [&first, &next, &urgent] {
+        assert_eq!(
+            s.probe("POST", &format!("/api/comments/{id}/send"), None).0,
+            204
+        );
+    }
+    assert!(
+        inbox.next()[1]["message"]["content"]
+            .as_str()
+            .unwrap()
+            .contains(&first)
+    );
+    assert_eq!(
+        s.probe("POST", &format!("/api/comments/{urgent}/send-anyway"), None)
+            .0,
+        204
+    );
+    assert!(
+        inbox.next()[1]["message"]["content"]
+            .as_str()
+            .unwrap()
+            .contains(&urgent)
+    );
+
+    for id in [&first, &urgent] {
+        let answered = s
+            .repo
+            .command(&["thread", "reply", id, "--text", "Done"])
+            .envs(inbox.env())
+            .output()
+            .unwrap();
+        assert!(
+            answered.status.success(),
+            "{}",
+            String::from_utf8_lossy(&answered.stderr)
+        );
+    }
+    // With the fixture's watcher disabled, reopening supplies the comments
+    // notification after both replies have reached disk.
+    s.repo.ok(&["open", "--no-open", "--no-watch"]);
+    assert!(
+        inbox.next()[1]["message"]["content"]
+            .as_str()
+            .unwrap()
+            .contains(&next)
+    );
+}
+
+#[test]
 fn a_sent_comment_arrives_on_the_socket_of_the_session_that_served() {
     let inbox = Inbox::new();
     let env = inbox.env();

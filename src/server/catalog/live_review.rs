@@ -24,9 +24,16 @@ impl LiveReview {
         scope: ReviewScopeInfo,
         prepared: Prepared,
         notices: broadcast::Sender<(String, String)>,
+        runtime: &tokio::runtime::Handle,
     ) -> (Self, ReviewHandle) {
         let session = Arc::new(Session::new(prepared.factory, config, scope));
         let (changes, _) = broadcast::channel(16);
+        let (stop, stopping) = signal::channel(false);
+        runtime.spawn(super::follow_queue::follow_queue(
+            session.clone(),
+            changes.subscribe(),
+            stopping.clone(),
+        ));
         let local = changes.clone();
         let source = id.clone();
         let watcher = watch::spawn(
@@ -39,7 +46,6 @@ impl LiveReview {
             session.changes(),
             prepared.check_head,
         );
-        let (stop, stopping) = signal::channel(false);
         let state = Arc::new(AppState {
             session,
             changes,

@@ -4,4 +4,4 @@
  * Where a handed-over thread is: sent until the agent acknowledges, working
  * after.
  */
-export type StageView = "sent" | "working";
+export type StageView = "queued" | "sent" | "working";

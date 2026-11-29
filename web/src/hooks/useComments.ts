@@ -91,6 +91,8 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     /** Which harness a Send reaches, or null when no session is connected. */
     agent: found.agent,
     send: (id: string) => write(() => api.sendComment(id)),
+    /** A queued thread sent now, ahead of what the agent is still on. */
+    sendAnyway: (id: string) => write(() => api.sendAnyway(id)),
     /** For the pending comments, which reload the same way after a write. */
     write,
   };
@@ -118,6 +120,7 @@ export type DrawnThreadActions = Pick<
   | "removePending"
   | "generate"
   | "send"
+  | "sendAnyway"
   | "reply"
   | "close"
 >;

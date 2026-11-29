@@ -12,6 +12,7 @@ use crate::review_sessions::presentation::ReviewInfo;
 use live_review::LiveReview;
 use owner::Owner;
 
+mod follow_queue;
 mod live_review;
 mod owner;
 

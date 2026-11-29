@@ -52,13 +52,24 @@ impl CommentsView {
         let mut files: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut lenses: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut blocks: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
+        let queue = found.queue();
+        let of = |comment: &Comment| {
+            let mut view = CommentView::of(comment);
+            if let Some(waiting) = view.waiting.as_mut() {
+                waiting.position = queue
+                    .iter()
+                    .position(|queued| queued.id == comment.id)
+                    .map(|at| at as u32 + 1);
+            }
+            view
+        };
         for comment in &found.comments {
             let under = match &comment.about {
                 Subject::Lines(lines) => files.entry(lines.path.clone()),
                 Subject::Lens { lens, target } => lenses.entry(target.key(lens)),
                 Subject::Block { slug } => blocks.entry(slug.to_string()),
             };
-            under.or_default().push(CommentView::of(comment));
+            under.or_default().push(of(comment));
         }
         for here in files
             .values_mut()
@@ -72,7 +83,7 @@ impl CommentsView {
             files,
             lenses,
             blocks,
-            drifted: found.drifted.iter().map(CommentView::of).collect(),
+            drifted: found.drifted.iter().map(of).collect(),
             unreadable: found
                 .unreadable
                 .iter()
@@ -170,6 +181,7 @@ impl CommentView {
                 .map(|waiting| WaitingView {
                     on: waiting.on.clone(),
                     stage: match waiting.stage {
+                        Stage::Queued => StageView::Queued,
                         Stage::Sent => StageView::Sent,
                         Stage::Working => StageView::Working,
                     },
@@ -178,6 +190,7 @@ impl CommentView {
                         Purpose::Pending => PurposeView::Pending,
                     },
                     since: waiting.since.clone(),
+                    position: None,
                 }),
         }
     }
@@ -232,6 +245,9 @@ pub struct WaitingView {
     pub purpose: PurposeView,
     /// Seconds since the epoch.
     pub since: String,
+    /// Where a queued thread stands in the queue, from 1; set where the whole
+    /// list is known.
+    pub position: Option<u32>,
 }
 
 #[derive(Debug, Serialize)]
@@ -274,6 +290,7 @@ pub enum TurnBy {
 #[serde(rename_all = "kebab-case")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum StageView {
+    Queued,
     Sent,
     Working,
 }

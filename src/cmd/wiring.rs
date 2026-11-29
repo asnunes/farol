@@ -11,10 +11,11 @@ use crate::agent::domain::AgentAddress;
 use crate::agent::domain::AgentChannel;
 use crate::agent::infra::{ClaudeSocket, CodexQueue};
 use crate::comments::application::{
-    AcknowledgeThread, AddThread, CheckReadMarks, ChooseMode, CloseThread, CommentReach, Comments,
-    EditPending, GeneratePending, GeneratePullDraft, ListThreads, OpenPullRequest, PublishReview,
-    PullRequestGate, PushBranch, RemovePending, ReplyToThread, ReviewModes, ReviewReadiness,
-    SendComment, ShowPullDraft, SyncReadMarks, WritePending, WritePullDraft,
+    AcknowledgeThread, AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread,
+    CommentReach, Comments, Dispatch, EditPending, GeneratePending, GeneratePullDraft, ListThreads,
+    OpenPullRequest, PublishReview, PullRequestGate, PushBranch, RemovePending, ReplyToThread,
+    ReviewModes, ReviewReadiness, SendAnyway, SendComment, ShowPullDraft, SyncReadMarks,
+    WritePending, WritePullDraft,
 };
 use crate::comments::domain::{
     BranchPusher, Clock, CommentStore, ModeStore, PendingReview, PullDraftStore, PullRequests,
@@ -315,6 +316,14 @@ impl Ports {
 pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
     let shared = Shared::over(ports);
     let agent = serving.agent.as_ref().map(channel);
+    // One per request, over the threads as stored: the queue is the threads.
+    let dispatch = Dispatch::new(
+        shared.comments.clone(),
+        agent.clone(),
+        serving.config.clone(),
+        shared.modes.clone(),
+        ports.pending.clone(),
+    );
     ServerUseCases {
         reading: ReadingCases {
             scope: GetScope::new(shared.scope.clone()),
@@ -330,12 +339,9 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
             list_threads: shared.list_threads,
             reply_to_thread: shared.reply_to_thread,
             close_thread: shared.close_thread,
-            send_comment: SendComment::new(
-                shared.comments.clone(),
-                agent.clone(),
-                serving.config.clone(),
-                shared.modes.clone(),
-            ),
+            send_comment: SendComment::new(dispatch.clone()),
+            send_anyway: SendAnyway::new(shared.comments.clone(), dispatch.clone()),
+            advance_queue: AdvanceQueue::new(dispatch.clone()),
         },
         github: GitHubCases {
             generate_pull_draft: GeneratePullDraft::new(
@@ -344,13 +350,7 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
                 shared.modes.clone(),
                 shared.scope.clone(),
             ),
-            generate_pending: GeneratePending::new(
-                shared.comments.clone(),
-                agent,
-                serving.config,
-                shared.modes.clone(),
-                ports.pending.clone(),
-            ),
+            generate_pending: GeneratePending::new(shared.comments.clone(), dispatch),
             push_branch: PushBranch::new(shared.gate.clone(), ports.pusher.clone()),
             show_pull_draft: ShowPullDraft::new(ports.drafts.clone()),
             open_pull_request: OpenPullRequest::new(

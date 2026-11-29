@@ -1,12 +1,9 @@
-use std::sync::Arc;
-
-use crate::agent::domain::{AgentChannel, AgentError};
-use crate::comments::application::{Comments, ReviewModes, message};
-use crate::comments::domain::{PendingReview, Purpose, RemoteState};
-use crate::config::domain::ConfigRepository;
+use crate::comments::application::{Comments, Dispatch};
+use crate::comments::domain::Purpose;
 use crate::error::Result;
 
-/// Ask the agent to write a thread's comment for the pull request.
+/// Ask the agent to write a thread's comment for the pull request: now if it
+/// is free, or queued behind what it is on.
 ///
 /// The agent writes it back with `farol pending write`, which goes through
 /// `WritePending` like a comment the reviewer typed — so what reaches GitHub is
@@ -14,63 +11,23 @@ use crate::error::Result;
 #[derive(Clone)]
 pub struct GeneratePending {
     comments: Comments,
-    channel: Option<Arc<dyn AgentChannel>>,
-    config: Arc<dyn ConfigRepository>,
-    modes: ReviewModes,
-    publisher: Arc<dyn PendingReview>,
+    dispatch: Dispatch,
 }
 
 impl GeneratePending {
-    pub fn new(
-        comments: Comments,
-        channel: Option<Arc<dyn AgentChannel>>,
-        config: Arc<dyn ConfigRepository>,
-        modes: ReviewModes,
-        publisher: Arc<dyn PendingReview>,
-    ) -> Self {
-        Self {
-            comments,
-            channel,
-            config,
-            modes,
-            publisher,
-        }
+    pub fn new(comments: Comments, dispatch: Dispatch) -> Self {
+        Self { comments, dispatch }
     }
 
     /// `this_time` is the reviewer's note for this one comment, added after the
-    /// instruction from Settings rather than in place of it.
+    /// instruction from Settings rather than in place of it, and kept with the
+    /// thread while it waits its turn.
     pub fn execute(&self, id: &str, this_time: &str) -> Result<()> {
-        let channel = self.channel.as_ref().ok_or(AgentError::NoSession)?;
-        // A thread off the diff could never have its comment written, so the
-        // agent is not asked to write one.
-        let thread = self.comments.live(id)?;
-        let config = self.config.read()?;
-        let mode = self.modes.current()?.mode;
-        // What it replaces, read off the pull request when farol can. Without
-        // it the agent still writes a comment; it just cannot write "the same,
-        // but shorter".
-        let replacing = thread
-            .pending
-            .as_ref()
-            .and_then(|pending| {
-                self.publisher
-                    .remote(std::slice::from_ref(&pending.id))
-                    .ok()
-            })
-            .and_then(|remote| match remote.into_iter().next()?.state {
-                RemoteState::Pending { body } => Some(body),
-                _ => None,
-            });
-        channel.send(&message::pending(
-            &thread,
-            replacing.as_deref(),
-            mode,
-            config.pending_instruction(),
-            this_time,
-        ))?;
-        self.comments
-            .sent(&thread.id, channel.harness(), Purpose::Pending)?;
-        Ok(())
+        // Refused before it can be queued: a thread off the diff could never
+        // have its comment written.
+        self.comments.live(id)?;
+        let note = Some(this_time.trim().to_string()).filter(|note| !note.is_empty());
+        self.dispatch.submit(id, Purpose::Pending, note)
     }
 }
 

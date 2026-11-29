@@ -1,67 +1,42 @@
-use std::sync::Arc;
-
-use crate::agent::domain::{AgentChannel, AgentError};
-use crate::comments::application::{Comments, ReviewModes, message};
+use crate::comments::application::Dispatch;
 use crate::comments::domain::Purpose;
-use crate::config::domain::ConfigRepository;
 use crate::error::Result;
 
-/// Hand one thread to the session that implemented the branch, for an answer.
+/// Hand one thread to the session that implemented the branch, for an answer:
+/// now if the agent is free, or queued behind what it is on.
 ///
-/// The browser sends an id and nothing else; the text is built here from the
+/// The browser sends an id and nothing else; the text is built from the
 /// thread as stored, so the route cannot be used to put arbitrary words in
 /// front of an agent that may be running without permission prompts.
 #[derive(Clone)]
 pub struct SendComment {
-    comments: Comments,
-    channel: Option<Arc<dyn AgentChannel>>,
-    config: Arc<dyn ConfigRepository>,
-    modes: ReviewModes,
+    dispatch: Dispatch,
 }
 
 impl SendComment {
-    pub fn new(
-        comments: Comments,
-        channel: Option<Arc<dyn AgentChannel>>,
-        config: Arc<dyn ConfigRepository>,
-        modes: ReviewModes,
-    ) -> Self {
-        Self {
-            comments,
-            channel,
-            config,
-            modes,
-        }
+    pub fn new(dispatch: Dispatch) -> Self {
+        Self { dispatch }
     }
 
     /// Which harness a press would reach, for the button to say so — or none,
     /// and then there is no button.
     pub fn harness(&self) -> Option<&'static str> {
-        self.channel.as_ref().map(|channel| channel.harness())
+        self.dispatch.harness()
     }
 
-    /// Read the instruction on every send rather than once: a change made from
-    /// the terminal has to count on the next press, without restarting the
-    /// server. An unreadable configuration stops the send instead of falling
-    /// back to the default, which would put words the user replaced in front of
-    /// the agent.
+    /// The instruction is read when the thread goes, not when it is queued: a
+    /// change made from the terminal counts on the next one that leaves. An
+    /// unreadable configuration stops it instead of falling back to the
+    /// default, which would put words the user replaced in front of the agent.
     pub fn execute(&self, id: &str) -> Result<()> {
-        let channel = self.channel.as_ref().ok_or(AgentError::NoSession)?;
-        let comment = self.comments.get(id)?;
-        let config = self.config.read()?;
-        let mode = self.modes.current()?.mode;
-        channel.send(&message::answer(&comment, mode, config.send_instruction()))?;
-        // Only once the transport took it: a comment marked as sent that never
-        // left would sit on screen waiting for an answer nobody was asked for.
-        self.comments
-            .sent(&comment.id, channel.harness(), Purpose::Answer)?;
-        Ok(())
+        self.dispatch.submit(id, Purpose::Answer, None)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::comments::application::{Comments, Dispatch, ReviewModes};
     use crate::comments::domain::{Author, Comment};
     use crate::config::domain::{SettingKey, SettingValue};
     use crate::diff::domain::Side;
@@ -69,6 +44,7 @@ mod tests {
         BrokenConfigRepository, FakeDiffSource, InMemoryConfigRepository, InMemoryModeStore,
         RecordingChannel,
     };
+    use std::sync::Arc;
 
     struct World {
         _dir: tempfile::TempDir,
@@ -96,12 +72,13 @@ mod tests {
         }
 
         fn send(&self) -> SendComment {
-            SendComment::new(
+            SendComment::new(Dispatch::new(
                 self.comments.clone(),
                 Some(self.channel.clone()),
                 self.config.clone(),
                 modes(),
-            )
+                Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            ))
         }
 
         fn instruct(&self, text: &str) {
@@ -213,12 +190,13 @@ mod tests {
     fn a_failed_send_leaves_the_comment_not_waiting() {
         let world = World::new();
         let comment = world.comment();
-        let send = SendComment::new(
+        let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
             Some(Arc::new(crate::testing::RefusingChannel)),
             world.config.clone(),
             modes(),
-        );
+            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+        ));
 
         assert!(send.execute(&comment.id).is_err());
         assert_eq!(
@@ -233,12 +211,13 @@ mod tests {
     fn an_unreadable_configuration_refuses_to_send() {
         let world = World::new();
         let comment = world.comment();
-        let send = SendComment::new(
+        let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
             Some(world.channel.clone()),
             Arc::new(BrokenConfigRepository),
             modes(),
-        );
+            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+        ));
 
         assert!(send.execute(&comment.id).is_err());
         assert!(
@@ -261,7 +240,13 @@ mod tests {
     fn without_a_session_the_refusal_points_back_to_copy() {
         let world = World::new();
         let comment = world.comment();
-        let send = SendComment::new(world.comments.clone(), None, world.config.clone(), modes());
+        let send = SendComment::new(Dispatch::new(
+            world.comments.clone(),
+            None,
+            world.config.clone(),
+            modes(),
+            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+        ));
 
         assert_eq!(send.harness(), None);
         let error = send.execute(&comment.id).unwrap_err();
@@ -282,12 +267,13 @@ mod tests {
             })
             .unwrap();
         world.instruct("Fix it.");
-        let send = SendComment::new(
+        let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
             Some(world.channel.clone()),
             world.config.clone(),
             ReviewModes::new(store),
-        );
+            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+        ));
 
         send.execute(&comment.id).unwrap();
 

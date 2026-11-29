@@ -17,6 +17,7 @@ pub(super) struct Owner {
     publish: watch::Sender<BTreeMap<String, LiveReview>>,
     handles: BTreeMap<String, ReviewHandle>,
     serial: u64,
+    runtime: tokio::runtime::Handle,
 }
 
 impl Owner {
@@ -29,6 +30,7 @@ impl Owner {
         shutdown: Arc<tokio::sync::Notify>,
     ) -> std::sync::mpsc::Sender<Command> {
         let (commands, receive) = std::sync::mpsc::channel();
+        let runtime = tokio::runtime::Handle::current();
         std::thread::spawn(move || {
             let mut owner = Owner {
                 notices,
@@ -38,6 +40,7 @@ impl Owner {
                 publish,
                 handles: BTreeMap::new(),
                 serial: 0,
+                runtime,
             };
             for command in receive {
                 match command {
@@ -110,6 +113,7 @@ impl Owner {
                 scope,
                 prepared,
                 self.notices.clone(),
+                &self.runtime,
             );
             self.handles.insert(id, handle);
             live

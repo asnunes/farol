@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Prose } from "@/review/Prose";
 import { Close } from "./Close";
 import { Copy } from "./Copy";
+import { Queued } from "./Queued";
 import { Send } from "./Send";
 import { UseAsPending } from "./UseAsPending";
 import { span } from "./quoted";
@@ -35,8 +36,10 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
       </div>
 
       <div className="acts flex shrink-0 items-center gap-0.5">
-        {actions.agent && (
-          <Send comment={comment} agent={actions.agent} actions={actions} held={held(comment)} />
+        {comment.waiting?.stage === "queued" ? (
+          <Queued waiting={comment.waiting} onSendAnyway={() => void actions.sendAnyway(comment.id)} />
+        ) : (
+          actions.agent && <Send comment={comment} agent={actions.agent} actions={actions} held={held(comment)} />
         )}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />
