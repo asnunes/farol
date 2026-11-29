@@ -9,10 +9,10 @@ mod github;
 mod lens;
 mod line;
 mod map;
+mod open;
 mod pending;
+mod reviews;
 mod scope;
-mod serve;
-mod servers;
 mod thread;
 mod wiring;
 
@@ -22,10 +22,10 @@ use github::GithubAction;
 use lens::LensAction;
 use line::LineAction;
 use map::MapAction;
+use open::OpenArgs;
 use pending::PendingAction;
+use reviews::ReviewsArgs;
 use scope::ShowScope;
-use serve::ServeArgs;
-use servers::ServersArgs;
 use thread::ThreadAction;
 
 pub use wiring::{Ctx, Ports, Serving, server_factory, server_use_cases};
@@ -52,7 +52,7 @@ impl Cli {
     }
 }
 
-/// How to read the review window. `serve` takes its refs positionally, so the
+/// How to read the review window. `open` takes its refs positionally, so the
 /// base flag lives one level up rather than here — clap would otherwise see two
 /// arguments called `base` on the same command.
 #[derive(Args, Clone, Debug, Default)]
@@ -126,10 +126,10 @@ enum Command {
         #[command(subcommand)]
         action: config::ConfigAction,
     },
-    /// Serve the review in a browser.
-    Serve(ServeArgs),
+    /// Open or update the review for this worktree.
+    Open(OpenArgs),
     /// The reviews open on this machine.
-    Servers(ServersArgs),
+    Reviews(ReviewsArgs),
     /// List the files under review, as farol sees them.
     Scope(ScopeOnlyArgs),
     /// Create, inspect and verify the map.
@@ -194,13 +194,13 @@ impl Command {
     fn run(self) -> Result<()> {
         match self {
             Command::Config { action } => action.run(),
-            // Serve is the one that does not fit: it takes its refs
+            // Open is the one that does not fit: it takes its refs
             // positionally and hands the use cases to a long-lived server.
-            Command::Serve(args) => args.run(),
+            Command::Open(args) => args.run(),
 
-            // And `servers` asks about the machine rather than a repository:
+            // And `reviews` asks about the machine rather than a repository:
             // it answers from anywhere, including outside a git repository.
-            Command::Servers(args) => args.run(),
+            Command::Reviews(args) => args.run(),
 
             // And `lens`, whose catalog commands answer from anywhere, like
             // `config`; the rest open the window themselves.
@@ -291,12 +291,12 @@ mod tests {
     }
 
     #[test]
-    fn serve_takes_its_refs_positionally_and_the_base_flag_still_works() {
+    fn open_takes_its_refs_positionally_and_the_base_flag_still_works() {
         // The reason `--base` lives one level up: two arguments called `base`
         // on the same command is the mistake this shape avoids.
-        parse(&["serve"]);
-        parse(&["serve", "main"]);
-        parse(&["serve", "main", "feature/x"]);
+        parse(&["open"]);
+        parse(&["open", "main"]);
+        parse(&["open", "main", "feature/x"]);
         parse(&["scope", "--base", "main"]);
     }
 

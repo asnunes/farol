@@ -50,7 +50,14 @@ async fn proxy_to_vite(uri: &Uri) -> Option<Response> {
     if !body.status.success() {
         return None;
     }
-    let mime = mime_for(uri.path());
+    let mime = if uri.path() == "/"
+        || uri.path().starts_with("/r/")
+        || uri.path().starts_with("/settings/")
+    {
+        mime_for("index.html")
+    } else {
+        mime_for(uri.path())
+    };
     Some(([(header::CONTENT_TYPE, mime)], body.stdout).into_response())
 }
 

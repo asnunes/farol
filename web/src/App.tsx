@@ -109,7 +109,7 @@ export default function App() {
         <div className="flex flex-col items-center gap-2 text-center">
           <h1 className="font-sans text-lg font-semibold text-ink">This review was stopped</h1>
           <p className="font-sans text-sm text-ink-muted">
-            Run <code className="font-mono text-ink">farol serve</code> in the repository to open it again.
+            Run <code className="font-mono text-ink">farol open</code> in the repository to open it again.
           </p>
         </div>
       </div>

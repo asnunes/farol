@@ -75,12 +75,12 @@ The map gives you context to judge the implementation yourself.
 Open it from the repository:
 
 ```bash
-farol serve
+farol open
 ```
 
 On macOS the browser opens automatically. Save your preference with
 `farol config set open-browser false`, or change **Open browser automatically**
-in the review's **Settings**. Use `--open` or `--no-open` with `farol serve` to
+in the review's **Settings**. Use `--open` or `--no-open` with `farol open` to
 override it for one invocation. On Linux, open the printed URL.
 Farol needs a map before it can serve a review. You can also
 [write one by hand](docs/usage.md#write-a-map).
@@ -169,7 +169,7 @@ With lenses written, every file starts folded: the lenses say what each one
 does and which tests it holds. The map puts the few files worth opening in
 **focus**, each with a reason, and those start open.
 
-Press `?` for keyboard shortcuts. Use `farol servers` to list open reviews.
+Press `?` for keyboard shortcuts. Use `farol reviews` to list open reviews.
 
 ## Contributing
 

@@ -2,24 +2,25 @@
 
 use clap::Args;
 
-use super::{Ctx, ScopeFlags, server_factory};
-use crate::error::Result;
-use crate::server::{Launch, Port, SessionConfig};
+use super::ScopeFlags;
+use crate::error::{Error, Result};
+use crate::server::{OpenRequest, SessionConfig};
 use crate::shared::paths::Workspace;
 
 #[derive(Args)]
-pub(super) struct ServeArgs {
+pub(super) struct OpenArgs {
     /// Base ref. Defaults to main, then master.
     base: Option<String>,
     /// Head ref. Defaults to the branch you are on.
     head: Option<String>,
     #[command(flatten)]
     scope: ScopeFlags,
-    /// Port to listen on. Omit it and farol takes the first free one from
-    /// 4600 up; `0` asks the operating system for any. An existing instance
-    /// always keeps its port.
+    /// Use this port when starting the shared server (default 4600).
     #[arg(long)]
-    port: Option<u16>,
+    initial_port: Option<u16>,
+    /// A memorable kebab-case alias within this repository.
+    #[arg(long)]
+    name: Option<String>,
     /// Do not open a browser on macOS. Linux always prints the URL only.
     #[arg(long, conflicts_with = "open")]
     no_open: bool,
@@ -44,39 +45,74 @@ pub(super) struct ServeArgs {
     foreground: bool,
 }
 
-impl ServeArgs {
+impl OpenArgs {
     pub(super) fn run(self) -> Result<()> {
-        // Written before anything is served, so the first message to the
-        // agent already carries the rule for the mode asked for.
-        if let Some(mode) = self.mode() {
-            Ctx::from_workspace(self.session().scope)?
-                .choose_mode
-                .execute(mode)?;
-        }
         let preferences = super::wiring::config_cases()?;
         let config = preferences.get.execute()?;
         let open_browser = config.should_open(self.open, self.no_open);
         let workspace = Workspace::here()?;
         let root = workspace.root().canonicalize()?;
-        match super::wiring::registry()?.launch(&root, &self.session(), self.foreground)? {
-            Launch::Reused(entry) => {
-                println!("farol updated the review at {}", entry.url());
-                if self.port.is_some() {
-                    println!("Reused the existing port {}.", entry.port);
-                }
-                if open_browser {
-                    #[cfg(target_os = "macos")]
-                    let _ = std::process::Command::new("open").arg(entry.url()).spawn();
-                }
-                Ok(())
+        let registry = std::sync::Arc::new(super::wiring::registry()?);
+        let request = OpenRequest {
+            root: root.clone(),
+            name: self.name.clone(),
+            mode: self.mode(),
+            config: self.session(),
+        };
+        let reuse = |server: crate::server::ServerEntry| -> Result<()> {
+            let review = server.open_review(&request)?;
+            if let Some(port) = self.initial_port
+                && port != server.port
+            {
+                eprintln!(
+                    "warning: ignored --initial-port {port}; Farol is already listening on {}.",
+                    server.port
+                );
             }
-            Launch::Detached(entry) => {
-                println!("farol is reading at {}", entry.url());
-                println!("stop it with: farol servers stop {}", entry.port);
-                Ok(())
+            let url = format!("{}{}", server.url(), review.path());
+            println!("farol is reading at {url}");
+            #[cfg(target_os = "macos")]
+            if open_browser {
+                let _ = std::process::Command::new("open").arg(url).spawn();
             }
-            Launch::Foreground => self.serve(preferences, open_browser),
+            Ok(())
+        };
+        if let Some(server) = registry.answering()?.into_iter().next() {
+            return reuse(server);
         }
+        if self.foreground {
+            let config = crate::server::ServeConfig {
+                request: request.clone(),
+                prepare: super::wiring::prepare_review,
+                port: self.initial_port.unwrap_or(crate::server::FIRST_PORT),
+                registry: registry.clone(),
+                preferences,
+                open_browser,
+            };
+            return match crate::server::Server::new(config).run() {
+                Err(error @ Error::Listen { port, .. }) => {
+                    if let Some(server) = registry
+                        .answering()?
+                        .into_iter()
+                        .find(|entry| entry.port == port)
+                    {
+                        return reuse(server);
+                    }
+                    Err(error)
+                }
+                result => result,
+            };
+        }
+        let server = crate::server::detach::spawn(&registry)?;
+        let review = server
+            .reviews()?
+            .into_iter()
+            .find(|r| r.root == root)
+            .ok_or_else(|| {
+                crate::error::Error::msg("review closed during startup. Run farol open again.")
+            })?;
+        println!("farol is reading at {}{}", server.url(), review.path());
+        Ok(())
     }
 
     fn mode(&self) -> Option<crate::comments::domain::ReviewMode> {
@@ -98,39 +134,6 @@ impl ServeArgs {
             agent: super::wiring::agent_here(),
         }
     }
-
-    fn serve(self, preferences: crate::server::ConfigUseCases, open_browser: bool) -> Result<()> {
-        let session = self.session();
-        let workspace = Workspace::here()?;
-        let root = workspace.root().canonicalize()?;
-        let ctx = Ctx::at(&root, session.scope.clone())?;
-
-        // Without a map there is nothing farol can show. Falling back to a plain
-        // diff viewer would make it a worse version of tools that already do
-        // that well, so it refuses in the terminal instead of opening a browser
-        // onto an apology.
-        ctx.show_map.require()?;
-        let scope = ctx.scope.execute()?;
-
-        crate::server::Server::new(crate::server::ServeConfig {
-            factory: server_factory(root.clone())?,
-            check_head: super::wiring::check_head(&root)?,
-            session,
-            branch: scope.branch,
-            base: scope.base_ref,
-            port: self.port.map_or(Port::Free, |p| match p {
-                0 => Port::Ephemeral,
-                p => Port::Exactly(p),
-            }),
-            open_browser,
-            preferences,
-            git_dir: ctx.git_dir().clone(),
-            common_dir: workspace.common_dir().to_path_buf(),
-            repo: root,
-            registry: std::sync::Arc::new(super::wiring::registry()?),
-        })
-        .run()
-    }
 }
 
 #[cfg(test)]
@@ -144,10 +147,10 @@ mod tests {
     #[derive(Parser)]
     struct Serve {
         #[command(flatten)]
-        args: ServeArgs,
+        args: OpenArgs,
     }
 
-    fn args(extra: &[&str]) -> ServeArgs {
+    fn args(extra: &[&str]) -> OpenArgs {
         Serve::try_parse_from(["farol"].into_iter().chain(extra.iter().copied()))
             .expect("serve should parse")
             .args

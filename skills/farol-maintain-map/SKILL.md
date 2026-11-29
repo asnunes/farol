@@ -213,6 +213,6 @@ rewrite it with `farol lens write` if not. Write the missing ones too,
 following the farol skill's Write the lenses section. `map derive` and
 `map check` say how many are left.
 
-Before opening the review, inspect `farol servers`. Use `farol serve`
+Before opening the review, inspect `farol reviews`. Use `farol open`
 for the intended worktree and comparison, following the shared rules
 for preserving running reviews.

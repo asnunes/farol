@@ -50,7 +50,7 @@ pub fn spawn(registry: &Registry) -> Result<ServerEntry> {
     let deadline = Instant::now() + TO_START;
     loop {
         if let Some(entry) = registry
-            .running()?
+            .answering()?
             .into_iter()
             .find(|e| e.pid == child.id())
         {
@@ -64,7 +64,14 @@ pub fn spawn(registry: &Registry) -> Result<ServerEntry> {
         // It ended without registering, which means it refused to start: no
         // map, a taken port, a detached HEAD. Whatever it said belongs in this
         // terminal, since that is where somebody is looking.
-        if child.try_wait()?.is_some() {
+        if let Some(status) = child.try_wait()? {
+            // Another open may already have started the listener for this child.
+            if status.success()
+                && let Some(entry) = registry.answering()?.into_iter().next()
+            {
+                let _ = std::fs::remove_file(&log);
+                return Ok(entry);
+            }
             return Err(refused(&log));
         }
 
@@ -72,7 +79,7 @@ pub fn spawn(registry: &Registry) -> Result<ServerEntry> {
             let _ = child.kill();
             let _ = std::fs::remove_file(&log);
             return Err(Error::msg(format!(
-                "the server did not come up within {}s — run `farol serve {FOREGROUND}` to watch it try",
+                "the server did not come up within {}s — run `farol open {FOREGROUND}` to watch it try",
                 TO_START.as_secs()
             )));
         }

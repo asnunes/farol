@@ -41,7 +41,7 @@ adapter per harness; what gets sent, and when, belongs to the part that owns the
 subject, so sending a comment is `comments/application/use_case/send_comment.rs`,
 which depends on `agent::domain` the way `comments/application` already depends
 on `map`. The session's address is read from the environment the harness
-exports, once per `farol serve`, and travels in `SessionConfig` so a reused
+exports, once per `farol open`, and travels in `SessionConfig` so a reused
 server follows the session that last asked for it.
 
 `comments` holds the threads — the reviewer's conversation about a span of
@@ -419,7 +419,7 @@ Three layers, and each covers something the others cannot.
 of the file. Ordering, re-anchoring, view assembly and progress invalidation are
 faster and clearer over fakes than over commits.
 
-**Route tests live in `tests/server.rs`** and talk to a running `farol serve`
+**Route tests live in `tests/server.rs`** and talk to a running `farol open`
 over HTTP. The browser talks to a process, so the test does too: the composition
 root, the listener, git and the store on disk are all part of what can break,
 and handing the router a request in-process vouches for none of it. Only what

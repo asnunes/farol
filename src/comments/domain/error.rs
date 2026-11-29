@@ -127,7 +127,7 @@ pub enum CommentError {
     AlreadyPublished { id: String },
 
     #[error(
-        "this is a self review, which sends nothing to the pull request\nChoose peer review on screen, or run `farol serve --peer-review`, to write comments for it."
+        "this is a self review, which sends nothing to the pull request\nChoose peer review on screen, or run `farol open --peer-review`, to write comments for it."
     )]
     SelfReview,
 }

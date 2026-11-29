@@ -69,6 +69,11 @@ pub enum Error {
         source: std::io::Error,
     },
 
+    #[error(
+        "cannot listen on port {port}: {source}. Run farol open again or choose --initial-port."
+    )]
+    Listen { port: u16, source: std::io::Error },
+
     #[error(transparent)]
     Io(#[from] std::io::Error),
 

@@ -46,10 +46,10 @@ Farol does not change system security settings.
 ## Update
 
 1. Download and verify the new package.
-2. Run `farol servers` and stop each review you want to update with
-   `farol servers stop PORT`, using its listed port.
+2. Run `farol reviews` and close each open review with
+   `farol reviews close REPO/ALIAS`, using its listed name.
 3. Repeat the extraction and installation commands in the README.
-4. Run `farol serve` from each repository to reopen its review.
+4. Run `farol open` from each repository to reopen its review.
 
 There is no automatic updater. Running servers keep using the old executable
 until they are restarted.

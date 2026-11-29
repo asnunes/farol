@@ -108,6 +108,6 @@ mod tests {
             .send("hello")
             .unwrap_err();
         assert!(matches!(error, AgentError::Gone { .. }));
-        assert!(error.to_string().contains("farol serve"), "{error}");
+        assert!(error.to_string().contains("farol open"), "{error}");
     }
 }

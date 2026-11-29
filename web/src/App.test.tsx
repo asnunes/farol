@@ -1,8 +1,15 @@
+import { receiveNudge } from "./lib/watch";
+import { bindSession } from "./lib/session";
 import { act, fireEvent, render, screen, waitFor, within } from "@/testing/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { block, comment, file as fileView, pull, review as reviewOf } from "./review/diff/testing";
 import { api, type FileDiff, type FileView, type ReviewView } from "./api";
+
+bindSession({
+  id: "fixture", repo: "repo", key: "tree", alias: "test",
+  root: "/repo", branch: "main", base: "main", available: true,
+});
 
 /** A file under review, at a path. */
 function file(path: string, over: Partial<FileView> = {}): FileView {
@@ -45,12 +52,12 @@ function aside(url: string): Response | null {
   if (url === "/api/config") {
     return new Response(JSON.stringify({ settings: [] }));
   }
-  if (url.startsWith("/api/comments")) {
+  if (url.startsWith("/api/sessions/fixture/comments")) {
     return new Response('{"files":{},"lenses":{},"blocks":{},"drifted":[],"unreadable":[]}', {
       headers: { "content-type": "application/json" },
     });
   }
-  if (url === "/api/github") {
+  if (url === "/api/sessions/fixture/github") {
     return new Response(JSON.stringify(pull()), {
       headers: { "content-type": "application/json" },
     });
@@ -112,7 +119,7 @@ function serve(state: { review: ReviewView }) {
       const url = String(input);
       const noComments = aside(url);
       if (noComments) return noComments;
-      if (url.startsWith("/api/review")) {
+      if (url.startsWith("/api/sessions/fixture/review")) {
         // Derived when the answer goes out, not when the fixture was built:
         // tests tick files off by hand afterwards, and the server would be
         // answering for the review as it stands at the request.
@@ -121,16 +128,16 @@ function serve(state: { review: ReviewView }) {
           { headers: { "content-type": "application/json" } },
         );
       }
-      if (url.startsWith("/api/file")) {
+      if (url.startsWith("/api/sessions/fixture/file")) {
         const path = new URL(url, "http://x").searchParams.get("path") ?? "";
         return new Response(JSON.stringify({ ...emptyDiff, path }), {
           headers: { "content-type": "application/json" },
         });
       }
-      if (url.startsWith("/api/viewed")) {
+      if (url.startsWith("/api/sessions/fixture/viewed")) {
         const body = JSON.parse(String(init?.body));
         viewedCalls.push(body);
-        // Kept, the way the server keeps it: the next `/api/review` is what the
+        // Kept, the way the server keeps it: the next `/api/sessions/fixture/review` is what the
         // page folds and counts from, so a stub that took the mark and forgot
         // it would leave the page answering to nothing.
         markViewed(state.review, body.path, body.viewed);
@@ -205,7 +212,7 @@ afterEach(() => {
 it("offers nothing to send to a pull request in a self review", async () => {
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
     const url = String(input);
-    return aside(url) ?? new Response(JSON.stringify(url === "/api/review" ? review() : emptyDiff));
+    return aside(url) ?? new Response(JSON.stringify(url === "/api/sessions/fixture/review" ? review() : emptyDiff));
   }));
   render(<App />);
   await screen.findByRole("progressbar");
@@ -500,13 +507,7 @@ describe("a map behind the branch", () => {
 
 describe("refreshing an open review", () => {
   function notifications() {
-    const source = new EventTarget();
-    vi.stubGlobal("EventSource", class {
-      addEventListener(kind: string, listener: EventListener) { source.addEventListener(kind, listener); }
-      removeEventListener(kind: string, listener: EventListener) { source.removeEventListener(kind, listener); }
-      close() {}
-    });
-    return (kind = "map") => act(() => { source.dispatchEvent(new Event(kind)); });
+    return (kind = "map") => act(() => receiveNudge(kind));
   }
 
   function diff(content: string): FileDiff {
@@ -592,7 +593,7 @@ describe("a file with nothing to read", () => {
         const url = String(input);
         const noComments = aside(url);
         if (noComments) return noComments;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(review()), {
             headers: { "content-type": "application/json" },
           });
@@ -624,7 +625,7 @@ describe("the diff itself", () => {
         const url = String(input);
         const noComments = aside(url);
         if (noComments) return noComments;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(r), {
             headers: { "content-type": "application/json" },
           });
@@ -887,7 +888,7 @@ describe("a long review", () => {
         const url = String(input);
         const noComments = aside(url);
         if (noComments) return noComments;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(review()), {
             headers: { "content-type": "application/json" },
           });
@@ -917,7 +918,7 @@ describe("a long review", () => {
         const url = String(input);
         const noComments = aside(url);
         if (noComments) return noComments;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(r), {
             headers: { "content-type": "application/json" },
           });
@@ -956,7 +957,7 @@ describe("a long review", () => {
         const url = String(input);
         const noComments = aside(url);
         if (noComments) return noComments;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(r), {
             headers: { "content-type": "application/json" },
           });
@@ -989,7 +990,7 @@ describe("a comment file that cannot be read", () => {
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.startsWith("/api/comments")) {
+        if (url.startsWith("/api/sessions/fixture/comments")) {
           return new Response(
             JSON.stringify({
               files: {},
@@ -1010,7 +1011,7 @@ describe("a comment file that cannot be read", () => {
         }
         const supporting = aside(url);
         if (supporting) return supporting;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(review()), {
             headers: { "content-type": "application/json" },
           });
@@ -1067,7 +1068,7 @@ describe("when the backend fails", () => {
         const url = String(input);
         const noComments = aside(url);
         if (noComments) return noComments;
-        if (url.startsWith("/api/review")) {
+        if (url.startsWith("/api/sessions/fixture/review")) {
           return new Response(JSON.stringify(review()), {
             headers: { "content-type": "application/json" },
           });
@@ -1090,7 +1091,7 @@ describe("when the backend fails", () => {
     return vi
       .mocked(fetch)
       .mock.calls.filter((call) =>
-        String(call[0]).startsWith(`/api/file?path=${encodeURIComponent(path)}`),
+        String(call[0]).startsWith(`/api/sessions/fixture/file?path=${encodeURIComponent(path)}`),
       ).length;
   }
 
@@ -1272,7 +1273,7 @@ describe("a comparison the map has outlived", () => {
     expect(document.querySelectorAll(".filesection")).toHaveLength(0);
     expect(screen.queryByText("Loading diff…")).toBeNull();
     const asked = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
-    expect(asked.filter((u) => u.startsWith("/api/file"))).toEqual([]);
+    expect(asked.filter((u) => u.startsWith("/api/sessions/fixture/file"))).toEqual([]);
   });
 });
 

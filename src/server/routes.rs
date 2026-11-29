@@ -15,51 +15,58 @@ use axum::middleware::{self, Next};
 use axum::response::IntoResponse;
 use axum::routing::{any, delete, get, post, put};
 
+mod catalog;
 mod config;
 mod github;
 mod lenses;
 mod review;
-mod session;
 mod threads;
 mod watch;
 
 use super::{AppState, assets, view};
 use crate::error::Error;
 
-/// The whole HTTP surface. Everything it serves arrives injected, so the routes
-/// can be exercised over fakes with nothing listening on a port.
-pub(super) fn router(state: Arc<AppState>) -> Router {
+pub(super) fn review_router(state: Arc<AppState>) -> Router {
     Router::new()
-        .route("/api/review", get(review::review))
-        .route("/api/file", get(review::file))
-        .route("/api/lines", get(review::lines))
-        .route("/api/viewed", post(review::viewed))
-        .route("/api/lenses/seen", post(lenses::seen))
+        .route("/review", get(review::review))
+        .route("/file", get(review::file))
+        .route("/lines", get(review::lines))
+        .route("/viewed", post(review::viewed))
+        .route("/lenses/seen", post(lenses::seen))
         .route(
-            "/api/comments",
+            "/comments",
             get(threads::comments).post(threads::write_comment),
         )
-        .route("/api/comments/{id}", delete(threads::close_comment))
-        .route("/api/comments/{id}/send", post(threads::send_comment))
-        .route("/api/comments/{id}/replies", post(threads::reply_comment))
+        .route("/comments/{id}", delete(threads::close_comment))
+        .route("/comments/{id}/send", post(threads::send_comment))
+        .route("/comments/{id}/replies", post(threads::reply_comment))
+        .route("/comments/{id}/generate", post(github::generate_pending))
         .route(
-            "/api/comments/{id}/generate",
-            post(github::generate_pending),
-        )
-        .route(
-            "/api/comments/{id}/pending",
+            "/comments/{id}/pending",
             post(github::write_pending)
                 .put(github::edit_pending)
                 .delete(github::remove_pending),
         )
-        .route("/api/github", get(github::pull_request))
-        .route("/api/github/review", post(github::submit_review))
-        .route("/api/github/read", post(github::sync_read_marks))
-        .route("/api/github/push", post(github::push_branch))
-        .route("/api/github/pull", post(github::open_pull))
-        .route("/api/github/pull/draft", post(github::generate_pull_draft))
-        .route("/api/mode", put(github::choose_mode))
+        .route("/github", get(github::pull_request))
+        .route("/github/review", post(github::submit_review))
+        .route("/github/read", post(github::sync_read_marks))
+        .route("/github/push", post(github::push_branch))
+        .route("/github/pull", post(github::open_pull))
+        .route("/github/pull/draft", post(github::generate_pull_draft))
+        .route("/mode", put(github::choose_mode))
         .route_layer(middleware::from_fn_with_state(state.clone(), resolve))
+        .route("/watch", get(watch::watch))
+        .with_state(state)
+}
+
+pub(super) fn router(
+    catalog: super::catalog::Catalog,
+    identity: super::ServerEntry,
+    preferences: super::ConfigUseCases,
+    stopping: tokio::sync::watch::Receiver<bool>,
+) -> Router {
+    let port = identity.port;
+    let global = Router::new()
         .route(
             "/api/config",
             get(config::get_config).put(config::set_config),
@@ -67,17 +74,23 @@ pub(super) fn router(state: Arc<AppState>) -> Router {
         .route("/api/config/{key}", delete(config::reset_config))
         .route("/api/lenses", get(lenses::list).post(lenses::create))
         .route("/api/lenses/{id}", put(lenses::save).delete(lenses::delete))
-        .route("/api/session", put(session::configure))
-        .route("/api/watch", get(watch::watch))
-        .route("/health", get(session::health))
-        .route("/api/stop", post(session::stop))
+        .with_state(Arc::new(preferences));
+    Router::new()
+        .route("/health", get(move || async move { axum::Json(identity) }))
+        .route("/api/sessions", get(catalog::list).post(catalog::open))
+        .route("/api/sessions/watch", get(catalog::events))
+        .route("/api/sessions/{sid}", delete(catalog::close))
+        .route("/api/sessions/{sid}/{*tail}", any(catalog::dispatch))
+        .route("/r/{repo}/w/{key}", get(catalog::redirect))
         .route("/api/{*path}", any(|| async { StatusCode::NOT_FOUND }))
+        .with_state(catalog)
+        .layer(axum::Extension(stopping))
+        .merge(global)
         .fallback(assets::handler)
         .layer(middleware::from_fn_with_state(
-            state.clone(),
+            port,
             super::local_request::local_request,
         ))
-        .with_state(state)
 }
 
 async fn resolve(
@@ -129,7 +142,7 @@ pub(super) mod tests {
     use super::*;
     use crate::server::ServerUseCases;
     use crate::server::SessionConfig;
-    use crate::server::{Registry, ServerEntry};
+    use crate::server::session::ReviewScopeInfo;
     use crate::testing::FakeDiffSource;
     use axum::body::Body;
     use axum::http::Request;
@@ -138,11 +151,9 @@ pub(super) mod tests {
 
     /// Who the server would say it is. Nothing under test here asks, but the
     /// router carries it.
-    fn identity() -> ServerEntry {
-        ServerEntry {
-            port: 4600,
-            pid: std::process::id(),
-            repo: std::path::PathBuf::from("/repo"),
+    fn identity() -> ReviewScopeInfo {
+        ReviewScopeInfo {
+            root: std::path::PathBuf::from("/repo"),
             branch: "feature/x".into(),
             base: "main".into(),
         }
@@ -150,13 +161,12 @@ pub(super) mod tests {
 
     pub(in crate::server) fn session(
         cases: ServerUseCases,
-        root: &std::path::Path,
+        _root: &std::path::Path,
     ) -> super::super::session::Session {
         super::super::session::Session::new(
             Arc::new(crate::testing::FixedServerUseCases(cases)),
             SessionConfig::default(),
             identity(),
-            Arc::new(Registry::at(root).unwrap()),
         )
     }
 
@@ -176,20 +186,17 @@ pub(super) mod tests {
         ports.maps = maps;
         ports.progress = Arc::new(crate::testing::BrokenProgressRepository);
         let use_cases = crate::testing::serve(&ports);
-        let (state, _) = AppState::new(
-            session(use_cases, _dir.path()),
-            crate::server::ConfigUseCases::new(
-                Arc::new(crate::testing::InMemoryConfigRepository::default()),
-                Arc::new(crate::testing::InMemoryLensCatalog::default()),
-            ),
-            tokio::sync::watch::channel(false).1,
-        );
+        let state = Arc::new(AppState {
+            session: Arc::new(session(use_cases, _dir.path())),
+            changes: tokio::sync::broadcast::channel(16).0,
+            stopping: tokio::sync::watch::channel(false).1,
+        });
 
-        let response = router(state)
+        let response = review_router(state)
             .oneshot(
                 Request::builder()
                     .header("host", "127.0.0.1:4600")
-                    .uri("/api/review")
+                    .uri("/review")
                     .body(Body::empty())
                     .unwrap(),
             )

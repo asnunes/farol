@@ -53,7 +53,7 @@ uninstall:
 # Serve with the frontend proxied from Vite instead of embedded.
 dev:
     @echo "run 'cd web && npm run dev' in another terminal, then:"
-    cargo run -- serve
+    cargo run -- open
 
 # Run every suite: Rust unit, Rust integration, and web.
 test:

@@ -52,6 +52,7 @@ export type SettingsSection = (typeof SECTIONS)[number];
 export const SECTIONS = ["general", "instructions", "lenses"] as const;
 
 function sectionOf(path: string): SettingsSection | null {
+  if (path === "/settings" || path === "/settings/") return "general";
   const name = path.match(/^\/settings\/([a-z]+)\/?$/)?.[1];
   return SECTIONS.find((s) => s === name) ?? null;
 }

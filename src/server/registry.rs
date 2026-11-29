@@ -1,17 +1,6 @@
-//! Which farol servers are running, and where.
-//!
-//! A file per server rather than one shared list: two `serve` starting at the
-//! same moment would write over each other, and there is nothing here worth
-//! locking for. The file is named by the port, which is the one thing that
-//! cannot collide while both are alive.
-//!
-//! The registry is a cache of what the operating system already knows, so it is
-//! never trusted on its own: every read checks that the process is still there
-//! and drops the entries that are not. A server killed with `-9`, or gone with
-//! its terminal, leaves a file behind and nothing else.
+//! Discover the local server by checking the registered PID against its listener.
 
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
 
@@ -24,31 +13,12 @@ use crate::shared::paths::write_json;
 /// it — and never stops a server somebody is reading.
 const STATE_DIR: &str = "FAROL_STATE_DIR";
 
-/// How long `stop` waits for a server to leave on its own before reporting that
-/// it did not. Shutdown is a socket closing, so this is generous.
-const TO_STOP: Duration = Duration::from_secs(3);
-
-const POLL: Duration = Duration::from_millis(20);
-
-/// What `launch` found or started.
-pub enum Launch {
-    Reused(ServerEntry),
-    Detached(ServerEntry),
-    /// Nothing running, and the caller serves the review itself.
-    Foreground,
-}
-
 /// One running server.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerEntry {
     pub port: u16,
     pub pid: u32,
-    /// The working tree, not the git dir: it is what the reader recognises in a
-    /// list of open reviews.
-    pub repo: PathBuf,
-    pub branch: String,
-    pub base: String,
 }
 
 impl ServerEntry {
@@ -70,7 +40,9 @@ impl Registry {
     }
 
     pub fn at(root: impl Into<PathBuf>) -> Result<Self> {
-        let registry = Self { root: root.into() };
+        let registry = Self {
+            root: std::path::absolute(root.into())?,
+        };
         std::fs::create_dir_all(registry.servers_dir())?;
         std::fs::create_dir_all(registry.logs_dir())?;
         Ok(registry)
@@ -99,13 +71,10 @@ impl Registry {
     }
 
     pub fn deregister(&self, port: u16) -> Result<()> {
-        forget(&self.file(port))
+        forget(&self.file(port))?;
+        forget(&self.log_file(port))
     }
 
-    /// Every server that is actually running, in port order.
-    ///
-    /// Entries whose process is gone are deleted on the way past, so the
-    /// registry cleans itself up by being read rather than needing a sweep.
     pub fn running(&self) -> Result<Vec<ServerEntry>> {
         let mut entries = Vec::new();
         for file in std::fs::read_dir(self.servers_dir())?.flatten() {
@@ -122,16 +91,6 @@ impl Registry {
         Ok(entries)
     }
 
-    /// The servers that are actually serving.
-    ///
-    /// `running` believes the file as long as the process is there; this asks
-    /// the port. They disagree whenever a server stopped serving without
-    /// ending — which it does when it is asked to stop while a browser holds
-    /// the change stream open.
-    ///
-    /// An entry that fails here is left on disk on purpose. It is not reported
-    /// as a running review, but `stop` still has to be able to reach it, and
-    /// deleting the file would leave the process with nothing pointing at it.
     pub fn answering(&self) -> Result<Vec<ServerEntry>> {
         Ok(self
             .running()?
@@ -140,58 +99,8 @@ impl Registry {
             .collect())
     }
 
-    /// One instance belongs to the working tree, even when its branch changes.
-    ///
-    /// Answering, not merely registered: handing back a port that stopped
-    /// serving would send the reviewer to an empty tab.
-    pub fn serving(&self, repo: &Path) -> Result<Option<ServerEntry>> {
-        Ok(self.answering()?.into_iter().find(|e| e.repo == repo))
-    }
-
-    /// Where `farol serve` sends the reviewer: the review already open for
-    /// this worktree, pointed at what was asked, rather than a second one
-    /// beside it; otherwise a new one in the background, unless the caller
-    /// holds the terminal and serves it there.
-    ///
-    /// Here and not in the command, which is left to say what happened.
-    pub fn launch(
-        &self,
-        repo: &Path,
-        session: &super::SessionConfig,
-        foreground: bool,
-    ) -> Result<Launch> {
-        if let Some(running) = self.serving(repo)? {
-            return Ok(Launch::Reused(running.configure(session)?));
-        }
-        if foreground {
-            return Ok(Launch::Foreground);
-        }
-        Ok(Launch::Detached(super::detach::spawn(self)?))
-    }
-
-    /// Ask a server to stop, and wait until it has.
-    ///
-    /// `SIGTERM`, never `SIGKILL`: the server shuts down gracefully, which is
-    /// what lets it take its own entry out of the registry.
-    pub fn stop(&self, entry: &ServerEntry) -> Result<()> {
-        // SAFETY: `kill` with a signal is a plain syscall; the worst a stale pid
-        // can do is address a process that no longer exists, which is `ESRCH`.
-        unsafe { libc::kill(entry.pid as libc::pid_t, libc::SIGTERM) };
-
-        let deadline = Instant::now() + TO_STOP;
-        while alive(entry.pid) {
-            if Instant::now() >= deadline {
-                return Err(Error::msg(format!(
-                    "the server on port {} did not stop — its process is {}",
-                    entry.port, entry.pid
-                )));
-            }
-            std::thread::sleep(POLL);
-        }
-
-        self.deregister(entry.port)?;
-        forget(&self.log_file(entry.port))?;
-        Ok(())
+    pub fn names_file(&self) -> PathBuf {
+        self.root.join("review-names.json")
     }
 }
 
@@ -250,9 +159,6 @@ mod tests {
         ServerEntry {
             port,
             pid: std::process::id(),
-            repo: PathBuf::from("/repo"),
-            branch: "feature/x".into(),
-            base: "main".into(),
         }
     }
 
@@ -308,35 +214,6 @@ mod tests {
         std::fs::write(registry.file(4600), "{ not json").unwrap();
 
         assert!(registry.running().unwrap().is_empty());
-    }
-
-    #[test]
-    fn the_working_tree_finds_its_server_regardless_of_branch() {
-        // Answering, so something has to be there to answer: `serving` is what
-        // hands a second `farol serve` back the review already open, and a port
-        // that stopped serving must not be handed to anybody.
-        let (_dir, registry) = registry();
-        let port = super::health::tests::server_answering(Some(entry(4600)));
-        let mut open = entry(port);
-        open.pid = std::process::id();
-        registry.register(&open).unwrap();
-
-        assert!(registry.serving(Path::new("/repo")).unwrap().is_some());
-        assert!(registry.serving(Path::new("/elsewhere")).unwrap().is_none());
-    }
-
-    #[test]
-    fn stopping_a_server_that_is_already_gone_still_clears_it_away() {
-        let (_dir, registry) = registry();
-        let mut stale = entry(4600);
-        stale.pid = dead_pid();
-        registry.register(&stale).unwrap();
-        std::fs::write(registry.log_file(4600), "old output").unwrap();
-
-        registry.stop(&stale).unwrap();
-
-        assert!(!registry.file(4600).exists());
-        assert!(!registry.log_file(4600).exists(), "the log goes with it");
     }
 
     #[test]

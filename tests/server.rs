@@ -13,11 +13,12 @@ use serde_json::Value;
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-/// A running `farol serve`, killed when the test ends.
+/// A running `farol open`, killed when the test ends.
 struct Serving {
     repo: Repo,
     child: Child,
     port: u16,
+    id: String,
 }
 
 impl Serving {
@@ -43,17 +44,13 @@ impl Serving {
     }
 
     fn over_from(repo: Repo, extra: &[&str], env: &[(&str, &str)]) -> Self {
-        // No `--port` at all: this is how a reviewer starts one, and it
-        // exercises the search. The port comes back off the line the server
-        // prints, which is the only account that cannot be stale.
-        //
-        // `--foreground`, so this test owns the process it is talking to: the
-        // detached start is a different thing and is tested as one, further
-        // down.
+        // Each test owns its listener and gets an ephemeral port.
         let mut args = vec![
-            "serve".to_string(),
+            "open".to_string(),
             "--no-open".to_string(),
             "--foreground".to_string(),
+            "--initial-port".to_string(),
+            "0".to_string(),
         ];
         args.extend(extra.iter().map(|s| s.to_string()));
 
@@ -63,10 +60,15 @@ impl Serving {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()
-            .expect("farol serve should start");
+            .expect("farol open should start");
 
         let port = port_from(child.stdout.take().expect("stdout was piped"));
-        let serving = Serving { repo, child, port };
+        let serving = Serving {
+            repo,
+            child,
+            port,
+            id: first_review(port)["id"].as_str().unwrap().into(),
+        };
         serving
             .try_get("/api/review")
             .expect("the server should have come up");
@@ -74,6 +76,16 @@ impl Serving {
     }
 
     fn url(&self, path: &str) -> String {
+        let global = path.starts_with("/api/config")
+            || path.starts_with("/api/sessions")
+            || path == "/api/lenses"
+            || (path.starts_with("/api/lenses/") && path != "/api/lenses/seen");
+        if !global && let Some(resource) = path.strip_prefix("/api/") {
+            return format!(
+                "http://127.0.0.1:{}/api/sessions/{}/{resource}",
+                self.port, self.id
+            );
+        }
         format!("http://127.0.0.1:{}{path}", self.port)
     }
 
@@ -260,8 +272,22 @@ fn port_from(stdout: std::process::ChildStdout) -> u16 {
 }
 
 fn port_in(line: &str) -> Option<u16> {
-    line.rsplit_once(':')
-        .and_then(|(_, tail)| tail.trim().parse().ok())
+    line.split_once("http://127.0.0.1:")?
+        .1
+        .split('/')
+        .next()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+fn first_review(port: u16) -> Value {
+    let mut response = ureq::get(format!("http://127.0.0.1:{port}/api/sessions"))
+        .call()
+        .unwrap();
+    let rows: Vec<Value> =
+        serde_json::from_str(&response.body_mut().read_to_string().unwrap()).unwrap();
+    rows.into_iter().next().unwrap()
 }
 
 #[test]
@@ -401,7 +427,7 @@ fn the_local_page_and_cli_can_still_read_and_update_the_review() {
         );
     }
     assert_eq!(s.json("/api/review")["viewedFiles"], 1);
-    let result = s.repo.ok(&["serve", "--no-open", "--no-watch"]);
+    let result = s.repo.ok(&["open", "--no-open", "--no-watch"]);
     assert!(
         result.contains(&s.url("")),
         "the CLI must reuse its existing server: {result}"
@@ -1184,24 +1210,24 @@ fn explicit_arguments_update_the_same_process_and_port() {
 
     for args in [
         vec![
-            "serve",
+            "open",
             "comparison",
             "HEAD",
             "--direct",
             "--foreground",
-            "--port",
+            "--initial-port",
             "0",
             "--no-open",
         ],
-        vec!["serve", "main", head.trim(), "--no-open"],
-        vec!["serve", "--no-open", "--no-watch"],
+        vec!["open", "main", head.trim(), "--no-open"],
+        vec!["open", "--no-open", "--no-watch"],
     ] {
         let said = s.repo.ok(&args);
         assert!(said.contains(&s.url("")), "{said}");
         assert_eq!(s.json("/health")["pid"], pid);
-        assert_eq!(s.repo.ok(&["servers"]).lines().count(), 1);
+        assert_eq!(s.repo.ok(&["reviews"]).lines().count(), 1);
         if args.contains(&"comparison") {
-            assert_eq!(s.json("/health")["base"], "comparison");
+            assert_eq!(s.json("/api/sessions")[0]["base"], "comparison");
             assert_eq!(s.json("/api/review")["base"], "comparison");
         }
     }
@@ -1211,14 +1237,14 @@ fn explicit_arguments_update_the_same_process_and_port() {
         "omitted options restore CLI defaults"
     );
     let before = s.json("/api/review");
-    let error = s.repo.fails(&["serve", "missing-ref", "--no-open"]);
+    let error = s.repo.fails(&["open", "missing-ref", "--no-open"]);
     assert!(error.contains("missing-ref"), "{error}");
     assert_eq!(
         s.json("/api/review"),
         before,
         "a refused scope must not replace the valid one"
     );
-    assert_eq!(s.repo.ok(&["servers"]).lines().count(), 1);
+    assert_eq!(s.repo.ok(&["reviews"]).lines().count(), 1);
 }
 
 #[test]
@@ -1234,9 +1260,9 @@ fn changing_branches_reuses_the_worktree_and_reads_its_own_store() {
     assert_eq!(current["branch"], "feature/other");
     assert_eq!(current["blocks"][0]["context"], "the other branch");
     let pid = s.json("/health")["pid"].clone();
-    assert!(s.repo.ok(&["serve", "--no-open"]).contains(&s.url("")));
+    assert!(s.repo.ok(&["open", "--no-open"]).contains(&s.url("")));
     assert_eq!(s.json("/health")["pid"], pid);
-    assert!(s.repo.ok(&["servers"]).contains("feature/other"));
+    assert!(s.repo.ok(&["reviews"]).contains("feature/other"));
 }
 
 #[test]
@@ -1246,32 +1272,32 @@ fn a_symbolic_head_follows_changes_but_an_explicit_commit_stays_selected() {
         .as_str()
         .unwrap()
         .to_string();
-    s.repo.ok(&["serve", "main", &original, "--no-open"]);
+    s.repo.ok(&["open", "main", &original, "--no-open"]);
     s.repo
         .git(&["commit", "--allow-empty", "-qm", "advance", "--no-gpg-sign"]);
     s.repo.derive();
     assert_eq!(s.json("/api/review")["generatedAt"], original);
-    s.repo.ok(&["serve", "main", "HEAD", "--no-open"]);
+    s.repo.ok(&["open", "main", "HEAD", "--no-open"]);
     assert_ne!(s.json("/api/review")["generatedAt"], original);
 }
 
 #[test]
 fn a_direct_comparison_uses_the_updated_window() {
     let s = Serving::new();
-    s.repo.ok(&["serve", "--no-open"]);
+    s.repo.ok(&["open", "--no-open"]);
     s.repo.write("src/a.rs", "uncommitted edit\n");
     assert!(
         !s.get("/api/file?path=src/a.rs")
             .contains("uncommitted edit"),
         "only commits are reviewed: work on disk stays out of the diff"
     );
-    s.repo.ok(&["serve", "HEAD", "--direct", "--no-open"]);
+    s.repo.ok(&["open", "HEAD", "--direct", "--no-open"]);
     assert_eq!(
         s.probe("GET", "/api/file?path=src/a.rs", None).0,
         400,
         "HEAD compared with itself has no changed files"
     );
-    s.repo.ok(&["serve", "main", "--no-open"]);
+    s.repo.ok(&["open", "main", "--no-open"]);
     assert_eq!(s.probe("GET", "/api/file?path=src/a.rs", None).0, 200);
 }
 
@@ -1281,18 +1307,61 @@ fn reaching_a_worktree_through_a_symlink_reuses_its_canonical_identity() {
     let alias_dir = tempfile::tempdir().unwrap();
     let alias = alias_dir.path().join("review");
     std::os::unix::fs::symlink(s.repo.path(), &alias).unwrap();
-    let result = s.repo.farol_in(&alias, &["serve", "main", "--no-open"]);
+    let result = s.repo.farol_in(&alias, &["open", "main", "--no-open"]);
     assert!(
         result.status.success(),
         "{}",
         String::from_utf8_lossy(&result.stderr)
     );
     assert!(String::from_utf8_lossy(&result.stdout).contains(&s.url("")));
-    assert_eq!(s.repo.ok(&["servers"]).lines().count(), 1);
+    assert_eq!(s.repo.ok(&["reviews"]).lines().count(), 1);
 }
 
 #[test]
-fn linked_worktrees_have_independent_instances_in_the_same_registry() {
+fn removing_the_first_checkout_leaves_the_other_repository_readable() {
+    let first = mapped();
+    let second = mapped();
+    let mut child = first
+        .command(&["open", "--initial-port", "0", "--foreground", "--no-open"])
+        .env("FAROL_STATE_DIR", second.state_dir())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let port = port_from(child.stdout.take().unwrap());
+    let first_id = first_review(port)["id"].as_str().unwrap().to_string();
+    let server = Serving {
+        repo: second,
+        child,
+        port,
+        id: first_id.clone(),
+    };
+    server.repo.ok(&["open", "--no-open", "--name", "second"]);
+    drop(first);
+    let rows = server.json("/api/sessions");
+    let first = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == first_id)
+        .unwrap();
+    assert_eq!(first["available"], false);
+    let second = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["alias"] == "second")
+        .unwrap();
+    assert_eq!(
+        server.json(&format!(
+            "/api/sessions/{}/review",
+            second["id"].as_str().unwrap()
+        ))["branch"],
+        "feature/x"
+    );
+}
+
+#[test]
+fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     let s = Serving::new();
     let linked = tempfile::tempdir().unwrap();
     s.repo.git(&[
@@ -1306,7 +1375,7 @@ fn linked_worktrees_have_independent_instances_in_the_same_registry() {
     assert!(derive.status.success());
     let start = s
         .repo
-        .farol_in(linked.path(), &["serve", "--no-open", "--no-watch"]);
+        .farol_in(linked.path(), &["open", "--no-open", "--no-watch"]);
     assert!(
         start.status.success(),
         "{}",
@@ -1316,9 +1385,96 @@ fn linked_worktrees_have_independent_instances_in_the_same_registry() {
         .lines()
         .find_map(port_in)
         .unwrap();
-    assert_ne!(port, s.port);
-    assert_eq!(s.repo.ok(&["servers"]).lines().count(), 2);
-    s.repo.ok(&["servers", "stop", &port.to_string()]);
+    assert_eq!(port, s.port);
+    let list = s.json("/api/sessions");
+    let other = list
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] != s.id)
+        .unwrap();
+    let other_id = other["id"].as_str().unwrap();
+    let label = format!(
+        "{}/{}",
+        other["repo"].as_str().unwrap(),
+        other["alias"].as_str().unwrap()
+    );
+    let uri = format!("/api/sessions/{other_id}");
+    assert_eq!(s.json(&format!("{uri}/review"))["branch"], "feature/linked");
+    assert_eq!(
+        s.probe(
+            "POST",
+            "/api/viewed",
+            Some(r#"{"path":"src/a.rs","viewed":true}"#)
+        )
+        .0,
+        204
+    );
+    assert_eq!(s.json(&format!("{uri}/review"))["viewedFiles"], 0);
+    let thread = write_comment(&s);
+    assert!(!s.get(&format!("{uri}/comments")).contains(&thread));
+    assert_eq!(
+        s.probe("PUT", &format!("{uri}/mode"), Some(r#"{"mode":"peer"}"#))
+            .0,
+        204
+    );
+    assert_eq!(s.json("/api/github")["mode"]["mode"], "self");
+    let inbox = Inbox::new();
+    let opened = s
+        .repo
+        .command(&["open", "--no-open"])
+        .current_dir(linked.path())
+        .envs(inbox.env())
+        .output()
+        .unwrap();
+    assert!(opened.status.success());
+    assert_eq!(s.json(&format!("{uri}/comments"))["agent"], "Claude Code");
+    assert_eq!(s.json("/api/comments")["agent"], Value::Null);
+    let (status, linked_thread) = s.probe(
+        "POST",
+        &format!("{uri}/comments"),
+        Some(r#"{"path":"src/a.rs","from":1,"to":1,"body":"Linked worktree only"}"#),
+    );
+    assert_eq!(status, 200, "{linked_thread}");
+    let comment: Value = serde_json::from_str(&linked_thread).unwrap();
+    let send = format!("{uri}/comments/{}/send", comment["id"].as_str().unwrap());
+    assert_eq!(s.probe("POST", &send, None).0, 204);
+    assert!(
+        inbox.next()[1]["message"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("Linked worktree only")
+    );
+    let renamed = s
+        .repo
+        .farol_in(linked.path(), &["open", "--name", "renamed", "--no-open"]);
+    assert!(renamed.status.success());
+    assert_eq!(s.json(&format!("{uri}/review"))["branch"], "feature/linked");
+    let stable = format!(
+        "/r/{}/w/{}",
+        other["repo"].as_str().unwrap(),
+        other["key"].as_str().unwrap()
+    );
+    assert_eq!(s.probe("GET", &stable, None).0, 307);
+    assert!(
+        s.repo
+            .fails(&["open", "--name", "renamed", "--no-open"])
+            .contains("already open")
+    );
+    drop(linked);
+    assert_eq!(
+        s.json("/api/sessions")
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"] == other_id)
+            .unwrap()["available"],
+        false
+    );
+    let repo = label.split('/').next().unwrap();
+    s.repo.ok(&["reviews", "close", &format!("{repo}/renamed")]);
+    assert_eq!(s.probe("GET", &format!("{uri}/review"), None).0, 404);
+    assert_eq!(s.json("/api/review")["viewedFiles"], 1);
 }
 
 #[test]
@@ -1378,13 +1534,18 @@ fn shared_ref_changes_reach_a_linked_worktree_and_its_next_read() {
             .success()
     );
     let mut child = repo
-        .command(&["serve", "--foreground", "--no-open", "--port", "0"])
+        .command(&["open", "--foreground", "--no-open", "--initial-port", "0"])
         .current_dir(linked.path())
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
     let port = port_from(child.stdout.take().unwrap());
-    let s = Serving { repo, child, port };
+    let s = Serving {
+        repo,
+        child,
+        port,
+        id: first_review(port)["id"].as_str().unwrap().into(),
+    };
     s.get("/api/review");
     let watching = Command::new("curl")
         .args(["-sN", "--max-time", "5", &s.url("/api/watch")])
@@ -1428,7 +1589,7 @@ fn serve_will_not_start_without_a_map() {
     let repo = Repo::new();
     repo.feature();
 
-    let out = repo.farol(&["serve", "--port", "0", "--no-open", "--no-watch"]);
+    let out = repo.farol(&["open", "--initial-port", "0", "--no-open", "--no-watch"]);
 
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
@@ -1460,8 +1621,8 @@ fn serve_refuses_a_port_that_is_already_taken() {
     let port = held.local_addr().unwrap().port();
 
     let out = repo.farol(&[
-        "serve",
-        "--port",
+        "open",
+        "--initial-port",
         &port.to_string(),
         "--no-open",
         "--no-watch",
@@ -1490,7 +1651,7 @@ impl Detached {
 
     /// Start one and read back the port it announced.
     fn start(repo: &Repo) -> u16 {
-        let out = repo.farol(&["serve", "--no-open", "--no-watch"]);
+        let out = repo.farol(&["open", "--no-open", "--no-watch", "--initial-port", "0"]);
         assert!(
             out.status.success(),
             "serve should have returned:\n{}",
@@ -1502,9 +1663,18 @@ impl Detached {
             .unwrap_or_else(|| panic!("serve should say where it landed:\n{said}"))
     }
 
+    fn label(&self) -> String {
+        let row = first_review(self.port);
+        format!(
+            "{}/{}",
+            row["repo"].as_str().unwrap(),
+            row["alias"].as_str().unwrap()
+        )
+    }
+
     fn answering(&self, port: u16) -> bool {
         Command::new("curl")
-            .args(["-sf", &format!("http://127.0.0.1:{port}/api/review")])
+            .args(["-sf", &format!("http://127.0.0.1:{port}/api/sessions")])
             .output()
             .is_ok_and(|o| o.status.success())
     }
@@ -1525,6 +1695,13 @@ impl Detached {
 }
 
 /// Whether a process is still there, asked the way `stop` asks.
+fn gone(pid: u32) -> bool {
+    (0..100).any(|_| {
+        std::thread::sleep(Duration::from_millis(20));
+        !running(pid)
+    })
+}
+
 fn running(pid: u32) -> bool {
     Command::new("kill")
         .args(["-0", &pid.to_string()])
@@ -1536,7 +1713,17 @@ impl Drop for Detached {
     fn drop(&mut self) {
         // Nothing else will: the process is not this test's child any more,
         // which is the whole point of it.
-        let _ = self.repo.farol(&["servers", "stop", "--all"]);
+        if let Ok(raw) = std::fs::read(
+            self.repo
+                .state_dir()
+                .join(format!("servers/{}.json", self.port)),
+        ) && let Ok(entry) = serde_json::from_slice::<Value>(&raw)
+            && let Some(pid) = entry["pid"].as_u64()
+        {
+            let _ = Command::new("kill")
+                .args(["-TERM", &pid.to_string()])
+                .output();
+        }
     }
 }
 
@@ -1556,7 +1743,7 @@ fn a_server_that_is_running_can_be_found_from_anywhere() {
     // terminal, and you want to know what is open.
     let d = Detached::new();
 
-    let list = d.repo.ok(&["servers"]);
+    let list = d.repo.ok(&["reviews"]);
 
     assert!(list.contains(&d.port.to_string()), "{list}");
     assert!(list.contains("feature/x → main"), "{list}");
@@ -1568,7 +1755,7 @@ fn a_server_that_is_running_can_be_found_from_anywhere() {
 
 #[test]
 fn asking_for_the_same_review_twice_hands_back_the_one_already_open() {
-    // Otherwise every `farol serve` leaves another server behind, and the
+    // Otherwise every `farol open` leaves another server behind, and the
     // reviewer ends up with a row of tabs showing the same thing.
     let d = Detached::new();
 
@@ -1592,7 +1779,7 @@ fn a_page_watching_for_changes_does_not_keep_the_server_alive() {
             "-sN",
             "--max-time",
             "30",
-            &format!("http://127.0.0.1:{}/api/watch", d.port),
+            &format!("http://127.0.0.1:{}/api/sessions/watch", d.port),
         ])
         .stdout(Stdio::null())
         .spawn()
@@ -1601,11 +1788,11 @@ fn a_page_watching_for_changes_does_not_keep_the_server_alive() {
     // sitting on the channel.
     std::thread::sleep(Duration::from_millis(500));
 
-    let out = d.repo.ok(&["servers", "stop", &d.port.to_string()]);
+    let out = d.repo.ok(&["reviews", "close", &d.label()]);
 
-    assert!(out.contains("Stopped"), "{out}");
+    assert!(out.contains("Closed"), "{out}");
     assert!(
-        !running(pid),
+        gone(pid),
         "the server should have stopped with a page watching"
     );
     let _ = watching.kill();
@@ -1617,10 +1804,10 @@ fn stopping_a_server_ends_it_and_takes_it_off_the_list() {
     let d = Detached::new();
     let pid = d.pid_on(d.port);
 
-    d.repo.ok(&["servers", "stop", &d.port.to_string()]);
+    d.repo.ok(&["reviews", "close", &d.label()]);
 
-    assert!(!running(pid), "the server should have been stopped");
-    assert!(d.repo.ok(&["servers"]).contains("No farol server"));
+    assert!(gone(pid), "the server should have been stopped");
+    assert!(d.repo.ok(&["reviews"]).contains("No open reviews"));
 }
 
 #[test]
@@ -1636,14 +1823,18 @@ fn the_page_can_stop_its_own_server_and_it_takes_itself_off_the_list() {
             "-w",
             "%{http_code}",
             "-X",
-            "POST",
-            &format!("http://127.0.0.1:{}/api/stop", d.port),
+            "DELETE",
+            &format!(
+                "http://127.0.0.1:{}/api/sessions/{}",
+                d.port,
+                first_review(d.port)["id"].as_str().unwrap()
+            ),
         ])
         .output()
         .expect("curl runs");
     assert_eq!(
         String::from_utf8_lossy(&status.stdout),
-        "202",
+        "204",
         "the page hears that it worked before the server goes"
     );
 
@@ -1652,63 +1843,29 @@ fn the_page_can_stop_its_own_server_and_it_takes_itself_off_the_list() {
         !running(pid)
     });
     assert!(gone, "the server should have stopped");
-    assert!(d.repo.ok(&["servers"]).contains("No farol server"));
+    assert!(d.repo.ok(&["reviews"]).contains("No open reviews"));
 }
 
 #[test]
-fn stopping_them_all_reaches_reviews_from_other_repositories() {
-    // The registry belongs to the machine, not to a repository: `--all` from
-    // one checkout has to stop the review open in another.
-    let first = Detached::new();
-    let registry = first.repo.state_dir();
-    let second = mapped();
-    let out = second.farol_sharing(&registry, &["serve", "--no-open", "--no-watch"]);
-    assert!(out.status.success());
-    let second_port = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .find_map(port_in)
-        .expect("the second server should say where it landed");
-
-    let stopped = first.repo.ok(&["servers", "stop", "--all"]);
-
-    assert!(stopped.contains(&first.port.to_string()), "{stopped}");
-    assert!(stopped.contains(&second_port.to_string()), "{stopped}");
-    assert!(first.repo.ok(&["servers"]).contains("No farol server"));
-}
-
-#[test]
-fn stopping_a_port_with_nothing_on_it_says_so_instead_of_pretending() {
+fn closing_a_review_requires_its_qualified_name() {
     let repo = mapped();
-
-    let err = repo.fails(&["servers", "stop", "65000"]);
-
-    assert!(err.contains("65000"), "{err}");
-}
-
-#[test]
-fn stopping_without_saying_what_refuses_rather_than_guessing() {
-    // `--all` has to be typed. Stopping every review on the machine is not
-    // something to infer from a bare command.
-    let repo = mapped();
-
-    let err = repo.fails(&["servers", "stop"]);
-
-    assert!(err.contains("--all"), "{err}");
+    assert!(
+        repo.fails(&["reviews", "close", "missing/project"])
+            .contains("missing/project")
+    );
+    assert!(!repo.farol(&["reviews", "close"]).status.success());
 }
 
 #[test]
 fn nothing_running_is_an_answer_rather_than_silence() {
     let repo = mapped();
 
-    assert!(
-        repo.ok(&["servers"])
-            .contains("No farol server is running.")
-    );
+    assert!(repo.ok(&["reviews"]).contains("No open reviews."));
 }
 
 #[test]
 fn a_server_stopped_from_outside_takes_itself_off_the_list() {
-    // Not through `farol servers stop`: a Ctrl-C, or a kill from a script.
+    // Not through `farol openrs stop`: a Ctrl-C, or a kill from a script.
     // Going out on its own is what graceful shutdown buys, and the difference
     // shows here — the file is gone the moment the process is, rather than
     // waiting for the next reader to sweep it up.
@@ -1726,7 +1883,7 @@ fn a_server_stopped_from_outside_takes_itself_off_the_list() {
         std::thread::sleep(Duration::from_millis(20));
     }
 
-    assert!(!running(pid), "it should have stopped");
+    assert!(gone(pid), "it should have stopped");
     assert!(
         !entry.exists(),
         "it should have taken its own entry out on the way"
@@ -1740,14 +1897,14 @@ fn a_server_that_stopped_answering_stops_being_listed() {
     // list asks the port, it goes on reporting a review nobody can open.
     let d = Detached::new();
     let pid = d.pid_on(d.port);
-    assert!(d.repo.ok(&["servers"]).contains(&d.port.to_string()));
+    assert!(d.repo.ok(&["reviews"]).contains(&d.port.to_string()));
 
     Command::new("kill")
         .args(["-STOP", &pid.to_string()])
         .status()
         .expect("kill runs");
 
-    let list = d.repo.ok(&["servers"]);
+    let list = d.repo.ok(&["reviews"]);
 
     assert!(
         running(pid),
@@ -1761,8 +1918,8 @@ fn a_server_that_stopped_answering_stops_being_listed() {
         .args(["-CONT", &pid.to_string()])
         .status()
         .expect("kill runs");
-    d.repo.ok(&["servers", "stop", &d.port.to_string()]);
-    assert!(!running(pid));
+    d.repo.ok(&["reviews", "close", &d.label()]);
+    assert!(gone(pid));
 }
 
 #[test]
@@ -1780,7 +1937,7 @@ fn the_health_route_says_which_server_is_answering() {
 
     assert_eq!(health["port"], d.port);
     assert_eq!(health["pid"], d.pid_on(d.port));
-    assert_eq!(health["branch"], "feature/x");
+    assert_eq!(first_review(d.port)["branch"], "feature/x");
 }
 
 #[test]
@@ -2059,7 +2216,7 @@ fn without_a_session_there_is_no_one_to_send_to() {
 fn a_second_serve_from_another_session_redirects_where_comments_go() {
     let s = Serving::new();
     let inbox = Inbox::new();
-    let mut again = s.repo.command(&["serve", "--no-open"]);
+    let mut again = s.repo.command(&["open", "--no-open"]);
     for (name, value) in inbox.env() {
         again.env(name, value);
     }
@@ -2069,7 +2226,7 @@ fn a_second_serve_from_another_session_redirects_where_comments_go() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(String::from_utf8_lossy(&out.stdout).contains("updated the review"));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("/r/"));
 
     assert_eq!(s.json("/api/comments")["agent"], "Claude Code");
     let id = write_comment(&s);
@@ -2079,8 +2236,8 @@ fn a_second_serve_from_another_session_redirects_where_comments_go() {
 
     // A plain terminal knows no session, which is not the same as there being
     // none: the one already known stays.
-    let plain = s.repo.ok(&["serve", "--no-open"]);
-    assert!(plain.contains("updated the review"));
+    let plain = s.repo.ok(&["open", "--no-open"]);
+    assert!(plain.contains("/r/"));
     assert_eq!(s.json("/api/comments")["agent"], "Claude Code");
 }
 
@@ -2098,7 +2255,7 @@ fn a_session_that_is_gone_answers_with_what_to_do() {
 
     assert_eq!(status, 400);
     assert!(body.contains("no longer listening"), "{body}");
-    assert!(body.contains("farol serve"), "{body}");
+    assert!(body.contains("farol open"), "{body}");
 }
 
 #[test]

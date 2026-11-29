@@ -1,3 +1,4 @@
+import { ReviewSelector } from "./ReviewSelector";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -65,9 +66,11 @@ export function TopBar({
             words is the one thing here with no natural width, and truncating it
             costs less than pushing everything else off the bar. */}
         <div className="refs flex min-w-0 items-baseline gap-2 font-mono text-[0.8125rem]">
+          <ReviewSelector>
           <span className="head truncate font-semibold">{review.branch}</span>
           <span className="shrink-0 text-rule-strong">→</span>
           <span className="base truncate text-ink-muted">{review.base}</span>
+          </ReviewSelector>
           {/* Beside the refs it qualifies: what is behind is this branch's map,
               not anything on the right-hand side of the bar. */}
           {review.commitsBehind > 0 && (

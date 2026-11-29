@@ -1,11 +1,11 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { ReviewQueries } from "./ReviewQueries";
-import App from "./App";
+import { ReviewDirectory } from "./review/ReviewDirectory";
 import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ReviewQueries><App /></ReviewQueries>
+    <ReviewQueries><ReviewDirectory /></ReviewQueries>
   </StrictMode>,
 );

@@ -1,3 +1,4 @@
+import { worktreeKey } from "@/lib/session";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { CommentView, PullRequestView, WaitingView } from "@/api";
 import { waitingLine } from "@/review/diff/comment/waiting";
@@ -19,7 +20,7 @@ export function useActivity(
   branch: string,
   loaded: boolean,
 ) {
-  const key = `farol:activity:${branch}`;
+  const key = `farol:activity:${worktreeKey() ?? ""}:${branch}`;
   const [memory, setMemory] = useState<Memory>(() => load(key));
   // Another branch has its own memory.
   useEffect(() => setMemory(load(key)), [key]);
