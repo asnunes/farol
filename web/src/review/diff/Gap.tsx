@@ -1,4 +1,5 @@
-import { useRef } from "react";
+import { said } from "@/lib/utils";
+import { useRef, useState } from "react";
 import { ChevronDown, ChevronUp, UnfoldVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fitsInOneStep, fromAbove, fromBelow } from "./gaps";
@@ -30,6 +31,7 @@ import type { Gap as Stretch, Range } from "./gaps";
  * three buttons that all do the same thing are three ways to wonder which one is
  * different. */
 export function Gap({ gap, onOpen, children }: GapProps) {
+  const [error, setError] = useState<string | null>(null);
   const band = useRef<HTMLDivElement>(null);
   const whole = { from: gap.from, to: gap.to };
 
@@ -44,7 +46,13 @@ export function Gap({ gap, onOpen, children }: GapProps) {
   async function pull(range: Range) {
     const pane = band.current?.closest(".pane");
     const before = band.current?.getBoundingClientRect().top;
-    await onOpen(range);
+    setError(null);
+    try {
+      await onOpen(range);
+    } catch (e) {
+      setError(said(e));
+      return;
+    }
     requestAnimationFrame(() => {
       const after = band.current?.getBoundingClientRect().top;
       if (pane && before !== undefined && after !== undefined) {
@@ -82,6 +90,7 @@ export function Gap({ gap, onOpen, children }: GapProps) {
           </Pull>
         </>
       )}
+      {error && <span role="alert">{error}</span>}
       <span className="ml-2">{children}</span>
     </div>
   );

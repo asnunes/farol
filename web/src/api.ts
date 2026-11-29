@@ -44,8 +44,8 @@ export const api = {
   deleteLens: (id: string) =>
     fetch(`/api/lenses/${encodeURIComponent(id)}`, { method: "DELETE" }).then(json<LensCatalogView>),
   review: () => fetch("/api/review").then(json<ReviewView>),
-  file: (path: string) =>
-    fetch(`/api/file?path=${encodeURIComponent(path)}`).then(json<FileDiff>),
+  file: (path: string, signal?: AbortSignal) =>
+    fetch(`/api/file?path=${encodeURIComponent(path)}`, { signal }).then(json<FileDiff>),
   setViewed: (path: string, viewed: boolean) =>
     send("/api/viewed", "POST", { path, viewed }),
   /** Mark a lens as seen, or take the mark back; it is pinned to the answer. */
@@ -60,7 +60,7 @@ export const api = {
       .then(json<{ lines: string[] }>)
       .then((answer) => answer.lines),
 
-  comments: () => fetch("/api/comments").then(json<CommentsView>),
+  comments: (signal?: AbortSignal) => fetch("/api/comments", { signal }).then(json<CommentsView>),
   /** Answers with the comment as stored, whose id is what a Send needs. */
   addComment: (about: NewAbout, body: string) =>
     fetch("/api/comments", {
@@ -82,7 +82,7 @@ export const api = {
     send(`/api/comments/${encodeURIComponent(id)}/send`, "POST"),
 
   /** The pull request, the review mode and each thread's pending comment. */
-  github: () => fetch("/api/github").then(json<PullRequestView>),
+  github: (signal?: AbortSignal) => fetch("/api/github", { signal }).then(json<PullRequestView>),
   chooseMode: (mode: ReviewMode) => send("/api/mode", "PUT", { mode }),
   /** The reviewer's own words, into their pending review on the pull request. */
   writePending: (id: string, body: string) =>

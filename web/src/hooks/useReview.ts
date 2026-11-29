@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
-import { api, lensAt, readingOrder, type LensView, type ReviewView } from "@/api";
+import { revalidate } from "@/lib/revalidate";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { api, lensAt, readingOrder, type LensView, type PullRequestView } from "@/api";
 import { onNudge } from "@/lib/watch";
 import { said } from "@/lib/utils";
 
@@ -8,36 +10,31 @@ import { said } from "@/lib/utils";
  * The repository moving is pushed, not polled: commit in another terminal and
  * the screen catches up on its own. */
 export function useReview(onError: (message: string) => void = () => {}) {
-  const [review, setReview] = useState<ReviewView | null>(null);
-  const [current, setCurrent] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const client = useQueryClient();
+  const { data: review, error, refetch } = useQuery({ queryKey: ["review"], queryFn: () => api.review() });
+  const [selected, setCurrent] = useState<string | null>(null);
   const [stale, setStale] = useState<RefreshReason | null>(null);
   const [generation, setGeneration] = useState(0);
-
-  const load = useCallback(async (refreshDiffs = true) => {
-    try {
-      const next = await api.review();
-      setReview(next);
-      setError(null);
-      if (refreshDiffs) setGeneration((previous) => previous + 1);
-      setStale(null);
-      setCurrent((prev) => {
-        // Stay where the reader is, unless the file they were on is gone.
-        if (prev && (readingOrder(next).some((f) => f.path === prev) || lensAt(next, prev))) return prev;
-        // A review read to the end has no unread file to land on, and the top
-        // is the sensible place to arrive at one. That fallback is a landing
-        // decision and stays here; which file is first unread is not, and does
-        // not.
-        return next.firstUnread ?? readingOrder(next)[0]?.path ?? null;
-      });
-    } catch (e) {
-      setError(said(e));
-    }
-  }, []);
+  const current = useMemo(() => {
+    if (!review) return null;
+    const files = readingOrder(review);
+    if (selected && (lensAt(review, selected) || files.some(file => file.path === selected))) return selected;
+    return review.firstUnread ?? files[0]?.path ?? null;
+  }, [review, selected]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (current !== selected) setCurrent(current);
+  }, [current, selected]);
+
+  useEffect(() => {
+    if (review && error) onError(error.message);
+  }, [review, error, onError]);
+
+  async function refresh() {
+    if ((await refetch()).isError) return;
+    setStale(null);
+    setGeneration(previous => previous + 1);
+  }
 
   // A change is announced, not applied. Swapping the map under someone who is
   // halfway through a file would move the blocks and the file they are on; the
@@ -55,18 +52,27 @@ export function useReview(onError: (message: string) => void = () => {}) {
 
   // A mark that did not take is said where every other failed write is, and
   // answered with false. Thrown, it went nowhere: the callers only `void` it.
+  const { mutateAsync } = useMutation({
+    mutationFn: (job: () => Promise<unknown>) => job(),
+    onSuccess: async () => {
+      const pull = client.getQueryData<PullRequestView>(["github", generation]);
+      if (!pull || (pull.connection === "ready" && !pull.drift)) {
+        void revalidate(client, "github");
+      }
+      await revalidate(client, "review");
+    },
+  });
   const mark = useCallback(
     async (job: () => Promise<unknown>) => {
       try {
-        await job();
+        await mutateAsync(job);
       } catch (e) {
         onError(said(e));
         return false;
       }
-      await load(false);
       return true;
     },
-    [load, onError],
+    [mutateAsync, onError],
   );
 
   const toggleViewed = useCallback(
@@ -83,7 +89,7 @@ export function useReview(onError: (message: string) => void = () => {}) {
     [mark],
   );
 
-  return { review, current, setCurrent, error, toggleViewed, toggleSeen, stale, generation, refresh: load };
+  return { review: review ?? null, current, setCurrent, error: review ? null : error?.message, toggleViewed, toggleSeen, stale, generation, refresh };
 }
 
 export type RefreshReason = "map" | "head" | "lenses";

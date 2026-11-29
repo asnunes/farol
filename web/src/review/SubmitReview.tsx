@@ -13,19 +13,16 @@ import type { CommentView, PullRequestView, SentView, Verdict } from "@/api";
  * The dialog is the confirmation — it lists exactly what goes, and says how
  * many threads stay behind, because threads never leave farol and the reader
  * should see that difference at the one moment it matters. */
-export function SubmitReview({ pull, threads, onSubmit }: SubmitReviewProps) {
+export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProps) {
   const [open, setOpen] = useState(false);
   const [summary, setSummary] = useState("");
-  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<SentView | null>(null);
 
   const { going, count } = goingOut(pull, threads);
   const staying = threads.length - going.length;
 
   async function submit(verdict: Verdict) {
-    setBusy(true);
     const answer = await onSubmit(verdict, summary);
-    setBusy(false);
     if (answer) {
       setSent(answer);
       setSummary("");
@@ -152,6 +149,7 @@ function excerpt(body: string): string {
 }
 
 type SubmitReviewProps = {
+  busy: boolean;
   pull: PullRequestView;
   /** Every thread on the review, to tell what goes from what stays. */
   threads: CommentView[];

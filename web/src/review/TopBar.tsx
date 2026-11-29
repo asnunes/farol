@@ -112,11 +112,11 @@ export function TopBar({
           {/* Beside the count it sends: in any mode, since a review is not
               always there to carry the marks, and on your own pull request
               there is none at all. */}
-          {pull?.connection === "ready" && <SyncReads onSync={github.syncRead} onSynced={onTold} blocked={pull.drift !== null} synced={pull.readsSynced} />}
+          {pull?.connection === "ready" && <SyncReads busy={github.syncing} onSync={github.syncRead} onSynced={onTold} blocked={pull.drift !== null} synced={pull.readsSynced} />}
           {/* Right after the sync it holds back: the reason, beside what it
               is the reason for. */}
           {pull?.connection === "ready" && pull.drift && (
-            <Drift drift={pull.drift} mine={pull.mine} number={pull.number} branch={review.branch} onPush={github.push} />
+            <Drift pushing={github.pushing} drift={pull.drift} mine={pull.mine} number={pull.number} branch={review.branch} onPush={github.push} />
           )}
         </div>
       </div>
@@ -172,7 +172,7 @@ export function TopBar({
             </Tooltip>
           )}
           {pull?.pendingOffered && (
-            <SubmitReview pull={pull} threads={threads} onSubmit={github.submit} />
+            <SubmitReview busy={github.submitting} pull={pull} threads={threads} onSubmit={github.submit} />
           )}
           {/* Mounted whenever GitHub has answered, and showing its button only
               while there is no pull request: the dialog saying where the new
