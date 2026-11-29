@@ -328,7 +328,12 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
         reading: ReadingCases {
             scope: GetScope::new(shared.scope.clone()),
             review: shared.review,
-            see_lens: SeeLens::new(ports.lens_answers.clone(), shared.progress.clone()),
+            see_lens: SeeLens::new(
+                ports.lens_answers.clone(),
+                shared.progress.clone(),
+                shared.versions.clone(),
+                shared.scope.clone(),
+            ),
             file_diff: GetFileDiff::new(shared.diffs.clone()),
             file_lines: GetFileLines::new(shared.scope.clone()),
             mark_viewed: MarkViewed::new(shared.progress.clone()),

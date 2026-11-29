@@ -10,8 +10,6 @@ use crate::diff::domain::FileChange;
 use crate::lenses::application::LensReading;
 use crate::lenses::domain::LensTarget;
 use crate::map::application::ReviewSnapshot;
-use crate::map::domain::ReviewMap;
-use crate::progress::domain::Progress;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -67,7 +65,7 @@ impl ReviewView {
                     continue;
                 };
                 placed.push(bf.path.clone());
-                files.push(FileView::build(map, change, progress, lenses));
+                files.push(FileView::build(snapshot, change, lenses));
             }
 
             // Over everything the block reads that is still in the comparison.
@@ -87,7 +85,7 @@ impl ReviewView {
                 context: block.context.clone(),
                 lenses: LensView::all(
                     lenses,
-                    progress,
+                    snapshot,
                     &LensTarget::Block {
                         slug: block.slug.clone(),
                     },
@@ -126,7 +124,7 @@ impl ReviewView {
             total_files,
             viewed_files,
             first_unread,
-            lenses: LensView::all(lenses, progress, &LensTarget::Pr),
+            lenses: LensView::all(lenses, snapshot, &LensTarget::Pr),
         }
     }
 }
@@ -178,12 +176,9 @@ impl FileView {
     /// comparison no longer holds has no status and no line counts to show, and
     /// inventing them is what left merged branches offering diffs the server
     /// then refused.
-    fn build(
-        map: &ReviewMap,
-        change: &FileChange,
-        progress: &Progress,
-        lenses: &LensReading,
-    ) -> FileView {
+    fn build(snapshot: &ReviewSnapshot, change: &FileChange, lenses: &LensReading) -> FileView {
+        let map = &snapshot.map;
+        let progress = &snapshot.progress;
         let path = change.path.as_str();
 
         let file = map.block_of(path).and_then(|block| block.file(path));
@@ -208,7 +203,7 @@ impl FileView {
 
         let file_lenses = LensView::all(
             lenses,
-            progress,
+            snapshot,
             &LensTarget::File {
                 path: path.to_string(),
             },
@@ -243,7 +238,8 @@ pub struct LineNoteView {
 mod tests {
     use super::*;
     use crate::diff::domain::ReviewScopeSource;
-    use crate::map::domain::{LineRange, Position};
+    use crate::map::domain::{LineRange, Position, ReviewMap};
+    use crate::progress::domain::Progress;
     use crate::testing::{FakeDiffSource, slug};
 
     /// Assemble the snapshot the way the use case would, from a fake.

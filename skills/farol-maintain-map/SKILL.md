@@ -136,10 +136,9 @@ procedure.
 
 Reading progress is tracked separately from the map. Files remain
 marked as read while their content is unchanged; a content change
-requires them to be read again. A lens kept with `farol lens keep`
-stays seen, and a rewritten one is read again, so keep every lens that
-still holds rather than rewriting it with the same meaning: a rewrite
-costs the reviewer a reread.
+requires them to be read again. Keep a lens whose explanation still holds. When a covered file changes,
+the block lens asks for a fresh tick even if its wording still applies.
+Ticking it again accepts the current versions of the files it covers.
 
 If the user is already reviewing and the task requires another commit,
 tell them before advancing the branch. Derive the map again and resolve

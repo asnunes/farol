@@ -72,8 +72,7 @@ impl LensReading {
         !lenses.is_empty()
             && lenses.iter().all(|l| {
                 l.answer.is_some_and(|(answer, _)| {
-                    progress.has_seen(&answer.seen_key(), &answer.fingerprint())
-                        || progress.saw_file(&answer.seen_key(), path, &change.content_hash)
+                    progress.saw_file(&answer.seen_key(), path, &change.content_hash)
                 })
             })
     }
@@ -197,10 +196,14 @@ mod tests {
         }
         map.focus(&slug("core"), "dense.rs", Some("dense".into()))
             .unwrap();
-        let summary = answer(
-            "summary",
-            LensTarget::Block { slug: slug("core") },
+        let summary = block_lens(
             "how it is built",
+            "head",
+            &[
+                ("plain.rs", "blob"),
+                ("tested.rs", "blob"),
+                ("dense.rs", "blob"),
+            ],
         );
         let reading = LensReading {
             lenses: LensCatalog::default().enabled(),
