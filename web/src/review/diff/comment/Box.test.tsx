@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
@@ -22,6 +22,25 @@ describe("the box a comment is written in", () => {
 
     expect(onSaveAndSend).toHaveBeenCalledWith("Why this order?");
     expect(onSave).not.toHaveBeenCalled();
+  });
+
+  it("keeps the draft editable after a save finishes with the editor still open", async () => {
+    let finish!: () => void;
+    const save = new Promise<void>((resolve) => { finish = resolve; });
+    const onSaveAndSend = vi.fn(() => save);
+    render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Codex" onSaveAndSend={onSaveAndSend} />);
+    const field = screen.getByRole<HTMLTextAreaElement>("textbox");
+    const ask = screen.getByRole("button", { name: "Ask Codex" });
+    fireEvent.change(field, { target: { value: "Why?" } });
+    fireEvent.click(ask);
+    expect(field.disabled).toBe(true);
+    fireEvent.click(ask);
+    expect(onSaveAndSend).toHaveBeenCalledTimes(1);
+
+    await act(async () => { finish(); });
+
+    expect(field.disabled).toBe(false);
+    expect(field.value).toBe("Why?");
   });
 
   it("puts Ask first when a session is connected", () => {

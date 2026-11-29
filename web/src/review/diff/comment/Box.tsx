@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -17,7 +17,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
   const field = useId();
   const keys = useId();
   const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [saving, startSaving] = useTransition();
   const box = useRef<HTMLTextAreaElement>(null);
 
   // The box opens because the reader asked for it, so it opens ready to type —
@@ -39,12 +39,11 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
 
   const keysText = keysFor(agent, onAddAsPending !== undefined);
 
-  async function save(how: "save" | "ask" | "pending") {
+  function save(action: (body: string) => Promise<void>) {
     if (!text.trim() || saving) return;
-    setSaving(true);
-    if (how === "pending" && onAddAsPending) await onAddAsPending(text);
-    else if (how === "ask" && agent) await onSaveAndSend(text);
-    else await onSave(text);
+    // Closing a saved draft must render even while the agent send is pending.
+    const submission = action(text);
+    startSaving(() => submission);
   }
 
   return (
@@ -76,8 +75,8 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
             // The plain shortcut does what the highlighted button does. The
             // shifted one adds a pending comment in a peer review, and saves
             // alone everywhere else.
-            if (!e.shiftKey) void save(agent ? "ask" : "save");
-            else void save(onAddAsPending ? "pending" : "save");
+            if (!e.shiftKey) save(agent ? onSaveAndSend : onSave);
+            else save(onAddAsPending ?? onSave);
           }
           if (e.key === "Escape") {
             e.preventDefault();
@@ -101,7 +100,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
             className="bg-comment-ink text-surface hover:bg-comment-ink/90"
             title={`Start the thread and send it to ${agent}`}
             disabled={!text.trim() || saving}
-            onClick={() => void save("ask")}
+            onClick={() => save(onSaveAndSend)}
           >
             Ask {agent}
           </Button>
@@ -111,7 +110,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
           variant={agent ? "outline" : "default"}
           className={agent ? "" : "bg-comment-ink text-surface hover:bg-comment-ink/90"}
           disabled={!text.trim() || saving}
-          onClick={() => void save("save")}
+          onClick={() => save(onSave)}
         >
           Comment
         </Button>
@@ -121,7 +120,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
             variant="outline"
             title="Start the thread with these words as its comment for the pull request"
             disabled={!text.trim() || saving}
-            onClick={() => void save("pending")}
+            onClick={() => save(onAddAsPending)}
           >
             Add as pending comment
           </Button>

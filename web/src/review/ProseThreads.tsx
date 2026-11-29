@@ -28,7 +28,7 @@ export function ProseThreads({ about, label, threads, actions }: ProseThreadsPro
             if (await actions.add(about, body)) setWriting(false);
           }}
           onSaveAndSend={async (body) => {
-            if (await actions.addAndSend(about, body)) setWriting(false);
+            await actions.addAndSend(about, body, () => setWriting(false));
           }}
           onCancel={() => setWriting(false)}
         />

@@ -1,5 +1,7 @@
 //! Telling the browser the map changed, without it having to ask.
 
+use notify::event::{AccessKind, AccessMode};
+use notify::{Event, EventKind};
 use std::collections::HashMap;
 use std::path::PathBuf;
 
@@ -72,7 +74,7 @@ pub(super) fn spawn(
                 continue;
             }
             let Ok(event) = event else { continue };
-            let Some(kind) = nudge_for(&event.paths, &git_dir, &common_dir) else {
+            let Some(kind) = nudge_for(&event, &git_dir, &common_dir) else {
                 continue;
             };
             if kind == "head" {
@@ -124,10 +126,18 @@ const QUIET: std::time::Duration = std::time::Duration::from_millis(300);
 /// screen: a comment being written, the skill rewriting the map, and the branch
 /// moving.
 fn nudge_for(
-    paths: &[PathBuf],
+    event: &Event,
     git_dir: &std::path::Path,
     common_dir: &std::path::Path,
 ) -> Option<&'static str> {
+    // Installing a recursive watch on Linux opens directories under the watch.
+    // Treating that as a write can silence the first real change during QUIET.
+    if let EventKind::Access(access) = event.kind
+        && access != AccessKind::Close(AccessMode::Write)
+    {
+        return None;
+    }
+    let paths = &event.paths;
     let under = |p: &PathBuf, dir: &str| {
         p.strip_prefix(git_dir.join("farol")).is_ok_and(|relative| {
             relative
@@ -199,7 +209,10 @@ mod tests {
 
     fn nudge_for(paths: &[PathBuf]) -> Option<&'static str> {
         super::nudge_for(
-            paths,
+            &Event {
+                paths: paths.to_vec(),
+                ..Event::new(EventKind::Any)
+            },
             std::path::Path::new("/repo/.git"),
             std::path::Path::new("/repo/.git"),
         )
@@ -323,12 +336,36 @@ mod tests {
             "/repo/.git/refs/heads/review",
             "/repo/.git/packed-refs",
         ] {
-            assert_eq!(super::nudge_for(&paths(&[path]), git, common), Some("head"));
+            assert_eq!(
+                super::nudge_for(
+                    &Event::new(EventKind::Any).add_path(path.into()),
+                    git,
+                    common
+                ),
+                Some("head")
+            );
         }
         assert_eq!(
-            super::nudge_for(&paths(&["/repo/.git/HEAD"]), git, common),
+            super::nudge_for(
+                &Event::new(EventKind::Any).add_path("/repo/.git/HEAD".into()),
+                git,
+                common
+            ),
             None
         );
+    }
+
+    #[test]
+    fn opening_the_maps_directory_is_quiet_but_finishing_a_map_write_notifies() {
+        let git = std::path::Path::new("/repo/.git");
+        let maps = git.join("farol/x/maps");
+        let opened =
+            Event::new(EventKind::Access(AccessKind::Open(AccessMode::Any))).add_path(maps.clone());
+        let written = Event::new(EventKind::Access(AccessKind::Close(AccessMode::Write)))
+            .add_path(maps.join("head.json"));
+
+        assert_eq!(super::nudge_for(&opened, git, git), None);
+        assert_eq!(super::nudge_for(&written, git, git), Some("map"));
     }
 
     #[test]
