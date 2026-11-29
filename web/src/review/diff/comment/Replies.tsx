@@ -1,3 +1,4 @@
+import { HarnessMark } from "@/components/HarnessMark";
 import { Prose } from "@/review/Prose";
 import { UseAsPending } from "./UseAsPending";
 import type { ReplyView } from "@/api";
@@ -15,7 +16,15 @@ export function Replies({ replies, onUse }: RepliesProps) {
               : "reply reviewer border-l-2 border-rule-strong pl-3"
           }
         >
-          <span className="who block font-mono text-xs text-comment-ink">{reply.name}</span>
+          {/* An agent's turn signed by its mark, the same one its wait shows;
+              the reviewer's by name. */}
+          {reply.from === "agent" ? (
+            <span className="who mb-1 block">
+              <HarnessMark harness={reply.name} />
+            </span>
+          ) : (
+            <span className="who block font-mono text-xs text-comment-ink">{reply.name}</span>
+          )}
           <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">{reply.body}</Prose>
           {onUse && <UseAsPending onUse={() => onUse(reply.body)} />}
         </li>

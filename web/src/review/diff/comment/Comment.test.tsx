@@ -357,3 +357,20 @@ it("says a queued thread's place in line and sends it anyway on request", () => 
   fireEvent.click(screen.getByRole("button", { name: "Send anyway" }));
   expect(actions.sendAnyway).toHaveBeenCalledWith("18cb-3731");
 });
+
+it("signs an agent's turn with its mark and the reviewer's with their name", () => {
+  render(
+    <Comment
+      comment={comment({
+        replies: [
+          { from: "agent", name: "Codex", body: "Because the total rounds.", at: "100" },
+          { from: "reviewer", name: "You", body: "Fair.", at: "101" },
+        ],
+      })}
+      actions={noComments()}
+    />,
+  );
+
+  expect(screen.getByRole("img", { name: "Codex" })).toBeTruthy();
+  expect(screen.getByText("You")).toBeTruthy();
+});
