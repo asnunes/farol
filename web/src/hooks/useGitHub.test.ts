@@ -38,6 +38,23 @@ describe("the pull request's state", () => {
     expect(github).toHaveBeenCalledTimes(2);
   });
 
+  it("refreshes the read indicator after syncing to GitHub", async () => {
+    const ready = view("ready");
+    vi.spyOn(api, "github")
+      .mockResolvedValueOnce({ ...ready, readsSynced: false })
+      .mockResolvedValue({ ...ready, readsSynced: true });
+    const synced = { number: 7, marked: 38, unmarked: 0 };
+    vi.spyOn(api, "syncRead").mockResolvedValue(synced);
+    const { result } = renderHook(() => useGitHub(onError));
+    await waitFor(() => expect(result.current.pull?.readsSynced).toBe(false));
+
+    await act(async () => {
+      expect(await result.current.syncRead()).toEqual(synced);
+    });
+
+    expect(result.current.pull?.readsSynced).toBe(true);
+  });
+
   it("keeps asking after a push until the pull request shows the pushed commit", async () => {
     // GitHub moves the pull request a moment after the push: the first answer
     // still has the old commit, and stopping there left the push looking undone.
