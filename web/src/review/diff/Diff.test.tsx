@@ -254,6 +254,22 @@ describe("commenting on the diff", () => {
     expect(laidOut(container)).toEqual(["row", "row", "commentbox"]);
   });
 
+  it("closes the editor once the question is saved while the agent send is still pending", () => {
+    const actions = noComments();
+    actions.agent = "Codex";
+    actions.addAndSend = (_about, _body, onSaved) => {
+      onSaved();
+      return new Promise(() => {});
+    };
+    draw([], actions);
+    fireEvent.click(screen.getByLabelText("Comment on new line 2"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
+
+    expect(screen.queryByLabelText("Thread on line 2")).toBeNull();
+  });
+
   it("sends what was written, against the lines it was written about", () => {
     const actions = noComments();
     draw([], actions);

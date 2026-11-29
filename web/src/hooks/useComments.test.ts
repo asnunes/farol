@@ -46,13 +46,17 @@ describe("a file's comments", () => {
     vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
       .mockResolvedValue({ ...empty, files: { "src/a.rs": [saved] } });
     vi.spyOn(api, "addComment").mockResolvedValue(saved);
-    vi.spyOn(api, "sendComment").mockRejectedValue(new Error("agent unavailable"));
+    const onSaved = vi.fn();
+    vi.spyOn(api, "sendComment").mockImplementation(async () => {
+      expect(onSaved).toHaveBeenCalledOnce();
+      throw new Error("agent unavailable");
+    });
     const onError = vi.fn();
     const { result } = renderHook(() => useComments(onError));
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
     await act(async () => {
-      expect(await result.current.addAndSend({ path: "src/a.rs", side: "new", from: 1, to: 1 }, "why?")).toBe(false);
+      expect(await result.current.addAndSend({ path: "src/a.rs", side: "new", from: 1, to: 1 }, "why?", onSaved)).toBe(false);
     });
 
     expect(onError).toHaveBeenCalledWith("agent unavailable");

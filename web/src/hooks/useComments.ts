@@ -86,8 +86,12 @@ export function useThreads(onError: (message: string) => void, generation: numbe
       ),
     /** Write it and hand it to the agent in one go. A send that fails leaves
      * the comment saved, so nothing typed is lost and Send can be pressed again. */
-    addAndSend: (about: NewAbout, body: string) =>
-      write(() => api.addComment(about, body).then((comment) => api.sendComment(comment.id))),
+    addAndSend: (about: NewAbout, body: string, onSaved: () => void) =>
+      write(async () => {
+        const comment = await api.addComment(about, body);
+        onSaved();
+        await api.sendComment(comment.id);
+      }),
     /** Which harness a Send reaches, or null when no session is connected. */
     agent: found.agent,
     send: (id: string) => write(() => api.sendComment(id)),

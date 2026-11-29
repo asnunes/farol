@@ -45,6 +45,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
     if (how === "pending" && onAddAsPending) await onAddAsPending(text);
     else if (how === "ask" && agent) await onSaveAndSend(text);
     else await onSave(text);
+    setSaving(false);
   }
 
   return (
