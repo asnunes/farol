@@ -77,8 +77,7 @@ impl Workspace {
         })
     }
 
-    /// The URL segment uses the project name, while exports keep the full remote slug.
-    pub fn project_name(&self, common: &Path) -> String {
+    pub fn origin_project(&self) -> Option<String> {
         self.repo
             .find_remote("origin")
             .ok()
@@ -94,14 +93,6 @@ impl Workspace {
                     .next()
                     .filter(|s| !s.is_empty())
                     .map(str::to_owned)
-            })
-            .unwrap_or_else(|| {
-                common
-                    .parent()
-                    .and_then(Path::file_name)
-                    .unwrap_or_default()
-                    .to_string_lossy()
-                    .into_owned()
             })
     }
 

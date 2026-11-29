@@ -5,7 +5,8 @@ use axum::{Extension, Json};
 use tokio::sync::watch;
 use tower::ServiceExt;
 
-use crate::server::catalog::{Catalog, OpenRequest, ReviewInfo};
+use crate::review_sessions::presentation::ReviewInfo;
+use crate::server::catalog::{Catalog, OpenRequest};
 
 pub(super) async fn list(State(catalog): State<Catalog>) -> Json<Vec<ReviewInfo>> {
     Json(catalog.list())

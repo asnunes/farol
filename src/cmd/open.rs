@@ -81,16 +81,14 @@ impl OpenArgs {
             return reuse(server);
         }
         if self.foreground {
-            let config = crate::server::ServeConfig {
-                names: super::wiring::register_review_names(&registry)?,
-                request: request.clone(),
-                prepare: super::wiring::prepare_review,
-                port: self.initial_port.unwrap_or(crate::server::FIRST_PORT),
-                registry: registry.clone(),
+            let server = super::wiring::review_server(
+                registry.clone(),
+                request.clone(),
+                self.initial_port.unwrap_or(crate::server::FIRST_PORT),
                 preferences,
                 open_browser,
-            };
-            return match crate::server::Server::new(config).run() {
+            )?;
+            return match server.run() {
                 Err(error @ Error::Listen { port, .. }) => {
                     if let Some(server) = registry
                         .answering()?

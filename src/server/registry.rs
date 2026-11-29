@@ -99,8 +99,8 @@ impl Registry {
             .collect())
     }
 
-    pub fn names_file(&self) -> PathBuf {
-        self.root.join("review-names.json")
+    pub fn state_dir(&self) -> &Path {
+        &self.root
     }
 }
 

@@ -1,4 +1,3 @@
-import { createContext } from "react";
 import type { ReviewInfo } from "@/wire/ReviewInfo";
 export type { ReviewInfo };
 
@@ -8,9 +7,9 @@ export function bindSession(review: ReviewInfo) {
   bound = review;
 }
 
-export function sessionPath(resource = "") {
-  if (!bound) throw new Error("Open a review before using its API.");
-  return `/api/sessions/${bound.id}${resource}`;
+export function sessionPath(resource = "", id = bound?.id) {
+  if (!id) throw new Error("Open a review before using its API.");
+  return `/api/sessions/${id}${resource}`;
 }
 
 export function reviewPath(row: ReviewInfo) {
@@ -20,7 +19,5 @@ export function reviewPath(row: ReviewInfo) {
 export function worktreeKey() {
   return bound ? `${bound.repo}/w/${bound.key}` : null;
 }
-
-export const DirectoryContext = createContext<ReviewInfo[]>([]);
 
 let bound: ReviewInfo | null = null;

@@ -49,8 +49,7 @@ export const api = {
     fetch(sessionPath(`/file?path=${encodeURIComponent(path)}`), { signal }).then(json<FileDiff>),
   setViewed: (path: string, viewed: boolean) =>
     send(sessionPath("/viewed"), "POST", { path, viewed }),
-  /** End only this page's review. */
-  stop: () => send(sessionPath(), "DELETE"),
+  closeReview: (id?: string) => send(sessionPath("", id), "DELETE"),
   /** Mark a lens as seen, or take the mark back; it is pinned to the answer. */
   seeLens: (lens: string, target: LensTarget, seen: boolean) =>
     send(sessionPath("/lenses/seen"), "POST", { lens, target, seen }),

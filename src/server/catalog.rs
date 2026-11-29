@@ -13,6 +13,7 @@ use super::{
 use crate::error::{Error, Result};
 use crate::review_sessions::application::{RegisterReviewNames, ReviewNameRequest};
 use crate::review_sessions::domain::Names;
+use crate::review_sessions::presentation::ReviewInfo;
 
 #[derive(Clone)]
 pub(super) struct Catalog {
@@ -100,28 +101,6 @@ pub struct OpenRequest {
     pub config: SessionConfig,
 }
 
-#[derive(Clone, Serialize, Deserialize, PartialEq, Eq)]
-#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub struct ReviewInfo {
-    pub id: String,
-    pub repo: String,
-    pub key: String,
-    pub alias: String,
-    pub root: PathBuf,
-    pub branch: String,
-    pub base: String,
-    pub available: bool,
-}
-
-impl ReviewInfo {
-    pub fn path(&self) -> String {
-        format!("/r/{}/{}", self.repo, self.alias)
-    }
-    pub fn label(&self) -> String {
-        format!("{}/{}", self.repo, self.alias)
-    }
-}
-
 #[derive(Clone)]
 pub(super) struct Live {
     id: String,
@@ -166,21 +145,20 @@ impl Owner {
             .values()
             .find(|s| s.state.session.identity().root == root)
             .cloned();
-        let occupied = self
+        let open_reviews: Vec<_> = self
             .publish
             .borrow()
             .values()
-            .filter(|s| s.state.session.identity().root != root)
-            .map(|s| format!("{}/{}", s.names.repo, s.names.alias))
+            .map(|s| (s.state.session.identity().root, s.names.clone()))
             .collect();
         let names = self.names.execute(
             ReviewNameRequest {
                 common: &prepared.common_dir,
                 root: &root,
-                project: &prepared.project,
+                origin_project: prepared.origin_project.as_deref(),
                 alias: request.name.as_deref(),
-                occupied: &occupied,
             },
+            open_reviews,
             || {
                 if let Some(mode) = request.mode {
                     prepared.choose_mode.execute(mode)?;

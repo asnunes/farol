@@ -7,7 +7,8 @@
 mod assets;
 mod cases;
 mod catalog;
-pub use catalog::{OpenRequest, ReviewInfo};
+use crate::review_sessions::presentation::ReviewInfo;
+pub use catalog::OpenRequest;
 mod control;
 pub mod detach;
 mod health;
@@ -45,7 +46,7 @@ pub struct Prepared {
     pub check_head: crate::diff::application::CheckHead,
     pub git_dir: PathBuf,
     pub common_dir: PathBuf,
-    pub project: String,
+    pub origin_project: Option<String>,
     pub branch: String,
     pub base: String,
 }

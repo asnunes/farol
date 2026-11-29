@@ -1,5 +1,4 @@
-use std::collections::BTreeSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use crate::error::Result;
 use crate::review_sessions::domain::{NameBook, NameBookRepository, Names};
@@ -20,15 +19,21 @@ impl RegisterReviewNames {
     pub fn execute(
         &mut self,
         request: ReviewNameRequest<'_>,
+        open_reviews: impl IntoIterator<Item = (PathBuf, Names)>,
         configure: impl FnOnce() -> Result<()>,
     ) -> Result<Names> {
+        let occupied = open_reviews
+            .into_iter()
+            .filter(|(root, _)| root != request.root)
+            .map(|(_, names)| format!("{}/{}", names.repo, names.alias))
+            .collect();
         let mut candidate = self.book.clone();
         let names = candidate.assign(
             request.common,
             request.root,
-            request.project,
+            request.origin_project,
             request.alias,
-            request.occupied,
+            &occupied,
         )?;
         // A collision must leave the review mode alone, and a refused mode
         // change must leave the previously remembered alias available.
@@ -42,7 +47,6 @@ impl RegisterReviewNames {
 pub struct ReviewNameRequest<'a> {
     pub common: &'a Path,
     pub root: &'a Path,
-    pub project: &'a str,
+    pub origin_project: Option<&'a str>,
     pub alias: Option<&'a str>,
-    pub occupied: &'a BTreeSet<String>,
 }

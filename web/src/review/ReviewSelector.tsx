@@ -1,6 +1,7 @@
 import { useContext, useRef, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
-import { reviewPath, DirectoryContext } from "@/lib/session";
+import { reviewPath } from "@/lib/session";
+import { DirectoryContext } from "@/hooks/useReviewDirectory";
 
 export function ReviewSelector({ children }: ReviewSelectorProps) {
   const rows = useContext(DirectoryContext);

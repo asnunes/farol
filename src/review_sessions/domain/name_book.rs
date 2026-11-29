@@ -17,7 +17,7 @@ impl NameBook {
         &mut self,
         common: &Path,
         root: &Path,
-        project: &str,
+        origin_project: Option<&str>,
         requested: Option<&str>,
         occupied: &BTreeSet<String>,
     ) -> Result<Names, NameError> {
@@ -30,7 +30,8 @@ impl NameBook {
             Some(repo) => repo.clone(),
             None => {
                 let main = common.parent().unwrap_or(common);
-                let repo = unique(project, main.parent(), |name| {
+                let checkout = main.file_name().unwrap_or_default().to_string_lossy();
+                let repo = unique(origin_project.unwrap_or(&checkout), main.parent(), |name| {
                     self.repositories.values().any(|r| r == name)
                 });
                 self.repositories.insert(common.to_owned(), repo.clone());
@@ -110,25 +111,25 @@ mod tests {
         let left = Path::new("/teams/payments/fix");
         let right = Path::new("/teams/search/fix");
         let empty = BTreeSet::new();
-        let a = book.assign(first, left, "api", None, &empty).unwrap();
-        let b = book.assign(second, right, "api", None, &empty).unwrap();
+        let a = book.assign(first, left, None, None, &empty).unwrap();
+        let b = book.assign(second, right, None, None, &empty).unwrap();
         assert_eq!(a.repo, "api");
         assert_eq!(b.repo, "personal-api");
-        let c = book.assign(first, right, "api", Some("w"), &empty).unwrap();
+        let c = book.assign(first, right, None, Some("w"), &empty).unwrap();
         assert_eq!(c.key, "search-fix");
         assert_eq!(c.alias, "w");
         let mut reopened: NameBook =
             serde_json::from_slice(&serde_json::to_vec(&book).unwrap()).unwrap();
         assert_eq!(
             reopened
-                .assign(first, right, "api", None, &empty)
+                .assign(first, right, None, None, &empty)
                 .unwrap()
                 .key,
             c.key
         );
         assert_eq!(
             reopened
-                .assign(second, right, "api", None, &empty)
+                .assign(second, right, None, None, &empty)
                 .unwrap()
                 .repo,
             b.repo
@@ -136,21 +137,36 @@ mod tests {
     }
 
     #[test]
+    fn a_clone_uses_the_origin_project_even_when_its_checkout_has_another_name() {
+        let mut book = NameBook::default();
+        let names = book
+            .assign(
+                Path::new("/local/.git"),
+                Path::new("/trees/feature"),
+                Some("upstream"),
+                None,
+                &BTreeSet::new(),
+            )
+            .unwrap();
+        assert_eq!(names.repo, "upstream");
+    }
+
+    #[test]
     fn closing_releases_the_alias_and_reopening_tries_the_remembered_name() {
         let mut book = NameBook::default();
         let common = Path::new("/api/.git");
         let empty = BTreeSet::new();
-        book.assign(common, Path::new("/a"), "api", Some("search"), &empty)
+        book.assign(common, Path::new("/a"), None, Some("search"), &empty)
             .unwrap();
-        book.assign(common, Path::new("/b"), "api", Some("search"), &empty)
+        book.assign(common, Path::new("/b"), None, Some("search"), &empty)
             .unwrap();
         let active = BTreeSet::from(["api/search".into()]);
         assert!(
-            book.assign(common, Path::new("/a"), "api", None, &active)
+            book.assign(common, Path::new("/a"), None, None, &active)
                 .is_err()
         );
         let names = book
-            .assign(common, Path::new("/a"), "api", None, &empty)
+            .assign(common, Path::new("/a"), None, None, &empty)
             .unwrap();
         assert_eq!(names.alias, "search");
         assert_eq!(names.key, "a");

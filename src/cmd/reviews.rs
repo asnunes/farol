@@ -1,4 +1,5 @@
 use crate::error::{Error, Result};
+use crate::review_sessions::presentation::ReviewList;
 use clap::{Args, Subcommand};
 
 #[derive(Args)]
@@ -29,24 +30,14 @@ impl ReviewsArgs {
             println!("Closed {review}.");
             return Ok(());
         }
-        if reviews.is_empty() {
-            println!("No open reviews.");
-            return Ok(());
-        }
-        if let Some(server) = server {
-            for row in reviews {
-                println!(
-                    "{}  {} → {}  {}{}  {}{}",
-                    row.label(),
-                    row.branch,
-                    row.base,
-                    server.url(),
-                    row.path(),
-                    row.root.display(),
-                    if row.available { "" } else { "  Unavailable" }
-                );
+        let base_url = server.map(|s| s.url()).unwrap_or_default();
+        print!(
+            "{}",
+            ReviewList {
+                base_url: &base_url,
+                rows: &reviews
             }
-        }
+        );
         Ok(())
     }
 }

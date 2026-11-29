@@ -473,11 +473,24 @@ impl Shared {
     }
 }
 
-pub fn register_review_names(
-    registry: &crate::server::Registry,
-) -> Result<crate::review_sessions::application::RegisterReviewNames> {
+pub fn review_server(
+    registry: Arc<crate::server::Registry>,
+    request: crate::server::OpenRequest,
+    port: u16,
+    preferences: ConfigUseCases,
+    open_browser: bool,
+) -> Result<crate::server::Server> {
     use crate::review_sessions::{application::RegisterReviewNames, infra::JsonNameBookRepository};
-    RegisterReviewNames::new(Box::new(JsonNameBookRepository::new(registry.names_file())))
+    let repository = JsonNameBookRepository::new(registry.state_dir());
+    Ok(crate::server::Server::new(crate::server::ServeConfig {
+        names: RegisterReviewNames::new(Box::new(repository))?,
+        request,
+        prepare: prepare_review,
+        port,
+        registry,
+        preferences,
+        open_browser,
+    }))
 }
 
 /// The list of servers running on this machine, wherever the environment
@@ -598,7 +611,7 @@ pub fn prepare_review(
     let scope = ctx.scope.execute()?;
     let common_dir = workspace.common_dir().canonicalize()?;
     Ok(crate::server::Prepared {
-        project: workspace.project_name(&common_dir),
+        origin_project: workspace.origin_project(),
         factory: server_factory(root.to_owned())?,
         check_head: check_head(root)?,
         git_dir: workspace.git_dir().canonicalize()?,

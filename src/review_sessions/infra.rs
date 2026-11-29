@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::domain::{NameBook, NameBookRepository};
 use crate::error::Result;
@@ -9,8 +9,10 @@ pub struct JsonNameBookRepository {
 }
 
 impl JsonNameBookRepository {
-    pub fn new(file: PathBuf) -> Self {
-        Self { file }
+    pub fn new(directory: &Path) -> Self {
+        Self {
+            file: directory.join("review-names.json"),
+        }
     }
 }
 
