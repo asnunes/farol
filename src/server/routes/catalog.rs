@@ -52,7 +52,7 @@ pub(super) async fn dispatch(
     Path((sid, _)): Path<(String, String)>,
     request: Request,
 ) -> Response {
-    let Some(live) = catalog.sessions.borrow().get(&sid).cloned() else {
+    let Some(router) = catalog.router_for(&sid) else {
         return (
             StatusCode::NOT_FOUND,
             "Review closed. Run farol open in the worktree.",
@@ -74,15 +74,14 @@ pub(super) async fn dispatch(
         .expect("already parsed request target");
     *inner.method_mut() = parts.method;
     *inner.headers_mut() = parts.headers;
-    live.router.oneshot(inner).await.unwrap()
+    router.oneshot(inner).await.unwrap()
 }
 
 pub(super) async fn events(
-    State(catalog): State<Catalog>,
+    State(mut catalog): State<Catalog>,
     Extension(mut stopping): Extension<watch::Receiver<bool>>,
 ) -> impl IntoResponse {
-    let mut changes = catalog.sessions.clone();
-    let mut notices = catalog.notices.subscribe();
+    let mut notices = catalog.subscribe();
     let stream = async_stream::stream! {
         let mut previous = None;
         let mut tick = tokio::time::interval(std::time::Duration::from_secs(2));
@@ -97,7 +96,7 @@ pub(super) async fn events(
                 Ok(notice) = notices.recv() => {
                     yield Ok(Event::default().event("nudge").json_data(notice).expect("serializable notice"));
                 },
-                result = changes.changed() => if result.is_err() { break; },
+                result = catalog.changed() => if result.is_err() { break; },
                 _ = tick.tick() => {},
                 _ = stopping.changed() => break,
             }
