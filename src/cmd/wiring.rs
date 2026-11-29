@@ -473,6 +473,13 @@ impl Shared {
     }
 }
 
+pub fn register_review_names(
+    registry: &crate::server::Registry,
+) -> Result<crate::review_sessions::application::RegisterReviewNames> {
+    use crate::review_sessions::{application::RegisterReviewNames, infra::JsonNameBookRepository};
+    RegisterReviewNames::new(Box::new(JsonNameBookRepository::new(registry.names_file())))
+}
+
 /// The list of servers running on this machine, wherever the environment
 /// says it lives.
 pub fn registry() -> Result<crate::server::Registry> {

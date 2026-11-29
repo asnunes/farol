@@ -11,8 +11,8 @@ use super::{
     watch::WatchHandle,
 };
 use crate::error::{Error, Result};
-use crate::review_sessions::{NameBook, Names};
-use crate::shared::paths::write_json;
+use crate::review_sessions::application::{RegisterReviewNames, ReviewNameRequest};
+use crate::review_sessions::domain::Names;
 
 #[derive(Clone)]
 pub(super) struct Catalog {
@@ -23,16 +23,11 @@ pub(super) struct Catalog {
 
 impl Catalog {
     pub fn start(
-        file: PathBuf,
+        names: RegisterReviewNames,
         server: ServerEntry,
         prepare: super::Prepare,
         shutdown: Arc<tokio::sync::Notify>,
-    ) -> Result<Self> {
-        let names = match std::fs::read(&file) {
-            Ok(bytes) => serde_json::from_slice(&bytes)?,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => NameBook::default(),
-            Err(e) => return Err(e.into()),
-        };
+    ) -> Self {
         let (publish, sessions) = watch::channel(BTreeMap::new());
         let (notices, _) = broadcast::channel(64);
         let output = notices.clone();
@@ -41,7 +36,6 @@ impl Catalog {
             let mut owner = Owner {
                 notices: output,
                 names,
-                file,
                 server,
                 prepare,
                 publish,
@@ -66,11 +60,11 @@ impl Catalog {
                 }
             }
         });
-        Ok(Self {
+        Self {
             commands,
             sessions,
             notices,
-        })
+        }
     }
 
     pub async fn open(&self, request: OpenRequest) -> Result<ReviewInfo> {
@@ -154,8 +148,7 @@ impl Live {
 
 struct Owner {
     notices: broadcast::Sender<(String, String)>,
-    names: NameBook,
-    file: PathBuf,
+    names: RegisterReviewNames,
     server: ServerEntry,
     prepare: super::Prepare,
     publish: watch::Sender<BTreeMap<String, Live>>,
@@ -180,19 +173,21 @@ impl Owner {
             .filter(|s| s.state.session.identity().root != root)
             .map(|s| format!("{}/{}", s.names.repo, s.names.alias))
             .collect();
-        let mut book = self.names.clone();
-        let names = book.assign(
-            &prepared.common_dir,
-            &root,
-            &prepared.project,
-            request.name.as_deref(),
-            &occupied,
+        let names = self.names.execute(
+            ReviewNameRequest {
+                common: &prepared.common_dir,
+                root: &root,
+                project: &prepared.project,
+                alias: request.name.as_deref(),
+                occupied: &occupied,
+            },
+            || {
+                if let Some(mode) = request.mode {
+                    prepared.choose_mode.execute(mode)?;
+                }
+                Ok(())
+            },
         )?;
-        if let Some(mode) = request.mode {
-            prepared.choose_mode.execute(mode)?;
-        }
-        write_json(&self.file, &book)?;
-        self.names = book;
         let scope = ReviewScopeInfo {
             root,
             branch: prepared.branch,

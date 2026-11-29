@@ -51,6 +51,7 @@ pub struct Prepared {
 }
 
 pub struct ServeConfig {
+    pub names: crate::review_sessions::application::RegisterReviewNames,
     pub preferences: ConfigUseCases,
     pub request: OpenRequest,
     pub port: u16,
@@ -101,12 +102,8 @@ async fn serve(config: ServeConfig) -> Result<()> {
         pid: std::process::id(),
     };
     let asked = Arc::new(tokio::sync::Notify::new());
-    let catalog = catalog::Catalog::start(
-        registry.names_file(),
-        entry.clone(),
-        config.prepare,
-        asked.clone(),
-    )?;
+    let catalog =
+        catalog::Catalog::start(config.names, entry.clone(), config.prepare, asked.clone());
     let first = catalog.open(config.request).await?;
     let url = format!("{}{}", entry.url(), first.path());
     let app = routes::router(catalog.clone(), entry.clone(), config.preferences, stops);

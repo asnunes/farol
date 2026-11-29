@@ -82,6 +82,7 @@ impl OpenArgs {
         }
         if self.foreground {
             let config = crate::server::ServeConfig {
+                names: super::wiring::register_review_names(&registry)?,
                 request: request.clone(),
                 prepare: super::wiring::prepare_review,
                 port: self.initial_port.unwrap_or(crate::server::FIRST_PORT),

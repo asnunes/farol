@@ -46,6 +46,9 @@ pub enum Error {
     Agent(#[from] AgentError),
 
     #[error(transparent)]
+    ReviewName(#[from] crate::review_sessions::domain::NameError),
+
+    #[error(transparent)]
     Lens(#[from] LensError),
 
     // ---- the world failing underneath -----------------------------------
