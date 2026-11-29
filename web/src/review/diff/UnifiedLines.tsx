@@ -41,7 +41,7 @@ export function UnifiedLines({
           className={cn(
             // The row is what the `+` comes up on, so the row is what names
             // the group: the pointer reading this line is over the code,
-            // not over four characters of gutter.
+            // not over the line number.
             "row diff-row group/line",
             line.kind === "added" && "add bg-add-bg text-add-ink",
             line.kind === "removed" && "del bg-del-bg text-del-ink",

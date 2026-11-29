@@ -194,6 +194,11 @@
   --radius-lg: calc(var(--radius) + 2px);
 }
 
+/* Four digits and the comment button fit in the same compact column. */
+.diff {
+  --gutter: max(2.75rem, calc(var(--line-number-width) + 0.75rem));
+}
+
 /* The one thing utilities cannot express: the diff is a two-column grid whose
    gutter stays the same width down the whole file, however long the line
    numbers get.
@@ -205,7 +210,6 @@
    a diff scannable, so the line keeps its shape and `.diff` scrolls to reach the
    end of it: one bar for the whole file, not one per line. */
 @utility diff-row {
-  --gutter: 4rem;
   display: grid;
   grid-template-columns: var(--gutter) minmax(0, 1fr);
   width: max-content;
@@ -223,7 +227,7 @@
    space. */
 @utility split-row {
   display: grid;
-  grid-template-columns: 3.5rem minmax(0, 1fr) 3.5rem minmax(0, 1fr);
+  grid-template-columns: repeat(2, var(--gutter) minmax(0, 1fr));
 }
 
 /* One column of code with a gutter for each side, which is what side by side
@@ -232,9 +236,9 @@
    a line the change did not touch is the same line on both sides and is printed
    once here, and no stylesheet can see that two cells hold one line. */
 @utility stack-row {
-  --gutter: 5.5rem;
+  --gutter-count: 2;
   display: grid;
-  grid-template-columns: 2.75rem 2.75rem minmax(0, 1fr);
+  grid-template-columns: repeat(2, var(--gutter)) minmax(0, 1fr);
   width: max-content;
   min-width: max(100%, var(--longest-row, 0px));
 }
@@ -246,7 +250,22 @@
    characters are the measure, plus the `+ ` and the gutter. */
 .diff-row,
 .stack-row {
-  --longest-row: calc(var(--gutter) + (var(--longest-line, 0) + 2) * 1ch);
+  --longest-row: calc(var(--gutter) * var(--gutter-count, 1) + (var(--longest-line, 0) + 2) * 1ch);
+}
+
+/* Center the action over the sign in the first character of code, including
+   when a split row wraps. The glyph and its button share the same spot. */
+.ln > .change-action {
+  left: calc(100% + 0.5ch);
+  top: 0.5lh;
+  translate: -50% -50%;
+  font: inherit;
+  z-index: 1;
+}
+
+/* A stacked removal has an empty new-side gutter before its minus sign. */
+.stack-row .ln:has(+ .blank) > .change-action {
+  left: calc(100% + var(--gutter) + 0.5ch);
 }
 
 /* The numbers stay at the left edge while the code scrolls under them, or a
@@ -300,15 +319,6 @@
   overflow-wrap: normal;
   word-break: normal;
   overflow-x: auto;
-}
-
-/* Four characters of gutter is a sixth of a 390px screen spent on line numbers.
-   Three is enough for every file anybody reads on one, and the twenty pixels go
-   to the code. The stacked row is already built to that measure. */
-@media (width < 48rem) {
-  .diff-row {
-    --gutter: 2.75rem;
-  }
 }
 
 /* Syntax colour arrives on the token itself, as one custom property per theme,

@@ -74,10 +74,23 @@ export function Diff({ diff, file, view, comments, actions }: DiffProps) {
   // The stretch after the last hunk, which has no band of its own to hide in.
   const tail = below ? opening(below, opened) : null;
 
+  // Only opened context after the last hunk can introduce a larger number.
+  const tailEnd = tail?.above.at(-1)?.to ?? 0;
+  const highest = Math.max(
+    1,
+    last ? last.oldStart + last.oldLines - 1 : 0,
+    last ? last.newStart + last.newLines - 1 : 0,
+    tailEnd,
+    tailEnd ? tailEnd + (below?.shift ?? 0) : 0,
+  );
+
   return (
     <div
       className="diff @container overflow-x-auto font-mono text-xs leading-relaxed md:text-[0.8125rem]"
-      style={{ "--longest-line": widest } as React.CSSProperties}
+      style={{
+        "--longest-line": widest,
+        "--line-number-width": `${String(highest).length}ch`,
+      } as React.CSSProperties}
     >
       {/* One wrapper as wide as the longest line, so everything between the
           lines, down to a pending comment on the whole file, has room to
