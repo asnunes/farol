@@ -4,8 +4,9 @@
 use std::sync::Arc;
 
 use crate::comments::application::{
-    CheckReadMarks, CloseThread, Comments, EditPending, GeneratePending, PublishReview,
-    PullRequestGate, RemovePending, ReviewModes, SyncReadMarks, WritePending,
+    AdvanceQueue, CheckReadMarks, CloseThread, Comments, Dispatch, EditPending, GeneratePending,
+    PublishReview, PullRequestGate, RemovePending, ReviewModes, SendAnyway, SendComment,
+    SyncReadMarks, WritePending,
 };
 use crate::comments::domain::Comment;
 use crate::diff::application::{CommitHistory, FileDiffs, ReviewScope};
@@ -104,7 +105,23 @@ impl World {
     }
 
     pub fn generate_pending(&self) -> GeneratePending {
-        GeneratePending::new(
+        GeneratePending::new(self.comments.clone(), self.dispatch())
+    }
+
+    pub fn send_comment(&self) -> SendComment {
+        SendComment::new(self.dispatch())
+    }
+
+    pub fn send_anyway(&self) -> SendAnyway {
+        SendAnyway::new(self.comments.clone(), self.dispatch())
+    }
+
+    pub fn advance_queue(&self) -> AdvanceQueue {
+        AdvanceQueue::new(self.dispatch())
+    }
+
+    fn dispatch(&self) -> Dispatch {
+        Dispatch::new(
             self.comments.clone(),
             Some(self.channel.clone()),
             self.config.clone(),

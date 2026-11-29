@@ -1,4 +1,4 @@
-import { LoaderCircle, Send, Sparkles } from "lucide-react";
+import { Clock, LoaderCircle, Send, Sparkles } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WaitingView } from "@/api";
 
@@ -8,6 +8,7 @@ import type { WaitingView } from "@/api";
 export function WaitingIcon({ waiting, className }: WaitingIconProps) {
   const started = waiting.stage === "working";
   const size = cn("size-3.5", className);
+  if (waiting.stage === "queued") return <Clock className={size} aria-hidden="true" />;
   if (waiting.purpose === "pending") {
     return <Sparkles className={cn(size, started && "animate-spin")} aria-hidden="true" />;
   }

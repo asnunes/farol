@@ -7,9 +7,10 @@
 
 use crate::agent::domain::AgentAddress;
 use crate::comments::application::{
-    AddThread, CheckReadMarks, ChooseMode, CloseThread, EditPending, GeneratePending,
+    AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread, EditPending, GeneratePending,
     GeneratePullDraft, ListThreads, OpenPullRequest, PublishReview, PushBranch, RemovePending,
-    ReplyToThread, ReviewReadiness, SendComment, ShowPullDraft, SyncReadMarks, WritePending,
+    ReplyToThread, ReviewReadiness, SendAnyway, SendComment, ShowPullDraft, SyncReadMarks,
+    WritePending,
 };
 use crate::diff::domain::ScopeRequest;
 use crate::error::Result;
@@ -49,6 +50,8 @@ pub struct ThreadCases {
     pub reply_to_thread: ReplyToThread,
     pub close_thread: CloseThread,
     pub send_comment: SendComment,
+    pub send_anyway: SendAnyway,
+    pub advance_queue: AdvanceQueue,
 }
 
 /// The pull request: its pending review, the mode, and opening one.

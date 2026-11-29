@@ -41,6 +41,7 @@ pub(super) fn router(state: Arc<AppState>) -> Router {
         )
         .route("/api/comments/{id}", delete(threads::close_comment))
         .route("/api/comments/{id}/send", post(threads::send_comment))
+        .route("/api/comments/{id}/send-anyway", post(threads::send_anyway))
         .route("/api/comments/{id}/replies", post(threads::reply_comment))
         .route(
             "/api/comments/{id}/generate",

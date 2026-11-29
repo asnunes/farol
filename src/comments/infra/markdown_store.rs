@@ -152,6 +152,22 @@ mod tests {
     }
 
     #[test]
+    fn a_queued_request_comes_back_with_the_note_it_carries() {
+        // The note can run over several lines, which must not end the header.
+        let (_dir, store) = store();
+        let mut one = comment("1");
+        one.queued(
+            "Claude Code",
+            "17",
+            Purpose::Pending,
+            Some("shorter\nand kinder".into()),
+        );
+        store.save(&one).unwrap();
+
+        assert_eq!(&store.list().unwrap().comments[0], &one);
+    }
+
+    #[test]
     fn the_pending_comment_and_what_the_agent_owes_come_back_with_it() {
         let (_dir, store) = store();
         let mut one = comment("1");

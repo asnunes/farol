@@ -59,13 +59,13 @@ describe("agent activity", () => {
   it("lists an agent at work, and a pending comment it wrote, by what it is doing", () => {
     const writing = comment({
       id: "t1",
-      waiting: { on: "Codex", stage: "working", purpose: "pending", since: "100" },
+      waiting: { on: "Codex", stage: "working", purpose: "pending", since: "100" , position: null },
     });
     const wrote = comment({ id: "t2", pending: { id: "PRRC_2", by: "agent", name: "Codex" } });
 
     const { result } = renderHook(() => useActivity([writing, wrote], null, "b5", true));
 
-    expect(result.current.working[0].line).toBe("Codex is drafting it");
+    expect(result.current.working[0].line).toBe("Drafting · Codex");
     expect(result.current.updates[0].what).toBe("wrote a pending comment");
   });
 
@@ -95,12 +95,12 @@ describe("agent activity", () => {
   it("lists a thread as waiting from the moment it is sent, before the agent starts", () => {
     const sent = comment({
       id: "t1",
-      waiting: { on: "Claude Code", stage: "sent", purpose: "answer", since: "100" },
+      waiting: { on: "Claude Code", stage: "sent", purpose: "answer", since: "100" , position: null },
     });
 
     const { result } = renderHook(() => useActivity([sent], null, "b7", true));
 
-    expect(result.current.working[0].line).toBe("Asked Claude Code");
+    expect(result.current.working[0].line).toBe("Asked · Claude Code");
     expect(result.current.working[0].waiting.stage).toBe("sent");
   });
 });

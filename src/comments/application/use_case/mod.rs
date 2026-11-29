@@ -6,6 +6,7 @@
 
 mod acknowledge_thread;
 mod add_thread;
+mod advance_queue;
 mod check_read_marks;
 mod choose_mode;
 mod close_thread;
@@ -19,6 +20,7 @@ mod push_branch;
 mod remove_pending;
 mod reply_to_thread;
 mod review_readiness;
+mod send_anyway;
 mod send_comment;
 mod show_pull_draft;
 mod sync_read_marks;
@@ -27,6 +29,7 @@ mod write_pull_draft;
 
 pub use acknowledge_thread::*;
 pub use add_thread::*;
+pub use advance_queue::*;
 pub use check_read_marks::*;
 pub use choose_mode::*;
 pub use close_thread::*;
@@ -40,6 +43,7 @@ pub use push_branch::*;
 pub use remove_pending::*;
 pub use reply_to_thread::*;
 pub use review_readiness::*;
+pub use send_anyway::*;
 pub use send_comment::*;
 pub use show_pull_draft::*;
 pub use sync_read_marks::*;

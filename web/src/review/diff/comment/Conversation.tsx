@@ -33,7 +33,8 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
           onUse={offerUse ? (body) => actions.writePending(comment.id, body) : undefined}
         />
       )}
-      {comment.waiting && <Status waiting={comment.waiting} />}
+      {/* A queued thread says so on its question's line, with the way past. */}
+      {comment.waiting && comment.waiting.stage !== "queued" && <Status waiting={comment.waiting} />}
       {actions.agent && unsent(comment) && (
         <Unsent
           agent={actions.agent}
