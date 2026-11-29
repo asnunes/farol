@@ -18,7 +18,7 @@ export FAROL_STATE_DIR="$work/state"
 export XDG_CONFIG_HOME="$work/config"
 cleanup() {
     if [[ -n "$port" ]]; then
-        "$binary" servers stop "$port"
+        "$binary" reviews close repo/package-review
     fi
     rm -rf "$work"
 }
@@ -46,19 +46,20 @@ git commit -qm change
 "$binary" map check
 
 if [[ $(uname -s) == Linux ]]; then
-    started=$("$binary" serve --port 0)
+    started=$("$binary" open --name package-review --initial-port 0)
 else
-    started=$("$binary" serve --port 0 --no-open)
+    started=$("$binary" open --name package-review --initial-port 0 --no-open)
 fi
 printf '%s\n' "$started"
 port=$(printf '%s\n' "$started" | sed -n 's/.*http:\/\/127\.0\.0\.1:\([0-9][0-9]*\).*/\1/p')
 [[ -n "$port" ]]
 url="http://127.0.0.1:$port"
-curl -fsS --max-time 10 "$url/api/review" > "$work/review.json"
+id=$(curl -fsS "$url/api/sessions" | jq -er '.[0].id')
+curl -fsS --max-time 10 "$url/api/sessions/$id/review" > "$work/review.json"
 jq -e '.branch == "package-review" and .totalFiles == 1 and .blocks[0].title == "Packaged review"' "$work/review.json"
-curl -fsS --max-time 10 "$url/api/file?path=example.txt" > "$work/diff.json"
+curl -fsS --max-time 10 "$url/api/sessions/$id/file?path=example.txt" > "$work/diff.json"
 jq -e '[.hunks[].lines[].content] | index("release smoke change") != null' "$work/diff.json"
-curl -fsS --max-time 10 "$url/" > "$work/index.html"
+curl -fsS --max-time 10 "$url/r/repo/package-review" > "$work/index.html"
 script=$(sed -n 's/.*src="\([^"]*\.js\)".*/\1/p' "$work/index.html")
 style=$(sed -n 's/.*href="\([^"]*\.css\)".*/\1/p' "$work/index.html")
 [[ -n "$script" && -n "$style" ]]
@@ -68,11 +69,11 @@ curl -fsS --max-time 10 "$url$style" > "$work/app.css"
 ! cmp -s "$work/index.html" "$work/app.js"
 ! cmp -s "$work/index.html" "$work/app.css"
 if [[ $(uname -s) == Linux ]]; then
-    reused=$("$binary" serve)
+    reused=$("$binary" open --name package-review)
 else
-    reused=$("$binary" serve --no-open)
+    reused=$("$binary" open --name package-review --no-open)
 fi
-[[ "$reused" == *"updated the review at $url"* ]]
-"$binary" servers stop "$port"
+[[ "$reused" == *"reading at $url/r/repo/package-review"* ]]
+"$binary" reviews close repo/package-review
 port=""
 echo "Packaged CLI, embedded assets, API, server reuse, and shutdown passed."

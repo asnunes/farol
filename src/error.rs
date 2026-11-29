@@ -46,6 +46,9 @@ pub enum Error {
     Agent(#[from] AgentError),
 
     #[error(transparent)]
+    ReviewName(#[from] crate::review_sessions::domain::NameError),
+
+    #[error(transparent)]
     Lens(#[from] LensError),
 
     // ---- the world failing underneath -----------------------------------
@@ -68,6 +71,11 @@ pub enum Error {
         path: String,
         source: std::io::Error,
     },
+
+    #[error(
+        "cannot listen on port {port}: {source}. Run farol open again or choose --initial-port."
+    )]
+    Listen { port: u16, source: std::io::Error },
 
     #[error(transparent)]
     Io(#[from] std::io::Error),

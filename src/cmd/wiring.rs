@@ -473,6 +473,26 @@ impl Shared {
     }
 }
 
+pub fn review_server(
+    registry: Arc<crate::server::Registry>,
+    request: crate::server::OpenRequest,
+    port: u16,
+    preferences: ConfigUseCases,
+    open_browser: bool,
+) -> Result<crate::server::Server> {
+    use crate::review_sessions::{application::RegisterReviewNames, infra::JsonNameBookRepository};
+    let repository = JsonNameBookRepository::new(registry.state_dir());
+    Ok(crate::server::Server::new(crate::server::ServeConfig {
+        names: RegisterReviewNames::new(Box::new(repository))?,
+        request,
+        prepare: prepare_review,
+        port,
+        registry,
+        preferences,
+        open_browser,
+    }))
+}
+
 /// The list of servers running on this machine, wherever the environment
 /// says it lives.
 pub fn registry() -> Result<crate::server::Registry> {
@@ -553,6 +573,11 @@ pub fn server_factory(root: PathBuf) -> Result<Arc<dyn ServerUseCaseFactory>> {
 impl ServerUseCaseFactory for WorkspaceUseCases {
     fn build(&self, request: ScopeRequest, agent: Option<AgentAddress>) -> Result<ServerUseCases> {
         let workspace = Workspace::discover(&self.root)?;
+        if workspace.root().canonicalize()? != self.root {
+            return Err(crate::error::Error::msg(
+                "worktree unavailable. Open the review from its checkout.",
+            ));
+        }
         let ports = Ports::of_workspace(workspace, &request, self.logins.clone())?;
         Ok(server_use_cases(
             &ports,
@@ -569,4 +594,30 @@ struct WorkspaceUseCases {
     config: Arc<dyn ConfigRepository>,
     /// Here, because this outlives every request it builds for.
     logins: Arc<Logins>,
+}
+
+pub fn prepare_review(
+    root: &Path,
+    config: &crate::server::SessionConfig,
+) -> Result<crate::server::Prepared> {
+    let workspace = Workspace::discover(root)?;
+    if root != workspace.root().canonicalize()? {
+        return Err(crate::error::Error::msg(
+            "open a review from its worktree root",
+        ));
+    }
+    let ctx = Ctx::at(root, config.scope.clone())?;
+    ctx.show_map.require()?;
+    let scope = ctx.scope.execute()?;
+    let common_dir = workspace.common_dir().canonicalize()?;
+    Ok(crate::server::Prepared {
+        origin_project: workspace.origin_project(),
+        factory: server_factory(root.to_owned())?,
+        check_head: check_head(root)?,
+        git_dir: workspace.git_dir().canonicalize()?,
+        common_dir,
+        choose_mode: ctx.choose_mode,
+        branch: scope.branch,
+        base: scope.base_ref,
+    })
 }

@@ -8,28 +8,30 @@ use crate::diff::domain::ScopeRequest;
 use crate::error::Result;
 use crate::server::{ServerUseCaseFactory, ServerUseCases};
 
-use super::{Registry, ServerEntry};
+#[derive(Clone)]
+pub(super) struct ReviewScopeInfo {
+    pub root: std::path::PathBuf,
+    pub branch: String,
+    pub base: String,
+}
 
 /// Configuration survives requests; resolved Git windows do not.
 pub(super) struct Session {
     factory: Arc<dyn ServerUseCaseFactory>,
     config: watch::Sender<SessionConfig>,
-    identity: watch::Sender<ServerEntry>,
-    registry: Arc<Registry>,
+    identity: watch::Sender<ReviewScopeInfo>,
 }
 
 impl Session {
     pub fn new(
         factory: Arc<dyn ServerUseCaseFactory>,
         config: SessionConfig,
-        identity: ServerEntry,
-        registry: Arc<Registry>,
+        identity: ReviewScopeInfo,
     ) -> Self {
         Self {
             factory,
             config: watch::channel(config).0,
             identity: watch::channel(identity).0,
-            registry,
         }
     }
 
@@ -40,23 +42,18 @@ impl Session {
         Ok(cases)
     }
 
-    /// The latest invocation wins, except where it knows less: a `serve` typed
+    /// The latest invocation wins, except where it knows less: an `open` typed
     /// in a plain terminal has no session to report to, which is not the same as
     /// saying there is none, so the one already known is kept.
-    pub fn configure(&self, mut config: SessionConfig) -> Result<ServerEntry> {
+    pub fn configure(&self, mut config: SessionConfig, identity: ReviewScopeInfo) {
         if config.agent.is_none() {
             config.agent = self.config.borrow().agent.clone();
         }
-        let cases = self
-            .factory
-            .build(config.scope.clone(), config.agent.clone())?;
-        cases.reading.review.execute()?;
-        self.record(&cases)?;
+        self.identity.send_replace(identity);
         self.config.send_replace(config);
-        Ok(self.identity())
     }
 
-    pub fn identity(&self) -> ServerEntry {
+    pub fn identity(&self) -> ReviewScopeInfo {
         self.identity.borrow().clone()
     }
 
@@ -72,7 +69,6 @@ impl Session {
         }
         entry.branch = scope.branch;
         entry.base = scope.base_ref;
-        self.registry.register(&entry)?;
         self.identity.send_replace(entry);
         Ok(())
     }

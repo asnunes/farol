@@ -8,36 +8,31 @@ use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
-use super::super::AppState;
+use super::super::ConfigUseCases;
 use super::{away, fail};
 use crate::error::Result;
 use crate::lenses::domain::{LensCatalog, LensGroup, LensId, LensTarget};
 use crate::server::ReadingCases;
 
-pub(super) async fn list(State(state): State<Arc<AppState>>) -> impl IntoResponse {
-    answer(state.preferences.list_lenses.execute())
+pub(super) async fn list(State(state): State<Arc<ConfigUseCases>>) -> impl IntoResponse {
+    answer(state.list_lenses.execute())
 }
 
 pub(super) async fn create(
-    State(state): State<Arc<AppState>>,
+    State(state): State<Arc<ConfigUseCases>>,
     Json(body): Json<CreateBody>,
 ) -> impl IntoResponse {
     let group = match LensGroup::parse(&body.group) {
         Ok(group) => group,
         Err(e) => return fail(e.into()),
     };
-    answer(
-        state
-            .preferences
-            .add_lens
-            .execute(&body.title, group, &body.prompt),
-    )
+    answer(state.add_lens.execute(&body.title, group, &body.prompt))
 }
 
 /// Title, prompt and on/off, each only when sent: the panel saves a switch on
 /// its own and the words on their own.
 pub(super) async fn save(
-    State(state): State<Arc<AppState>>,
+    State(state): State<Arc<ConfigUseCases>>,
     Path(id): Path<String>,
     Json(body): Json<SaveBody>,
 ) -> impl IntoResponse {
@@ -45,7 +40,7 @@ pub(super) async fn save(
         Ok(id) => id,
         Err(e) => return fail(e.into()),
     };
-    answer(state.preferences.update_lens.execute(
+    answer(state.update_lens.execute(
         &id,
         body.title.as_deref(),
         body.prompt.as_deref(),
@@ -54,11 +49,11 @@ pub(super) async fn save(
 }
 
 pub(super) async fn delete(
-    State(state): State<Arc<AppState>>,
+    State(state): State<Arc<ConfigUseCases>>,
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     match LensId::parse(&id) {
-        Ok(id) => answer(state.preferences.delete_lens.execute(&id)),
+        Ok(id) => answer(state.delete_lens.execute(&id)),
         Err(e) => fail(e.into()),
     }
 }

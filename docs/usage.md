@@ -22,7 +22,7 @@ farol block add retry-window \
 farol line add retry-window src/retry.rs 82-116 \
   --note "This ordering is deliberate."
 farol map check
-farol serve
+farol open
 ```
 
 Choose line ranges that exist in the file. Add more files with `farol file add`,
@@ -113,7 +113,7 @@ closing asks for confirmation because local threads are not recoverable from Git
 
 ### Ask the agent
 
-When the review was opened by `farol serve` from inside a Claude Code or Codex
+When the review was opened by `farol open` from inside a Claude Code or Codex
 session, the box a thread is written in gets **Ask {agent}**, which saves it and
 sends it in one press, and each thread gets a **Send** button next to **Copy**.
 `⌘↵` asks; `⇧⌘↵` only saves. Claude Code receives the message on its session
@@ -133,8 +133,8 @@ overrides.
 exchange to the agent again. The page marks a thread sent to an agent until the
 agent answers, and says so when a reply of yours was saved but not sent.
 
-Running `farol serve` again from another session points the open review at that
-session. A `farol serve` run from a plain terminal keeps the session already
+Running `farol open` again from another session points the open review at that
+session. A `farol open` run from a plain terminal keeps the session already
 known. Without a session there is no Send button, and **Copy** works as before.
 
 ### Self review and peer review
@@ -145,7 +145,7 @@ your assistant, every message tells it not to change, commit or push code, and
 threads can become pending comments.
 
 Farol tells them apart by the pull request's author, and shows the mode and why
-in the top bar, where it can be changed. `farol serve --self-review` or
+in the top bar, where it can be changed. `farol open --self-review` or
 `--peer-review` sets it from the terminal. Either choice is remembered for the
 branch. Without a pull request it is a self review.
 
@@ -224,7 +224,7 @@ The recipient checks out the corresponding code and imports the file:
 
 ```bash
 farol map import review.farol.json
-farol serve
+farol open
 ```
 
 Only the map travels. Code comes from Git; comments and reading progress remain
@@ -234,13 +234,16 @@ head differs from the map's head.
 ## Manage open reviews
 
 ```bash
-farol servers
-farol servers stop 4600
+farol reviews
+farol open --name single-server
+farol reviews close farol/single-server
 ```
 
-Use the port shown for the review you want to stop. `farol serve` runs in the
-background and reuses the server for the current worktree. On macOS it opens a
-browser by default. Linux only prints the URL.
+Open another worktree on the same listener and switch reviews from the branch selector.
+The URL printed by the CLI identifies the alias. Bookmark the worktree link from the
+directory when you want to follow a rename. Closing a review frees its alias.
+A missing checkout stays unavailable until you close its review. The last close
+stops the server. Forward the listener once with `ssh -N -L 4600:127.0.0.1:4600 host`.
 
 ### Global preferences
 
@@ -250,8 +253,8 @@ farol config show
 farol config set open-browser false
 farol config set send-instruction "Answer it. Leave it open."
 farol config reset send-instruction
-farol serve --open
-farol serve --no-open
+farol open --open
+farol open --no-open
 ```
 
 `farol config list` shows the settings available on this system, including their
@@ -272,13 +275,13 @@ opening stays enabled on macOS, and Send uses the default instruction.
 The review's **Settings** button reads and writes the same preferences; a text
 setting is saved with its **Save** button. The send instruction is read on every
 Send, so a change counts on the next press. Changes to opening the browser
-apply to future `farol serve` invocations, including when reusing a running
+apply to future `farol open` invocations, including when reusing a running
 server. `--open` and `--no-open` override the saved value for one invocation;
 they cannot be combined. Configuration commands work outside a repository.
 
-Each invocation replaces the previous comparison options. `--port` chooses a
+Each invocation replaces the previous comparison options. `--initial-port` chooses a
 port only for a new server; `--foreground` holds the terminal when starting one.
-Separate worktrees have separate servers and stores.
+The default startup port is 4600. An existing server keeps its port.
 
 ## Comparison and state
 

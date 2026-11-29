@@ -77,6 +77,25 @@ impl Workspace {
         })
     }
 
+    pub fn origin_project(&self) -> Option<String> {
+        self.repo
+            .find_remote("origin")
+            .ok()
+            .and_then(|remote| {
+                remote
+                    .url(gix::remote::Direction::Fetch)
+                    .map(|u| u.path.to_string())
+            })
+            .and_then(|path| {
+                path.trim_end_matches('/')
+                    .trim_end_matches(".git")
+                    .rsplit('/')
+                    .next()
+                    .filter(|s| !s.is_empty())
+                    .map(str::to_owned)
+            })
+    }
+
     /// Where this repository is hosted, when it is hosted anywhere.
     ///
     /// Both halves matter and for different reasons: the slug addresses the

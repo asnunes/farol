@@ -9,6 +9,7 @@ pub mod error;
 pub mod lenses;
 pub mod map;
 pub mod progress;
+pub mod review_sessions;
 pub mod server;
 pub mod shared;
 

@@ -1,20 +1,15 @@
-use std::sync::Arc;
-
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 
-use super::AppState;
-
 /// Loopback binding alone does not prevent a browser from addressing this
 /// server through an unrelated hostname or originating from another site.
 pub(super) async fn local_request(
-    State(state): State<Arc<AppState>>,
+    State(port): State<u16>,
     request: Request,
     next: Next,
 ) -> Response {
-    let port = state.session.identity().port;
     if !allowed(request.headers(), port) {
         return (
             StatusCode::FORBIDDEN,

@@ -1,3 +1,4 @@
+import { readingPosition } from "@/lib/readingPosition";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +14,7 @@ import { said } from "@/lib/utils";
 export function useReview(onError: (message: string) => void = () => {}) {
   const client = useQueryClient();
   const { data: review, error, refetch } = useQuery({ queryKey: queryKeys.review, queryFn: () => api.review() });
-  const [selected, setCurrent] = useState<string | null>(null);
+  const [selected, setCurrent] = useState<string | null>(() => readingPosition()?.path ?? null);
   const [stale, setStale] = useState<RefreshReason | null>(null);
   const [generation, setGeneration] = useState(0);
   const current = useMemo(() => {
@@ -24,8 +25,8 @@ export function useReview(onError: (message: string) => void = () => {}) {
   }, [review, selected]);
 
   useEffect(() => {
-    if (current !== selected) setCurrent(current);
-  }, [current, selected]);
+    if (review && current !== selected) setCurrent(current);
+  }, [review, current, selected]);
 
   useEffect(() => {
     if (review && error) onError(error.message);

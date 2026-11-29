@@ -56,16 +56,9 @@ pub(super) mod tests {
     use super::*;
     use std::io::BufRead;
     use std::net::TcpListener;
-    use std::path::PathBuf;
 
     fn entry(port: u16, pid: u32) -> ServerEntry {
-        ServerEntry {
-            port,
-            pid,
-            repo: PathBuf::from("/repo"),
-            branch: "feature/x".into(),
-            base: "main".into(),
-        }
+        ServerEntry { port, pid }
     }
 
     /// Something on a port that answers `/health` the way farol does, for as

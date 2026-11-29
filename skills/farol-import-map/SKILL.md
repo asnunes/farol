@@ -65,7 +65,7 @@ map as describing the exact current revision.
 Inspect the imported map and follow the `farol` skill's server-handling
 instructions to open the intended review.
 
-Report the URL printed by `farol serve` and any relevant limitation
+Report the URL printed by `farol open` and any relevant limitation
 reported during import.
 
 The workflow ends with the imported map available for the reviewer.

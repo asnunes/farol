@@ -1,3 +1,4 @@
+import { readingPosition, saveReadingPosition } from "@/lib/readingPosition";
 import { useEffect, useRef } from "react";
 import { scrollToFile } from "@/lib/scroll";
 
@@ -23,16 +24,23 @@ export function useResumeAt(path: string | null, first: boolean) {
   const taken = useRef(false);
 
   useEffect(() => {
+    window.addEventListener("pagehide", saveReadingPosition);
+    return () => window.removeEventListener("pagehide", saveReadingPosition);
+  }, []);
+
+  useEffect(() => {
     if (landed.current || !path) return;
     landed.current = true;
     // A review nobody has started opens at the top, where the pull request's
     // lenses are: landing on the first file would scroll straight past them.
-    if (first) return;
+    const saved = readingPosition();
+    const offset = saved?.path === path ? saved.offset : undefined;
+    if (first && offset === undefined) return;
 
     // Straight away, not on the next frame: this is what claims the settling
     // window, and until it is claimed the scroll-derived current file is free
     // to name whatever happens to be at the top of an unscrolled pane.
-    scrollToFile(path);
+    if (offset === undefined) scrollToFile(path);
 
     let frames = 0;
     let wasAt = document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)?.offsetTop ?? -1;
@@ -46,7 +54,11 @@ export function useResumeAt(path: string | null, first: boolean) {
         // screen position is what is being corrected, so it cannot be what is
         // measured. It moves whenever anything above it grows or folds away.
         const at = target.offsetTop;
-        if (at !== wasAt) {
+        const pane = target.closest<HTMLElement>(".pane");
+        if (offset !== undefined && pane) {
+          const delta = target.getBoundingClientRect().top - pane.getBoundingClientRect().top + offset;
+          if (Math.abs(delta) > 1) pane.scrollTop += delta;
+        } else if (at !== wasAt) {
           wasAt = at;
           scrollToFile(path);
         }

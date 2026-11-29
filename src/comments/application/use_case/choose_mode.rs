@@ -2,7 +2,7 @@ use crate::comments::application::ReviewModes;
 use crate::comments::domain::{ModeChoice, ReviewMode};
 use crate::error::Result;
 
-/// Set the review mode by hand, from `farol serve --peer-review` or the switch
+/// Set the review mode by hand, from `farol open --peer-review` or the switch
 /// on screen. It stays until changed, over whatever the pull request says.
 #[derive(Clone)]
 pub struct ChooseMode {

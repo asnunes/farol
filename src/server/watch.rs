@@ -3,6 +3,7 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 
+#[cfg(test)]
 use tokio::sync::broadcast;
 
 /// Watch the git dir rather than the worktree: commits, checkouts and the
@@ -11,11 +12,13 @@ use tokio::sync::broadcast;
 pub(super) fn spawn(
     git_dir: PathBuf,
     common_dir: PathBuf,
-    tx: broadcast::Sender<String>,
+    notify: impl Fn(&str) + Send + 'static,
     config: tokio::sync::watch::Receiver<super::SessionConfig>,
     mut check_head: crate::diff::application::CheckHead,
-) {
-    std::thread::spawn(move || {
+) -> WatchHandle {
+    let (events, raw_rx) = std::sync::mpsc::channel();
+    let stop = events.clone();
+    let thread = std::thread::spawn(move || {
         use notify::{RecursiveMode, Watcher};
 
         // Linked worktree common dirs may contain ../..; notify reports the
@@ -31,14 +34,16 @@ pub(super) fn spawn(
             }
         };
 
-        let (raw_tx, raw_rx) = std::sync::mpsc::channel();
-        let mut watcher = match notify::recommended_watcher(raw_tx) {
-            Ok(w) => w,
-            Err(e) => {
-                eprintln!("warning: cannot watch the repository: {e}");
-                return;
-            }
-        };
+        let mut watcher =
+            match notify::recommended_watcher(move |event: notify::Result<notify::Event>| {
+                let _ = events.send(Some(event));
+            }) {
+                Ok(w) => w,
+                Err(e) => {
+                    eprintln!("warning: cannot watch the repository: {e}");
+                    return;
+                }
+            };
         if let Err(e) = watcher.watch(&git_dir, RecursiveMode::Recursive) {
             eprintln!("warning: cannot watch {}: {e}", git_dir.display());
             return;
@@ -62,7 +67,7 @@ pub(super) fn spawn(
         }
         // The first map or comment event must get through, even at startup.
         let mut last: HashMap<&'static str, std::time::Instant> = HashMap::new();
-        for event in raw_rx {
+        while let Ok(Some(event)) = raw_rx.recv() {
             if !config.borrow().watch {
                 continue;
             }
@@ -73,7 +78,7 @@ pub(super) fn spawn(
             if kind == "head" {
                 match check_head.execute() {
                     Ok(true) => {
-                        let _ = tx.send(kind.to_string());
+                        notify(kind);
                     }
                     Ok(false) => {}
                     Err(error) => eprintln!("warning: cannot check HEAD: {error}"),
@@ -86,9 +91,27 @@ pub(super) fn spawn(
                 continue;
             }
             last.insert(kind, std::time::Instant::now());
-            let _ = tx.send(kind.to_string());
+            notify(kind);
         }
     });
+    WatchHandle {
+        stop,
+        thread: Some(thread),
+    }
+}
+
+pub(super) struct WatchHandle {
+    stop: std::sync::mpsc::Sender<Option<notify::Result<notify::Event>>>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Drop for WatchHandle {
+    fn drop(&mut self) {
+        let _ = self.stop.send(None);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
 
 /// Coalesce map and comment writes; HEAD changes are deduplicated by identity.
@@ -106,25 +129,29 @@ fn nudge_for(
     common_dir: &std::path::Path,
 ) -> Option<&'static str> {
     let under = |p: &PathBuf, dir: &str| {
-        let path = p.to_string_lossy();
-        path.contains("/farol/") && path.contains(dir)
+        p.strip_prefix(git_dir.join("farol")).is_ok_and(|relative| {
+            relative
+                .components()
+                .nth(1)
+                .is_some_and(|part| part.as_os_str() == dir)
+        })
     };
 
     // Ahead of the map, and its own kind of news. A comment written from the
     // page itself lands here, and calling that "the map changed" would raise
     // the banner asking the reader to reload over something they just did.
-    if paths.iter().any(|p| under(p, "/comments/")) {
+    if paths.iter().any(|p| under(p, "comments")) {
         return Some("comments");
     }
 
     // A pull request draft written by the agent: the open form fills itself.
-    if paths.iter().any(|p| under(p, "/pull-request/")) {
+    if paths.iter().any(|p| under(p, "pull-request")) {
         return Some("pull-request");
     }
 
     // What the lenses say is its own news too: the session writes it while
     // the reader reads, and the page offers it rather than swapping it in.
-    if paths.iter().any(|p| under(p, "/lenses/")) {
+    if paths.iter().any(|p| under(p, "lenses")) {
         return Some("lenses");
     }
 
@@ -132,7 +159,7 @@ fn nudge_for(
     // is what the reader has marked as read, and that is written by the page on
     // every checkbox: reported as news it would raise the reload banner over
     // the reader's own click and then take it away again.
-    if paths.iter().any(|p| under(p, "/maps/")) {
+    if paths.iter().any(|p| under(p, "maps")) {
         return Some("map");
     }
     let touched_head = paths.iter().any(|p| {
@@ -152,11 +179,13 @@ fn nudge_for(
 mod tests {
     use super::*;
 
-    fn spawn(git_dir: PathBuf, tx: broadcast::Sender<String>) {
+    fn spawn(git_dir: PathBuf, tx: broadcast::Sender<String>) -> WatchHandle {
         super::spawn(
             git_dir.clone(),
             git_dir,
-            tx,
+            move |kind| {
+                let _ = tx.send(kind.to_string());
+            },
             tokio::sync::watch::channel(super::super::SessionConfig {
                 watch: true,
                 ..Default::default()
@@ -165,7 +194,7 @@ mod tests {
             crate::diff::application::CheckHead::new(std::sync::Arc::new(
                 crate::testing::FakeDiffSource::with_paths(&[]),
             )),
-        );
+        )
     }
 
     fn nudge_for(paths: &[PathBuf]) -> Option<&'static str> {
@@ -219,6 +248,16 @@ mod tests {
         // and dropped it a moment later, which read as a flicker.
         assert_eq!(
             nudge_for(&paths(&["/repo/.git/farol/feature-x/state.json"])),
+            None
+        );
+    }
+
+    #[test]
+    fn linked_worktree_maps_do_not_notify_the_main_checkout() {
+        assert_eq!(
+            nudge_for(&paths(&[
+                "/repo/.git/worktrees/other/farol/feature/maps/head.json"
+            ])),
             None
         );
     }
@@ -327,7 +366,7 @@ mod tests {
         std::fs::create_dir_all(&maps).unwrap();
 
         let (tx, mut rx) = broadcast::channel(16);
-        spawn(dir.path().to_path_buf(), tx);
+        let _watch = spawn(dir.path().to_path_buf(), tx);
 
         let file = maps.join("abc123.json");
         let kind = nudged_by(|| std::fs::write(&file, "{}").unwrap(), &mut rx);
@@ -346,10 +385,12 @@ mod tests {
             ..Default::default()
         });
         let (tx, mut rx) = broadcast::channel(16);
-        super::spawn(
+        let _watch = super::spawn(
             dir.path().into(),
             dir.path().into(),
-            tx,
+            move |kind| {
+                let _ = tx.send(kind.to_string());
+            },
             updates,
             crate::diff::application::CheckHead::new(std::sync::Arc::new(
                 crate::testing::FakeDiffSource::with_paths(&[]),
@@ -380,7 +421,7 @@ mod tests {
         std::fs::create_dir_all(&maps).unwrap();
 
         let (tx, mut rx) = broadcast::channel(16);
-        spawn(dir.path().to_path_buf(), tx);
+        let _watch = spawn(dir.path().to_path_buf(), tx);
 
         let comments = dir.path().join("farol/x/comments");
         std::fs::create_dir_all(&comments).unwrap();
@@ -413,7 +454,7 @@ mod tests {
         std::fs::create_dir_all(&maps).unwrap();
 
         let (tx, mut rx) = broadcast::channel(16);
-        spawn(dir.path().to_path_buf(), tx);
+        let _watch = spawn(dir.path().to_path_buf(), tx);
 
         // Prove the watcher is awake first, or the silence below would be the
         // silence of a watcher that never started — and the test would pass
@@ -438,7 +479,7 @@ mod tests {
         // No panic, no channel closed early: farol still serves what it has.
         let (tx, mut rx) = broadcast::channel(16);
 
-        spawn(PathBuf::from("/definitely/not/here"), tx);
+        let _watch = spawn(PathBuf::from("/definitely/not/here"), tx);
         std::thread::sleep(std::time::Duration::from_millis(300));
 
         assert!(rx.try_recv().is_err());

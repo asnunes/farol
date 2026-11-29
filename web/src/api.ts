@@ -1,3 +1,4 @@
+import { sessionPath } from "./lib/session";
 import type { AboutView } from "./wire/AboutView";
 import type { BlockView } from "./wire/BlockView";
 import type { CommentView } from "./wire/CommentView";
@@ -43,80 +44,79 @@ export const api = {
   /** Gone for good, a lens farol ships included. */
   deleteLens: (id: string) =>
     fetch(`/api/lenses/${encodeURIComponent(id)}`, { method: "DELETE" }).then(json<LensCatalogView>),
-  review: () => fetch("/api/review").then(json<ReviewView>),
+  review: () => fetch(sessionPath("/review")).then(json<ReviewView>),
   file: (path: string, signal?: AbortSignal) =>
-    fetch(`/api/file?path=${encodeURIComponent(path)}`, { signal }).then(json<FileDiff>),
+    fetch(sessionPath(`/file?path=${encodeURIComponent(path)}`), { signal }).then(json<FileDiff>),
   setViewed: (path: string, viewed: boolean) =>
-    send("/api/viewed", "POST", { path, viewed }),
+    send(sessionPath("/viewed"), "POST", { path, viewed }),
+  closeReview: (id?: string) => send(sessionPath("", id), "DELETE"),
   /** Mark a lens as seen, or take the mark back; it is pinned to the answer. */
-  /** Stop the server; it answers before it goes. */
-  stop: () => send("/api/stop", "POST"),
   seeLens: (lens: string, target: LensTarget, seen: boolean) =>
-    send("/api/lenses/seen", "POST", { lens, target, seen }),
+    send(sessionPath("/lenses/seen"), "POST", { lens, target, seen }),
 
   /** A stretch of the file the diff did not print, for a reader opening a gap. */
   lines: (path: string, from: number, to: number) =>
-    fetch(`/api/lines?path=${encodeURIComponent(path)}&from=${from}&to=${to}`)
+    fetch(sessionPath(`/lines?path=${encodeURIComponent(path)}&from=${from}&to=${to}`))
       .then(json<{ lines: string[] }>)
       .then((answer) => answer.lines),
 
-  comments: (signal?: AbortSignal) => fetch("/api/comments", { signal }).then(json<CommentsView>),
+  comments: (signal?: AbortSignal) => fetch(sessionPath("/comments"), { signal }).then(json<CommentsView>),
   /** Answers with the comment as stored, whose id is what a Send needs. */
   addComment: (about: NewAbout, body: string) =>
-    fetch("/api/comments", {
+    fetch(sessionPath("/comments"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ ...about, body }),
     }).then(json<CommentView>),
   /** The thread only: its pending comment stays on the pull request. */
-  closeComment: (id: string) => send(`/api/comments/${encodeURIComponent(id)}`, "DELETE"),
+  closeComment: (id: string) => send(sessionPath(`/comments/${encodeURIComponent(id)}`), "DELETE"),
   /** The reviewer writing back under a comment; sending it on is `sendComment`. */
   replyComment: (id: string, body: string) =>
-    fetch(`/api/comments/${encodeURIComponent(id)}/replies`, {
+    fetch(sessionPath(`/comments/${encodeURIComponent(id)}/replies`), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ body }),
     }).then(json<CommentView>),
   /** Only the id goes: the server builds the message from the comment it holds. */
   sendComment: (id: string) =>
-    send(`/api/comments/${encodeURIComponent(id)}/send`, "POST"),
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/send`), "POST"),
   /** A queued comment sent now, ahead of what the agent is still on. */
   sendAnyway: (id: string) =>
-    send(`/api/comments/${encodeURIComponent(id)}/send-anyway`, "POST"),
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/send-anyway`), "POST"),
 
   /** The pull request, the review mode and each thread's pending comment. */
-  github: (signal?: AbortSignal) => fetch("/api/github", { signal }).then(json<PullRequestView>),
-  chooseMode: (mode: ReviewMode) => send("/api/mode", "PUT", { mode }),
+  github: (signal?: AbortSignal) => fetch(sessionPath("/github"), { signal }).then(json<PullRequestView>),
+  chooseMode: (mode: ReviewMode) => send(sessionPath("/mode"), "PUT", { mode }),
   /** The reviewer's own words, into their pending review on the pull request. */
   writePending: (id: string, body: string) =>
-    send(`/api/comments/${encodeURIComponent(id)}/pending`, "POST", { body }),
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "POST", { body }),
   editPending: (id: string, body: string) =>
-    send(`/api/comments/${encodeURIComponent(id)}/pending`, "PUT", { body }),
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "PUT", { body }),
   removePending: (id: string) =>
-    send(`/api/comments/${encodeURIComponent(id)}/pending`, "DELETE"),
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "DELETE"),
   /** Ask the agent to write it; `instruction` is the note for this one. */
   generatePending: (id: string, instruction = "") =>
-    send(`/api/comments/${encodeURIComponent(id)}/generate`, "POST", { instruction }),
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/generate`), "POST", { instruction }),
   /** Only the verdict and summary go: what is submitted is what is pending. */
   submitReview: (verdict: Verdict, summary: string) =>
-    fetch("/api/github/review", {
+    fetch(sessionPath("/github/review"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ verdict, summary }),
     }).then(json<SentView>),
   /** Push the reviewer's own branch, so the pull request shows what was read. */
-  pushBranch: () => send("/api/github/push", "POST"),
+  pushBranch: () => send(sessionPath("/github/push"), "POST"),
   /** The pull request's read marks made to match the ones here. */
-  syncRead: () => fetch("/api/github/read", { method: "POST" }).then(json<SyncedView>),
+  syncRead: () => fetch(sessionPath("/github/read"), { method: "POST" }).then(json<SyncedView>),
   /** Pushes the branch first when the host has not seen it. */
   openPull: (title: string, body: string) =>
-    fetch("/api/github/pull", {
+    fetch(sessionPath("/github/pull"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ title, body }),
     }).then(json<OpenedPullView>),
   /** The agent writes the draft back; it arrives with `PullRequestView.draft`. */
-  generatePullDraft: () => send("/api/github/pull/draft", "POST"),
+  generatePullDraft: () => send(sessionPath("/github/pull/draft"), "POST"),
 };
 
 /** The page, top to bottom: each block announced, then the files it holds, then

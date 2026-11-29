@@ -448,28 +448,24 @@ Writing a lens never changes, commits or publishes code.
 
 Before starting, reconfiguring, or stopping a review, inspect:
 
-    farol servers
+    farol reviews
 
 The list includes reviews from other repositories and worktrees.
 Identify the intended review by its worktree, branch, and comparison.
 Do not assume that a running server belongs to the task you are handling.
 
-Run `farol serve` from the worktree being reviewed, with the intended
+Run `farol open` from the worktree being reviewed, with the intended
 comparison options.
 
-If that worktree already has a server, `serve` reuses it and updates
-its configuration. Repeated invocation is therefore not always a
-no-op: changing the branch or comparison changes what its reader sees.
+Opening the same worktree updates its comparison. Inspect the listed worktree before changing what its reader sees. Use the requested alias, or let a descriptive worktree name stand. For a generated checkout name, choose a short kebab-case alias from the change, for example `farol open --name single-server`. Omit `--name` when reopening unless a rename was requested. If another open review owns that name, choose a distinct alias.
 
-Confirm that the existing instance is the review you intend to update.
-Leave unrelated reviews alone.
+Return the printed URL, `/r/<repo>/<alias>`. For a bookmark that survives a rename, use `/r/<repo>/w/<worktree-key>`. Ending a review releases the alias; reopening tries its last name. A missing checkout stays listed as unavailable until explicitly closed.
 
-Let Farol choose an available port for a new instance. Do not stop
-another review to free a preferred port.
+One listener serves all reviews. Use `--initial-port` only when a specific startup port is requested. An existing listener keeps its port.
 
 ### Respect the user's browser preference
 
-Use `farol serve` with the intended comparison options and no browser flags
+Use `farol open` with the intended comparison options and no browser flags
 by default. Return the URL printed by the command. Browser opening follows
 the user's saved preference, configurable through `farol config set
 open-browser true|false` or **Open browser automatically** in the browser's
@@ -490,21 +486,9 @@ Do not ask about browser opening when it was not mentioned. Do not change
 the saved preference or open the browser separately unless explicitly
 requested. Apply the same rule when reusing or restarting a review.
 
-## Stop only the intended instance
+## Close the intended review
 
-Use the Farol CLI and the port identified in the server list:
-
-    farol servers stop <port>
-
-Do not use `kill`, `pkill`, `killall`, or process-name matching to stop
-Farol servers. Those commands can affect other reviews and bypass
-Farol's registry management.
-
-Do not use `farol servers stop --all` unless the user explicitly
-requested stopping all running reviews.
-
-When restarting an instance, stop only that review and start it again
-from the same worktree with the intended comparison.
+Use `farol reviews close <repo>/<alias>` with the qualified name from `farol reviews`. The last explicit close stops the listener. Closing a browser tab leaves the review open.
 
 ## Answer threads sent from Farol
 

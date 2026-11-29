@@ -10,6 +10,6 @@ export function useStop() {
   return {
     stopped,
     /** Rejects with the server's reason when it would not stop. */
-    stop: () => api.stop().then(() => setStopped(true)),
+    stop: () => api.closeReview().then(() => setStopped(true)),
   };
 }
