@@ -203,22 +203,25 @@ async fn serve(config: ServeConfig) -> Result<()> {
 /// server gets that the agent is free. Moving the queue writes a thread too,
 /// which comes back here and finds the agent busy again.
 fn follow_queue(session: Arc<session::Session>, mut changes: broadcast::Receiver<String>) {
+    use broadcast::error::RecvError;
+
     tokio::spawn(async move {
-        let advance = |session: Arc<session::Session>| {
-            routes::away(move || session.open()?.threads.advance_queue.execute())
-        };
-        if let Err(error) = advance(session.clone()).await {
-            eprintln!("warning: cannot move the agent's queue: {error}");
-        }
         loop {
-            match changes.recv().await {
-                Ok(kind) if kind == "comments" => {
-                    if let Err(error) = advance(session.clone()).await {
-                        eprintln!("warning: cannot move the agent's queue: {error}");
-                    }
+            let open = session.clone();
+            let moved = routes::away(move || open.open()?.threads.advance_queue.execute());
+            if let Err(error) = moved.await {
+                eprintln!("warning: cannot move the agent's queue: {error}");
+            }
+            // Then wait for the next change to a thread. Falling behind means
+            // events were dropped, one of them maybe a thread's, so it moves
+            // the queue too rather than wait for a change that already came.
+            loop {
+                match changes.recv().await {
+                    Ok(kind) if kind == "comments" => break,
+                    Ok(_) => {}
+                    Err(RecvError::Lagged(_)) => break,
+                    Err(RecvError::Closed) => return,
                 }
-                Err(broadcast::error::RecvError::Closed) => return,
-                _ => {}
             }
         }
     });
