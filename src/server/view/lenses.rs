@@ -5,7 +5,7 @@ use serde::Serialize;
 use crate::diff::domain::Side;
 use crate::lenses::application::{LensReading, Lensed};
 use crate::lenses::domain::{Freshness, LensTarget};
-use crate::progress::domain::Progress;
+use crate::map::application::ReviewSnapshot;
 use crate::shared::short;
 
 /// One lens on one target, and what it said.
@@ -50,15 +50,15 @@ impl LensView {
     /// The lenses on one target, each with the key its section goes by. The
     /// target is named once and both finds the lenses and keys them, so the
     /// two cannot be handed different ones.
-    pub fn all(lenses: &LensReading, progress: &Progress, on: &LensTarget) -> Vec<Self> {
+    pub fn all(lenses: &LensReading, snapshot: &ReviewSnapshot, on: &LensTarget) -> Vec<Self> {
         lenses
             .on(on)
             .into_iter()
-            .map(|l| Self::of(l, progress, on))
+            .map(|l| Self::of(l, snapshot, on))
             .collect()
     }
 
-    fn of(lensed: Lensed<'_>, progress: &Progress, on: &LensTarget) -> Self {
+    fn of(lensed: Lensed<'_>, snapshot: &ReviewSnapshot, on: &LensTarget) -> Self {
         let key = on.key(&lensed.lens.id);
         let Some((answer, freshness)) = lensed.answer else {
             return Self {
@@ -100,7 +100,7 @@ impl LensView {
                 })
                 .collect(),
             target: Some(answer.target.clone()),
-            seen: progress.has_seen(&answer.seen_key(), &answer.fingerprint()),
+            seen: snapshot.has_seen_answer(answer),
             open: answer.open.clone(),
         }
     }

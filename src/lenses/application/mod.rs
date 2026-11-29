@@ -8,7 +8,8 @@ pub use reading::*;
 pub use use_case::*;
 
 use crate::diff::domain::{ReviewPath, Scope};
-use crate::lenses::domain::{Covered, LensTarget};
+use crate::lenses::domain::{Covered, LensAnswer, LensTarget};
+use crate::map::application::ReviewSnapshot;
 use crate::map::domain::{ReviewMap, Slug};
 
 /// Where an answer is being written, with the block or file already proven.
@@ -41,4 +42,20 @@ pub(crate) fn covered_now(target: &LensTarget, map: &ReviewMap, scope: &Scope) -
     covered.sort();
     covered.dedup();
     covered
+}
+
+impl ReviewSnapshot {
+    pub(crate) fn has_seen_answer(&self, answer: &LensAnswer) -> bool {
+        let key = answer.seen_key();
+        self.progress.has_seen(&key, &answer.fingerprint())
+            && match &answer.target {
+                LensTarget::Block { .. } => {
+                    let files = covered_now(&answer.target, &self.map, &self.scope);
+                    files
+                        .iter()
+                        .all(|f| self.progress.saw_file(&key, &f.path, &f.blob))
+                }
+                _ => true,
+            }
+    }
 }

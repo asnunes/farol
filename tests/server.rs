@@ -2480,6 +2480,56 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
 }
 
 #[test]
+fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
+    let s = Serving::new();
+    s.repo.ok(&[
+        "lens",
+        "write",
+        "summary",
+        "--block",
+        "wiring",
+        "--text",
+        "How it fits together.",
+    ]);
+    let tick = || {
+        let (status, body) = s.probe(
+            "POST",
+            "/api/lenses/seen",
+            Some(r#"{"lens":"summary","target":{"kind":"block","slug":"wiring"},"seen":true}"#),
+        );
+        assert_eq!(status, 204, "{body}");
+    };
+    let assert_read = |expected: bool| {
+        let review = s.json("/api/review");
+        let wiring = &review["blocks"][1];
+        assert_eq!(wiring["lenses"][0]["seen"], expected);
+        assert_eq!(wiring["files"][0]["path"], "src/b.rs");
+        assert_eq!(wiring["files"][0]["viewed"], expected);
+        assert_eq!(
+            wiring["files"][1]["viewed"], true,
+            "the lockfile did not change"
+        );
+    };
+
+    tick();
+    assert_read(true);
+    s.repo.write("src/b.rs", &numbered(21));
+    s.repo.commit("change one covered file");
+    s.repo.derive();
+    assert_read(false);
+    s.repo.ok(&["lens", "keep", "summary", "--block", "wiring"]);
+    assert_read(false);
+    tick();
+    assert_read(true);
+
+    s.repo.write("src/b.rs", &numbered(22));
+    s.repo.commit("change it again");
+    s.repo.derive();
+    tick();
+    assert_read(true);
+}
+
+#[test]
 fn the_lens_catalog_is_edited_from_settings_and_the_cli_reads_the_same_one() {
     let s = Serving::new();
     let (status, body) = s.probe(

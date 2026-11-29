@@ -48,11 +48,8 @@ impl LensAnswer {
         }
     }
 
-    /// What a seen mark is pinned to: the words, and only the words. A
-    /// rewrite asks to be read again; a keep after a commit does not, because
-    /// the session judged that what the reader read still holds. Pinning it to
-    /// when the answer was written too made every keep unread the block, and
-    /// with it every file the block's lenses had read for the reader.
+    /// Identifies the words the reader saw across commits. Block reading
+    /// progress also tracks the file contents accepted with those words.
     pub fn fingerprint(&self) -> String {
         stable_hash(&self.text)
     }
@@ -234,7 +231,7 @@ mod tests {
     }
 
     #[test]
-    fn a_keep_leaves_the_seen_mark_standing_and_a_rewrite_does_not() {
+    fn keeping_the_words_preserves_their_fingerprint() {
         // A keep only moves when the answer was written; the words, which are
         // what the reader read, stay the same.
         let first = answer(vec![]);

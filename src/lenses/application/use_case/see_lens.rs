@@ -1,24 +1,37 @@
 use std::sync::Arc;
 
+use crate::diff::application::ReviewScope;
 use crate::error::Result;
+use crate::lenses::application::covered_now;
 use crate::lenses::domain::{LensAnswerRepository, LensError, LensId, LensTarget};
+use crate::map::application::MapVersions;
 use crate::progress::application::ProgressStore;
 
 /// Mark a lens as seen by the reviewer, or take the mark back.
 ///
 /// Kept with the reading progress, which the server writes, and pinned to the
-/// answer's words: a lens the session rewrites asks to be read again, and one
-/// it keeps does not. The mark also keeps the content of the files the answer
-/// covered, so the files that did not change stay read through a rewrite.
+/// answer's words and, for block lenses, the files the reader accepted.
 #[derive(Clone)]
 pub struct SeeLens {
     answers: Arc<dyn LensAnswerRepository>,
+    versions: MapVersions,
+    scope: ReviewScope,
     progress: ProgressStore,
 }
 
 impl SeeLens {
-    pub fn new(answers: Arc<dyn LensAnswerRepository>, progress: ProgressStore) -> Self {
-        Self { answers, progress }
+    pub fn new(
+        answers: Arc<dyn LensAnswerRepository>,
+        progress: ProgressStore,
+        versions: MapVersions,
+        scope: ReviewScope,
+    ) -> Self {
+        Self {
+            answers,
+            progress,
+            versions,
+            scope,
+        }
     }
 
     pub fn execute(&self, id: &LensId, target: &LensTarget, seen: bool, at: &str) -> Result<()> {
@@ -29,12 +42,18 @@ impl SeeLens {
             .ok_or_else(|| LensError::NothingToKeep { id: id.to_string() })?;
         let mut progress = self.progress.load()?;
         if seen {
-            progress.see(
-                &answer.seen_key(),
-                &answer.fingerprint(),
-                answer.covered(),
-                at,
-            );
+            // A block tick accepts the files currently on screen, even before
+            // the author refreshes the answer for the new commit.
+            let covered = if matches!(target, LensTarget::Block { .. }) {
+                let map = self.versions.require_current()?;
+                covered_now(target, &map, self.scope.get()?)
+                    .into_iter()
+                    .map(|f| (f.path, f.blob))
+                    .collect()
+            } else {
+                answer.covered()
+            };
+            progress.see(&answer.seen_key(), &answer.fingerprint(), covered, at);
         } else {
             progress.unsee(&answer.seen_key());
         }
