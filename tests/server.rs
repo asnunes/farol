@@ -2509,6 +2509,12 @@ fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
             wiring["files"][1]["viewed"], true,
             "the lockfile did not change"
         );
+
+        let status = s.repo.farol(&["github", "status"]);
+        let report = String::from_utf8(status.stdout).unwrap();
+        let listed = |path: &str| report.lines().any(|line| line.trim() == path);
+        assert_eq!(listed("src/b.rs"), expected, "{report}");
+        assert!(listed("Cargo.lock"), "{report}");
     };
 
     tick();
