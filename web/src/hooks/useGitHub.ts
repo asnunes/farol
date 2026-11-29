@@ -119,7 +119,9 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     /** What the sync did, or null when it did not happen. */
     syncRead: async (): Promise<SyncedView | null> => {
       try {
-        return await api.syncRead();
+        const synced = await api.syncRead();
+        await load();
+        return synced;
       } catch (e) {
         onError(said(e));
         return null;
