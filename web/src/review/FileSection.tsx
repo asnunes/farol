@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 import { useQuery } from "@tanstack/react-query";
 import { ReadingGeneration } from "@/ReviewQueries";
 import { api } from "@/api";
@@ -33,7 +34,7 @@ export function FileSection({
   const [reached, setReached] = useState(false);
   const generation = useContext(ReadingGeneration);
   const { data: diff, error, refetch, isFetching } = useQuery({
-    queryKey: ["file", generation, file.path],
+    queryKey: queryKeys.file(generation, file.path),
     queryFn: ({ signal }) => api.file(file.path, signal),
     enabled: reached,
     gcTime: 0,

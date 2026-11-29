@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { useCallback, useEffect } from "react";
 import {
@@ -22,13 +23,13 @@ const AFTER_PUSH = [0, 1500, 3000, 5000];
 export function useGitHub(onError: (message: string) => void, generation = 0) {
   const client = useQueryClient();
   const { data: pull, error, refetch } = useQuery({
-    queryKey: ["github", generation],
+    queryKey: queryKeys.github.at(generation),
     queryFn: ({ signal }) => api.github(signal),
     refetchOnWindowFocus: ({ state: { data } }) =>
       data && ((data.connection !== "ready" && data.connection !== "no-remote") || data.drift !== null)
         ? "always" : false,
   });
-  const invalidate = useCallback(() => revalidate(client, "github"), [client]);
+  const invalidate = useCallback(() => revalidate(client, queryKeys.github.all), [client]);
   useEffect(() => {
     if (error) onError(said(error));
   }, [error, onError]);

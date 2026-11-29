@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo } from "react";
@@ -28,19 +29,19 @@ export function useComments(
  * them, each write followed by asking again for everything it can touch. */
 export function useThreads(onError: (message: string) => void, generation: number) {
   const client = useQueryClient();
-  const { data, error } = useQuery({ queryKey: ["comments", generation], queryFn: ({ signal }) => api.comments(signal) });
+  const { data, error } = useQuery({ queryKey: queryKeys.comments.at(generation), queryFn: ({ signal }) => api.comments(signal) });
   const found = data ?? EMPTY;
   useEffect(() => {
     if (error) onError(said(error));
   }, [error, onError]);
-  useEffect(() => onNudge("comments", () => void revalidate(client, "comments")), [client]);
+  useEffect(() => onNudge("comments", () => void revalidate(client, queryKeys.comments.all)), [client]);
 
   const { mutateAsync } = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     // Adding a thread can succeed even when sending it to the agent fails.
     onSettled: () => Promise.all([
-      revalidate(client, "comments"),
-      revalidate(client, "github"),
+      revalidate(client, queryKeys.comments.all),
+      revalidate(client, queryKeys.github.all),
     ]),
   });
   async function write(job: () => Promise<unknown>) {

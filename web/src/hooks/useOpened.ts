@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 import { useQueryClient } from "@tanstack/react-query";
 import { ReadingGeneration } from "@/ReviewQueries";
 import { useCallback, useContext, useState } from "react";
@@ -18,7 +19,7 @@ export function useOpened(path: string) {
     async (range: Range) => {
       const { from, to } = range;
       const lines = await client.fetchQuery({
-        queryKey: ["lines", generation, path, from, to],
+        queryKey: queryKeys.lines(generation, path, from, to),
         queryFn: () => api.lines(path, from, to),
       });
       setOpened(was => was.some(r => r.from === from && r.to === to) ? was : [...was, { ...range, lines }]);

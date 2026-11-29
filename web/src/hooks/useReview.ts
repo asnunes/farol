@@ -1,3 +1,4 @@
+import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -11,7 +12,7 @@ import { said } from "@/lib/utils";
  * the screen catches up on its own. */
 export function useReview(onError: (message: string) => void = () => {}) {
   const client = useQueryClient();
-  const { data: review, error, refetch } = useQuery({ queryKey: ["review"], queryFn: () => api.review() });
+  const { data: review, error, refetch } = useQuery({ queryKey: queryKeys.review, queryFn: () => api.review() });
   const [selected, setCurrent] = useState<string | null>(null);
   const [stale, setStale] = useState<RefreshReason | null>(null);
   const [generation, setGeneration] = useState(0);
@@ -55,11 +56,11 @@ export function useReview(onError: (message: string) => void = () => {}) {
   const { mutateAsync } = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),
     onSuccess: async () => {
-      const pull = client.getQueryData<PullRequestView>(["github", generation]);
+      const pull = client.getQueryData<PullRequestView>(queryKeys.github.at(generation));
       if (!pull || (pull.connection === "ready" && !pull.drift)) {
-        void revalidate(client, "github");
+        void revalidate(client, queryKeys.github.all);
       }
-      await revalidate(client, "review");
+      await revalidate(client, queryKeys.review);
     },
   });
   const mark = useCallback(
