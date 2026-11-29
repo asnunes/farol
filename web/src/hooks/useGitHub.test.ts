@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@/testing/queries";
 import { useGitHub } from "./useGitHub";
 import { api, type PullRequestView } from "@/api";
 import { pull } from "@/review/diff/testing";
@@ -52,7 +52,7 @@ describe("the pull request's state", () => {
       expect(await result.current.syncRead()).toEqual(synced);
     });
 
-    expect(result.current.pull?.readsSynced).toBe(true);
+    await waitFor(() => expect(result.current.pull?.readsSynced).toBe(true));
   });
 
   it("keeps asking after a push until the pull request shows the pushed commit", async () => {
@@ -70,7 +70,7 @@ describe("the pull request's state", () => {
 
     await act(() => result.current.push());
 
-    expect(result.current.pull?.drift).toBeNull();
+    await waitFor(() => expect(result.current.pull?.drift).toBeNull());
     expect(github).toHaveBeenCalledTimes(3);
   });
 
@@ -91,14 +91,14 @@ const onError = () => {};
 function leave() {
   act(() => {
     Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
   });
 }
 
 function comeBack() {
   act(() => {
     Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
-    document.dispatchEvent(new Event("visibilitychange"));
+    document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
   });
 }
 

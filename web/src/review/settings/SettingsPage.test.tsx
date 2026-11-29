@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@/testing/queries";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { api, type BooleanSetting, type Config, type LensRow, type TextSetting } from "@/api";
 import { SettingsPage } from "./SettingsPage";
@@ -19,6 +19,9 @@ it("saves a switch as it is flipped, with no bar to press", async () => {
   fireEvent.click(await screen.findByRole("switch", { name: "Open browser automatically" }));
 
   await waitFor(() => expect(save).toHaveBeenCalledWith("open_browser", false));
+  await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
+  expect(api.config).toHaveBeenCalledTimes(1);
+  expect(api.lenses).not.toHaveBeenCalled();
   expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
 });
 

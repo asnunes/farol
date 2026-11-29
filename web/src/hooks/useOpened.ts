@@ -1,4 +1,7 @@
-import { useCallback, useState } from "react";
+import { queryKeys } from "@/lib/queryKeys";
+import { useQueryClient } from "@tanstack/react-query";
+import { ReadingGeneration } from "@/ReviewQueries";
+import { useCallback, useContext, useState } from "react";
 import { api } from "@/api";
 import type { Range } from "@/review/diff/gaps";
 
@@ -8,18 +11,20 @@ import type { Range } from "@/review/diff/gaps";
  * got to rather than something they decided, and handing it back next session
  * would be deciding on their behalf that they still want it. */
 export function useOpened(path: string) {
+  const client = useQueryClient();
+  const generation = useContext(ReadingGeneration);
   const [opened, setOpened] = useState<Opened[]>([]);
 
   const open = useCallback(
-    (range: Range) =>
-      // The range is recorded as asked for, not as answered. The file can end
-      // inside it, and then fewer lines come back and fewer rows are drawn,
-      // but the gap closes either way, or the control would sit there offering
-      // to fetch the same nothing again.
-      api
-        .lines(path, range.from, range.to)
-        .then((lines) => setOpened((was) => [...was, { ...range, lines }])),
-    [path],
+    async (range: Range) => {
+      const { from, to } = range;
+      const lines = await client.fetchQuery({
+        queryKey: queryKeys.lines(generation, path, from, to),
+        queryFn: () => api.lines(path, from, to),
+      });
+      setOpened(was => was.some(r => r.from === from && r.to === to) ? was : [...was, { ...range, lines }]);
+    },
+    [client, generation, path],
   );
 
   return { opened, open };

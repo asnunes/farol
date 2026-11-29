@@ -19,8 +19,8 @@ import type { BooleanSetting, Setting, TextSetting } from "@/api";
  * underneath, so closing Settings puts the reader back exactly where they
  * were. It outgrew the dialog it started as once the lens catalog moved in. */
 export function SettingsPage({ section, onSection, onClose, guard }: SettingsPageProps) {
-  const config = useConfig(true);
-  const lenses = useLenses(true);
+  const config = useConfig(section !== "lenses");
+  const lenses = useLenses(section === "lenses");
   const settings = config.config?.settings ?? [];
   const texts = settings.filter(isText);
   const instructions = useDrafts<InstructionDraft>((draft) =>

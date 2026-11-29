@@ -26,13 +26,13 @@ export function usePending(github: GitHubState | null, write: Write) {
     pendingOf: (id: string): RemotePendingView | undefined => pull?.pending[id],
     /** A file's pending comments that no thread points at. */
     looseOn: (path: string): LoosePendingView[] => pull?.loose.filter((one) => one.path === path) ?? [],
-    writePending: (id: string, body: string) => write(api.writePending(id, body)),
-    editPending: (id: string, body: string) => write(api.editPending(id, body)),
-    removePending: (id: string) => write(api.removePending(id)),
-    generate: (id: string, instruction = "") => write(api.generatePending(id, instruction)),
+    writePending: (id: string, body: string) => write(() => api.writePending(id, body)),
+    editPending: (id: string, body: string) => write(() => api.editPending(id, body)),
+    removePending: (id: string) => write(() => api.removePending(id)),
+    generate: (id: string, instruction = "") => write(() => api.generatePending(id, instruction)),
     /** A thread whose first words go to the pull request as they are. */
     addAsPending: (about: NewAbout, body: string) =>
-      write(api.addComment(about, body).then((comment) => api.writePending(comment.id, body))),
+      write(() => api.addComment(about, body).then((comment) => api.writePending(comment.id, body))),
   };
 }
 

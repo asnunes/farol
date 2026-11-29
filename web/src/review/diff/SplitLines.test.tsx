@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@/testing/queries";
 import { describe, expect, it, vi } from "vitest";
 import { file, noComments } from "./testing";
 import type { FileDiff } from "@/api";

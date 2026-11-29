@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,13 +8,9 @@ import type { SyncedView } from "@/api";
  * What it did is told by the caller, over the review, and not beside the
  * button: words appearing here pushed the bar about and then took it back. A
  * refusal goes where every other one does. */
-export function SyncReads({ onSync, onSynced, blocked, synced }: SyncReadsProps) {
-  const [busy, setBusy] = useState(false);
-
+export function SyncReads({ onSync, onSynced, busy, blocked, synced }: SyncReadsProps) {
   async function sync() {
-    setBusy(true);
     const synced = await onSync();
-    setBusy(false);
     if (synced) onSynced(described(synced));
   }
 
@@ -61,6 +56,7 @@ function described(synced: SyncedView): string {
 }
 
 type SyncReadsProps = {
+  busy: boolean;
   /** What the sync did, or null when it did not happen. */
   onSync: () => Promise<SyncedView | null>;
   /** Say what it did, somewhere that does not move the bar. */

@@ -4,7 +4,7 @@ import {
   fireEvent,
   render,
   screen,
-} from "@testing-library/react";
+} from "@/testing/queries";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Diff } from "./Diff";
 import { file, noComments } from "./testing";

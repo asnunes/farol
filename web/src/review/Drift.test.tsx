@@ -30,7 +30,7 @@ it("asks for a pull when the pull request has commits this checkout does not", (
 function show(drift: DriftView, mine: boolean, onPush = vi.fn()) {
   return render(
     <TooltipProvider>
-      <Drift drift={drift} mine={mine} number={87} branch="feat/x" onPush={onPush} />
+      <Drift pushing={false} drift={drift} mine={mine} number={87} branch="feat/x" onPush={onPush} />
     </TooltipProvider>,
   );
 }

@@ -1,5 +1,5 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@/testing/queries";
 import { useComments } from "./useComments";
 import { api } from "@/api";
 import type { CommentView } from "@/api";
@@ -40,13 +40,25 @@ describe("a file's comments", () => {
     expect(on("src/quiet.rs")).toBe(on("src/other.rs"));
   });
 
-  /** The hook over the answer the server gave.
-   *
-   * The error callback is made once, outside the render: the hook rebuilds its
-   * loader whenever that identity changes, and the effect that fetches hangs
-   * off the loader. A fresh `vi.fn()` per render would set state, re-render,
-   * and go round until the heap gave out — which is what it did.
-   */
+  it("shows the saved thread even when sending it to the agent fails", async () => {
+    const saved = comment("1");
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], agent: null };
+    vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
+      .mockResolvedValue({ ...empty, files: { "src/a.rs": [saved] } });
+    vi.spyOn(api, "addComment").mockResolvedValue(saved);
+    vi.spyOn(api, "sendComment").mockRejectedValue(new Error("agent unavailable"));
+    const onError = vi.fn();
+    const { result } = renderHook(() => useComments(onError));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    await act(async () => {
+      expect(await result.current.addAndSend({ path: "src/a.rs", side: "new", from: 1, to: 1 }, "why?")).toBe(false);
+    });
+
+    expect(onError).toHaveBeenCalledWith("agent unavailable");
+    await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([saved]));
+  });
+
   async function loaded(files: Record<string, CommentView[]>) {
     vi.spyOn(api, "comments").mockResolvedValue({ files, lenses: {}, blocks: {}, drifted: [], unreadable: [], agent: null });
     const onError = vi.fn();

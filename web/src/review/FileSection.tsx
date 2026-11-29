@@ -1,4 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { queryKeys } from "@/lib/queryKeys";
+import { useQuery } from "@tanstack/react-query";
+import { ReadingGeneration } from "@/ReviewQueries";
+import { api } from "@/api";
+import { useContext, useEffect, useRef, useState } from "react";
 import { usePageVisible } from "@/hooks/usePageVisible";
 import { Button } from "@/components/ui/button";
 import { Diff } from "@/review/diff/Diff";
@@ -8,19 +12,15 @@ import { Prose } from "@/review/Prose";
 import { FileLenses } from "@/review/lenses/FileLenses";
 import type { DiffActions, LensActions } from "@/hooks/useComments";
 import type { DiffView } from "@/hooks/useDiffView";
-import type { CitationView, CommentView, FileDiff, FileView } from "@/api";
+import type { CitationView, CommentView, FileView } from "@/api";
 
 /** One file on the long page: its header, the prose the session wrote about it,
  * and the diff. */
 export function FileSection({
   file,
-  diff,
-  error,
-  onRetry,
   view,
   open,
   onToggleOpen,
-  onReach,
   onToggleViewed,
   comments,
   commentActions,
@@ -31,8 +31,14 @@ export function FileSection({
   const heavy = gone || file.additions + file.deletions > BIG;
   const [asked, setAsked] = useState(false);
   const box = useRef<HTMLDivElement>(null);
-  const reach = useRef(onReach);
-  reach.current = onReach;
+  const [reached, setReached] = useState(false);
+  const generation = useContext(ReadingGeneration);
+  const { data: diff, error, refetch, isFetching } = useQuery({
+    queryKey: queryKeys.file(generation, file.path),
+    queryFn: ({ signal }) => api.file(file.path, signal),
+    enabled: reached,
+    gcTime: 0,
+  });
 
   // Fetched as the reader gets near, a screenful ahead, so the code is there
   // by the time they arrive. A heavy file waits to be asked for by hand, and so
@@ -47,7 +53,7 @@ export function FileSection({
     // No observer means no reason to hold anything back: it is a browser too
     // old to be running this, or a test.
     if (typeof IntersectionObserver === "undefined") {
-      reach.current();
+      setReached(true);
       return;
     }
 
@@ -55,7 +61,7 @@ export function FileSection({
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         watching.disconnect();
-        reach.current();
+        setReached(true);
       },
       { root: el.closest(".pane"), rootMargin: "800px 0px" },
     );
@@ -100,17 +106,17 @@ export function FileSection({
                   : "Load the diff"}
               </Button>
             </div>
-          ) : error ? (
+          ) : error && !isFetching ? (
             <div
               role="alert"
               className="broken px-6 py-6 font-sans text-sm text-ink-muted"
             >
-              <span className="font-mono text-ink-muted">{error}</span>{" "}
+              <span className="font-mono text-ink-muted">{error.message}</span>{" "}
               <Button
                 variant="link"
                 size="xs"
                 className="px-0 text-highlight"
-                onClick={onRetry}
+                onClick={() => void refetch()}
               >
                 Try again
               </Button>
@@ -142,15 +148,9 @@ const BIG = 500;
 
 type FileSectionProps = {
   file: FileView;
-  diff?: FileDiff;
-  /** Why this file's diff never arrived. Its own line rather than the box over
-   * the review: the reader is looking at the section that failed. */
-  error?: string;
-  onRetry: () => void;
   view: DiffView;
   open: boolean;
   onToggleOpen: () => void;
-  onReach: () => void;
   onToggleViewed: () => void;
   /** This file's comments, already narrowed: the number in the header and the
    * boxes under the lines are the same list. */
