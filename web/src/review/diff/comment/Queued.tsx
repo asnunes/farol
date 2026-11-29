@@ -1,5 +1,6 @@
 import { Clock, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HarnessMark } from "@/components/HarnessMark";
 import { ordinal } from "./waiting";
 import type { WaitingView } from "@/api";
 
@@ -15,6 +16,7 @@ export function Queued({ waiting, onSendAnyway }: QueuedProps) {
         <Clock className="size-3.5" aria-hidden="true" />
         Queued{waiting.position ? `, ${ordinal(waiting.position)}` : ""}
       </span>
+      <HarnessMark harness={waiting.on} />
       <Button
         variant="outline"
         size="xs"

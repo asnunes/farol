@@ -1,3 +1,4 @@
+import { HarnessMark } from "@/components/HarnessMark";
 import { WaitingIcon } from "./WaitingIcon";
 import { waitingLine } from "./waiting";
 import type { WaitingView } from "@/api";
@@ -10,10 +11,15 @@ import type { WaitingView } from "@/api";
  * waiting for a pending comment and one waiting for an answer look alike. */
 export function Status({ waiting }: StatusProps) {
   return (
-    <p className="status flex items-center gap-1.5 font-sans text-xs text-comment-ink" role="status">
-      <WaitingIcon waiting={waiting} />
-      {waitingLine(waiting)}
-    </p>
+    <div className="flex items-center gap-1.5">
+      <p className="status flex items-center gap-1.5 font-sans text-xs text-comment-ink" role="status">
+        <WaitingIcon waiting={waiting} />
+        {waitingLine(waiting)}
+      </p>
+      {/* Beside the words it qualifies: at the far edge it read as belonging
+          to nothing. */}
+      <HarnessMark harness={waiting.on} />
+    </div>
   );
 }
 

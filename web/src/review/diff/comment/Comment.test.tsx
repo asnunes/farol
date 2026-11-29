@@ -101,10 +101,11 @@ describe("a comment on the page", () => {
     const { rerender } = render(
       <Comment comment={comment({ waiting: { on: "Codex", stage: "sent", purpose: "answer", since: "100" , position: null } })} actions={noComments()} />,
     );
-    expect(screen.getByRole("status").textContent).toContain("Asked Codex");
+    expect(screen.getByRole("status").textContent).toBe("Asked");
+    expect(screen.getByRole("img", { name: "Codex" }), "who is on it is the harness's mark").toBeTruthy();
 
     rerender(<Comment comment={comment({ waiting: { on: "Codex", stage: "working", purpose: "answer", since: "100" , position: null } })} actions={noComments()} />);
-    expect(screen.getByRole("status").textContent).toContain("Codex is answering");
+    expect(screen.getByRole("status").textContent).toBe("Answering");
   });
 
   it("offers Reply after the last turn, not among the actions on the question", () => {
@@ -303,7 +304,7 @@ describe("a comment on the page", () => {
         />,
       );
 
-      expect(screen.getByText("Codex is drafting it")).toBeTruthy();
+      expect(screen.getByText("Drafting")).toBeTruthy();
       expect(screen.queryByRole("button", { name: "Generate pending comment" })).toBeNull();
     });
 

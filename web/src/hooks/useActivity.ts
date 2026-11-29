@@ -147,7 +147,8 @@ function working(threads: CommentView[]): Working[] {
       {
         thread,
         waiting,
-        line: waitingLine(waiting),
+        // The box has no room for the mark, so the name rides with the words.
+        line: `${waitingLine(waiting)} · ${waiting.on}`,
         excerpt: firstLine(thread.body),
         since: Number(waiting.since) || 0,
       },
