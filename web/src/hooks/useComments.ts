@@ -124,6 +124,8 @@ export function useThreads(
         return false;
       }
     },
+    /** A queued thread sent now, ahead of what the agent is still on. */
+    sendAnyway: (id: string) => write(api.sendAnyway(id)),
     /** For the pending comments, which reload the same way after a write. */
     write,
   };
@@ -151,6 +153,7 @@ export type DrawnThreadActions = Pick<
   | "removePending"
   | "generate"
   | "send"
+  | "sendAnyway"
   | "reply"
   | "close"
 >;

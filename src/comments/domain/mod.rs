@@ -54,7 +54,30 @@ impl Comment {
             since: at.to_string(),
             stage: Stage::Sent,
             purpose,
+            note: None,
         });
+    }
+
+    /// Held back until the agent is done with what it was handed before, so
+    /// a second request does not land in the middle of the first. `note` is
+    /// what the reviewer added for this one request, kept until it goes.
+    pub fn queued(&mut self, to: &str, at: &str, purpose: Purpose, note: Option<String>) {
+        self.conversation.waiting = Some(Waiting {
+            on: to.to_string(),
+            since: at.to_string(),
+            stage: Stage::Queued,
+            purpose,
+            note,
+        });
+    }
+
+    /// Handed to the agent and not yet answered: what a request behind it
+    /// waits for.
+    pub fn in_flight(&self) -> bool {
+        self.conversation
+            .waiting
+            .as_ref()
+            .is_some_and(|waiting| waiting.stage != Stage::Queued)
     }
 
     /// The agent says it has started. Kept even when farol never recorded a
@@ -70,6 +93,7 @@ impl Comment {
             since: at.to_string(),
             stage: Stage::Working,
             purpose,
+            note: None,
         });
     }
 
@@ -164,6 +188,8 @@ pub struct Waiting {
     pub since: String,
     pub stage: Stage,
     pub purpose: Purpose,
+    /// The reviewer's words for this one request, held while it is queued.
+    pub note: Option<String>,
 }
 
 /// What the agent was asked for, which decides what settles the wait.
@@ -183,11 +209,13 @@ pub struct PendingRef {
     pub by: Author,
 }
 
-/// Sent is what farol knows on its own; working is what the agent says when it
+/// Queued is held back while the agent is busy with another thread; sent is
+/// what farol knows on its own; working is what the agent says when it
 /// acknowledges. Nothing in between can be known: neither harness reports it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Stage {
+    Queued,
     Sent,
     Working,
 }
@@ -217,6 +245,45 @@ pub struct Found {
     /// conversation is still the reader's and the agent may still be answering.
     pub drifted: Vec<Comment>,
     pub unreadable: Vec<Unreadable>,
+}
+
+impl Found {
+    /// The threads held back for the agent, in the order they go: the one
+    /// queued first goes first, and an id breaks a tie in the same second.
+    pub fn queue(&self) -> Vec<&Comment> {
+        let mut queued: Vec<&Comment> = self
+            .comments
+            .iter()
+            .chain(&self.drifted)
+            .filter(|comment| {
+                comment
+                    .conversation
+                    .waiting
+                    .as_ref()
+                    .is_some_and(|waiting| waiting.stage == Stage::Queued)
+            })
+            .collect();
+        queued.sort_by_key(|comment| {
+            let since = comment
+                .conversation
+                .waiting
+                .as_ref()
+                .map(|w| w.since.clone());
+            (
+                since.and_then(|s| s.parse::<u64>().ok()).unwrap_or(0),
+                comment.id.clone(),
+            )
+        });
+        queued
+    }
+
+    /// Whether the agent is still on a thread it was handed.
+    pub fn in_flight(&self) -> bool {
+        self.comments
+            .iter()
+            .chain(&self.drifted)
+            .any(Comment::in_flight)
+    }
 }
 
 /// A file that could not be turned into a comment, and everything that can

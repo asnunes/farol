@@ -28,16 +28,23 @@ pub(super) fn render(comment: &Comment) -> String {
     // The purpose on a line of its own, and only when it is not an answer:
     // every file written before there was a second purpose reads as it did.
     let waiting = match &comment.conversation.waiting {
-        Some(w) => format!(
-            "waiting: {} {} {}\n{}",
-            stage(w.stage),
-            w.since,
-            w.on,
-            match w.purpose {
-                Purpose::Answer => "",
-                Purpose::Pending => "waiting-for: pending\n",
-            }
-        ),
+        Some(w) => {
+            format!(
+                "waiting: {} {} {}\n{}",
+                stage(w.stage),
+                w.since,
+                w.on,
+                match w.purpose {
+                    Purpose::Answer => "",
+                    Purpose::Pending => "waiting-for: pending\n",
+                }
+            ) + &w
+                .note
+                .as_ref()
+                .and_then(|note| serde_json::to_string(note).ok())
+                .map(|note| format!("waiting-note: {note}\n"))
+                .unwrap_or_default()
+        }
         None => String::new(),
     };
     let header = format!("{pending}{waiting}");
@@ -129,6 +136,7 @@ fn waiting(raw: &str) -> Option<Waiting> {
         since,
         stage,
         purpose: Purpose::Answer,
+        note: None,
     })
 }
 
@@ -223,6 +231,7 @@ pub(super) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Co
     let mut pending_ref = None;
     let mut owed = None;
     let mut purpose = Purpose::Answer;
+    let mut note: Option<String> = None;
     // `published:` from 2.0.0-rc.1 falls through with the other unknown keys:
     // that comment went out with a review nothing here can edit any more.
     for (key, value) in head.lines().filter_map(|line| line.split_once(':')) {
@@ -236,10 +245,17 @@ pub(super) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Co
             "pending" => pending_ref = pending(value.trim()),
             "waiting" => owed = waiting(value.trim()),
             "waiting-for" if value.trim() == "pending" => purpose = Purpose::Pending,
+            // On one line as a JSON string, so a note of several lines cannot
+            // end the header.
+            "waiting-note" => note = serde_json::from_str(value.trim()).ok(),
             _ => {}
         }
     }
-    let owed = owed.map(|waiting| Waiting { purpose, ..waiting });
+    let owed = owed.map(|waiting| Waiting {
+        purpose,
+        note,
+        ..waiting
+    });
     let (question, replies) = conversation(body);
     let thread = |about| Comment {
         id: id.to_string(),
@@ -339,7 +355,7 @@ mod tests {
             let on = header.lines().find_map(|l| l.strip_prefix("on: ")).unwrap();
             assert_eq!(lens_on(on), Some(target));
         }
-        for at in [Stage::Sent, Stage::Working] {
+        for at in [Stage::Queued, Stage::Sent, Stage::Working] {
             assert_eq!(stage_of(&stage(at)), Some(at));
         }
     }

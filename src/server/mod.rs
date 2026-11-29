@@ -154,6 +154,7 @@ async fn serve(config: ServeConfig) -> Result<()> {
         registry.clone(),
     );
     let (state, changes) = AppState::new(session, config.preferences, stops);
+    follow_queue(state.session.clone(), changes.subscribe());
     watch::spawn(
         config.git_dir,
         config.common_dir,
@@ -192,6 +193,35 @@ async fn serve(config: ServeConfig) -> Result<()> {
     // the registry clears it.
     registry.deregister(entry.port)?;
     served
+}
+
+/// Move the agent's queue on whenever a thread changes, and once at the start
+/// for a queue left from before.
+///
+/// A thread changes when the agent answers, closes it or writes its pending
+/// comment, from its own process: the file landing is the only word the
+/// server gets that the agent is free. Moving the queue writes a thread too,
+/// which comes back here and finds the agent busy again.
+fn follow_queue(session: Arc<session::Session>, mut changes: broadcast::Receiver<String>) {
+    tokio::spawn(async move {
+        let advance = |session: Arc<session::Session>| {
+            routes::away(move || session.open()?.threads.advance_queue.execute())
+        };
+        if let Err(error) = advance(session.clone()).await {
+            eprintln!("warning: cannot move the agent's queue: {error}");
+        }
+        loop {
+            match changes.recv().await {
+                Ok(kind) if kind == "comments" => {
+                    if let Err(error) = advance(session.clone()).await {
+                        eprintln!("warning: cannot move the agent's queue: {error}");
+                    }
+                }
+                Err(broadcast::error::RecvError::Closed) => return,
+                _ => {}
+            }
+        }
+    });
 }
 
 /// Take the port that was asked for, or find one.

@@ -80,6 +80,9 @@ export const api = {
   /** Only the id goes: the server builds the message from the comment it holds. */
   sendComment: (id: string) =>
     send(`/api/comments/${encodeURIComponent(id)}/send`, "POST"),
+  /** A queued comment sent now, ahead of what the agent is still on. */
+  sendAnyway: (id: string) =>
+    send(`/api/comments/${encodeURIComponent(id)}/send-anyway`, "POST"),
 
   /** The pull request, the review mode and each thread's pending comment. */
   github: () => fetch("/api/github").then(json<PullRequestView>),

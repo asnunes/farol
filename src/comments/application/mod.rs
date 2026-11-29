@@ -1,3 +1,4 @@
+mod dispatch;
 mod message;
 mod modes;
 mod pull_request;
@@ -6,6 +7,7 @@ mod reach;
 mod testing;
 mod use_case;
 
+pub use dispatch::*;
 pub use modes::*;
 pub use pull_request::*;
 pub use reach::*;
@@ -221,6 +223,19 @@ impl Comments {
     /// The agent says it has started on the comment.
     pub fn acknowledge(&self, id: &str, by: &str) -> Result<Comment> {
         self.edit(id, |comment| comment.acknowledged(by, &self.clock.now()))
+    }
+
+    /// Hold the comment back for the agent, behind what it is on.
+    pub fn queued(
+        &self,
+        id: &str,
+        to: &str,
+        purpose: Purpose,
+        note: Option<String>,
+    ) -> Result<Comment> {
+        self.edit(id, |comment| {
+            comment.queued(to, &self.clock.now(), purpose, note)
+        })
     }
 
     /// Record that the comment was handed to an agent, and what for.

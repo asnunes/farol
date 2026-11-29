@@ -124,6 +124,17 @@ pub(super) async fn reply_comment(
     }
 }
 
+/// A queued thread sent now, ahead of what the agent is still on.
+pub(super) async fn send_anyway(
+    Extension(cases): Extension<ThreadCases>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    match away(move || cases.send_anyway.execute(&id)).await {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => fail(e),
+    }
+}
+
 /// Hand one comment to the agent session. Only the id travels: the text is
 /// built on the server from the comment as stored.
 pub(super) async fn send_comment(

@@ -69,6 +69,7 @@ fn write_thread(f: &mut fmt::Formatter<'_>, comment: &Comment) -> fmt::Result {
     }
     if let Some(waiting) = &comment.conversation.waiting {
         let stage = match waiting.stage {
+            Stage::Queued => "queued for",
             Stage::Sent => "sent to",
             Stage::Working => "being worked on by",
         };

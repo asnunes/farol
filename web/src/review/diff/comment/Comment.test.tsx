@@ -99,11 +99,11 @@ describe("a comment on the page", () => {
 
   it("says what the agent owes: sent, then working once it acknowledges", () => {
     const { rerender } = render(
-      <Comment comment={comment({ waiting: { on: "Codex", stage: "sent", purpose: "answer", since: "100" } })} actions={noComments()} />,
+      <Comment comment={comment({ waiting: { on: "Codex", stage: "sent", purpose: "answer", since: "100" , position: null } })} actions={noComments()} />,
     );
     expect(screen.getByRole("status").textContent).toContain("Asked Codex");
 
-    rerender(<Comment comment={comment({ waiting: { on: "Codex", stage: "working", purpose: "answer", since: "100" } })} actions={noComments()} />);
+    rerender(<Comment comment={comment({ waiting: { on: "Codex", stage: "working", purpose: "answer", since: "100" , position: null } })} actions={noComments()} />);
     expect(screen.getByRole("status").textContent).toContain("Codex is answering");
   });
 
@@ -160,7 +160,7 @@ describe("a comment on the page", () => {
 
   it("offers no Reply while the agent owes an answer", () => {
     render(
-      <Comment comment={comment({ waiting: { on: "Codex", stage: "sent", purpose: "answer", since: "100" } })} actions={noComments()} />,
+      <Comment comment={comment({ waiting: { on: "Codex", stage: "sent", purpose: "answer", since: "100" , position: null } })} actions={noComments()} />,
     );
 
     expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
@@ -169,7 +169,7 @@ describe("a comment on the page", () => {
   it("holds Send while the agent owes an answer and once it has given one", () => {
     const actions = { ...noComments(), agent: "Claude Code" };
     const { rerender } = render(
-      <Comment comment={comment({ waiting: { on: "Claude Code", stage: "working", purpose: "answer", since: "100" } })} actions={actions} />,
+      <Comment comment={comment({ waiting: { on: "Claude Code", stage: "working", purpose: "answer", since: "100" , position: null } })} actions={actions} />,
     );
     const send = () => screen.getByLabelText("Send to Claude Code") as HTMLButtonElement;
     expect(send().disabled).toBe(true);
@@ -298,7 +298,7 @@ describe("a comment on the page", () => {
     it("says what the agent is writing while it owes a pending comment", () => {
       render(
         <Comment
-          comment={comment({ waiting: { on: "Codex", stage: "working", purpose: "pending", since: "100" } })}
+          comment={comment({ waiting: { on: "Codex", stage: "working", purpose: "pending", since: "100" , position: null } })}
           actions={peer()}
         />,
       );
@@ -339,4 +339,20 @@ describe("a comment on the page", () => {
     fireEvent.click(screen.getByLabelText("Expand this thread"));
     expect(actions.toggleMinimized).toHaveBeenCalledWith("18cb-3731");
   });
+});
+
+it("says a queued thread's place in line and sends it anyway on request", () => {
+  // Whether the thread ahead is stuck is only known later, so the way past it
+  // stays on the queued thread for as long as it waits.
+  const actions = noComments();
+  render(
+    <Comment
+      comment={comment({ waiting: { on: "Claude Code", stage: "queued", purpose: "answer", since: "100", position: 2 } })}
+      actions={actions}
+    />,
+  );
+
+  expect(screen.getByRole("status").textContent).toBe("Queued, 2nd");
+  fireEvent.click(screen.getByRole("button", { name: "Send anyway" }));
+  expect(actions.sendAnyway).toHaveBeenCalledWith("18cb-3731");
 });
