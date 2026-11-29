@@ -12,16 +12,16 @@ export function Replies({ replies, onUse }: RepliesProps) {
           key={i}
           className={
             reply.from === "agent"
-              ? "reply agent flow-root border-l-2 border-comment-ink pl-3"
+              ? "reply agent relative border-l-2 border-comment-ink pl-3"
               : "reply reviewer border-l-2 border-rule-strong pl-3"
           }
         >
-          {/* An agent's turn signed by its mark, the same one its wait shows,
-              set into the first line the way a newspaper sets a drop cap: the
-              lines after it take the whole width, and no line is spent on the
-              mark alone. The reviewer's turn is signed by name. */}
+          {/* An agent's turn signed by its mark, hung to the left of the bar
+              and level with the first line, the way a chat hangs an avatar:
+              the words keep one margin however many lines they run to. The
+              reviewer's turn is signed by name. */}
           {reply.from === "agent" ? (
-            <span className="who float-left mt-[0.2rem] mr-1.5">
+            <span className="who absolute top-[0.2rem] -left-6">
               <HarnessMark harness={reply.name} />
             </span>
           ) : (
