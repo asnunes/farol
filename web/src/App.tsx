@@ -3,6 +3,7 @@ import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { ReadingGeneration } from "./ReviewQueries";
 import { useComments } from "@/hooks/useComments";
 import { useActivity } from "@/hooks/useActivity";
 import { useGitHub } from "@/hooks/useGitHub";
@@ -58,7 +59,7 @@ export default function App() {
   const [theme, setTheme] = useTheme();
   const github = useGitHub(setFailed, generation);
   const comments = useComments(setFailed, generation, github);
-  const activity = useActivity(comments.all, github.pull, review?.branch ?? "", comments.loaded);
+  const activity = useActivity(comments.all, github.pull, review?.branch ?? "", review !== null && comments.loaded);
   const [activityOpen, setActivityOpen] = useState(false);
 
   // The sidebar can go while the reader is standing in it, and focus has to be
@@ -190,18 +191,20 @@ export default function App() {
           />
         )}
 
-        <Reading
-          key={generation}
-          review={review}
-          view={view}
-          current={current}
-          onCurrent={setCurrent}
-          onToggleViewed={(path, viewed) => void mark(path, viewed)}
-          files={files}
-          lenses={lenses}
-          comments={comments}
-          onSeen={(lens, seen) => void markLens(lens, seen)}
-        />
+        <ReadingGeneration.Provider value={generation}>
+          <Reading
+            key={generation}
+            review={review}
+            view={view}
+            current={current}
+            onCurrent={setCurrent}
+            onToggleViewed={(path, viewed) => void mark(path, viewed)}
+            files={files}
+            lenses={lenses}
+            comments={comments}
+            onSeen={(lens, seen) => void markLens(lens, seen)}
+          />
+        </ReadingGeneration.Provider>
 
         <KeyBar
           theme={theme}

@@ -13,7 +13,6 @@ export function usePullRequestForm(draft: PullDraftView | null, github: GitHubSt
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [asked, setAsked] = useState(false);
-  const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<OpenedPullView | null>(null);
   // The draft there was when Generate was pressed. Only a different one is
   // the answer: the old one is still there the moment the agent is asked, and
@@ -33,7 +32,7 @@ export function usePullRequestForm(draft: PullDraftView | null, github: GitHubSt
     setTitle,
     setBody,
     asked,
-    creating,
+    creating: github.creating,
     /** Start from the agent's draft when the form is still empty. */
     begin: () => {
       if (draft && !title && !body) {
@@ -48,9 +47,7 @@ export function usePullRequestForm(draft: PullDraftView | null, github: GitHubSt
     /** The pull request, once it is open, for the dialog to say where. */
     opened,
     create: async () => {
-      setCreating(true);
       setOpened(await github.openPull(title, body));
-      setCreating(false);
     },
   };
 }

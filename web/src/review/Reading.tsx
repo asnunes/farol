@@ -1,6 +1,5 @@
 import { Fragment, useRef } from "react";
 import { useCurrentFile } from "@/hooks/useCurrentFile";
-import { useDiffs } from "@/hooks/useDiffs";
 import { useResumeAt } from "@/hooks/useResumeAt";
 import { BlockBar } from "@/review/BlockBar";
 import { FileSection } from "@/review/FileSection";
@@ -36,7 +35,6 @@ export function Reading({
 }: ReadingProps) {
   const pane = useRef<HTMLElement>(null);
   const drifted = byBlock(review, comments.drifted);
-  const { diffs, errors, request, retry } = useDiffs();
 
   // A citation in a lens: open its file, bring it up, and land on the line.
   const cite = (citation: CitationView) => {
@@ -81,13 +79,9 @@ export function Reading({
           <Fragment key={row.file.path}>
             <FileSection
               file={row.file}
-              diff={diffs[row.file.path]}
-              error={errors[row.file.path]}
-              onRetry={() => retry(row.file.path)}
               view={view}
               open={files.isOpen(row.file)}
               onToggleOpen={() => files.set(row.file, !files.isOpen(row.file))}
-              onReach={() => request(row.file.path)}
               onToggleViewed={() => onToggleViewed(row.file.path, !row.file.viewed)}
               comments={comments.on(row.file.path)}
               commentActions={comments}

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@/testing/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import { block, comment, file as fileView, pull, review as reviewOf } from "./review/diff/testing";
@@ -1060,7 +1060,7 @@ describe("when the backend fails", () => {
    * tests that press the button, which is the whole point of having one: the
    * thing that failed can come back without reloading the page. */
   function serveOneBrokenFile() {
-    const state = { broken: true };
+    const state = { broken: true, pending: Promise.resolve() };
     vi.stubGlobal(
       "fetch",
       vi.fn(async (input: RequestInfo | URL) => {
@@ -1073,6 +1073,7 @@ describe("when the backend fails", () => {
           });
         }
         const path = new URL(url, "http://x").searchParams.get("path") ?? "";
+        if (path === "src/b.rs") await state.pending;
         if (path === "src/b.rs" && state.broken) {
           return new Response("git could not read 'src/b.rs'", { status: 500 });
         }
@@ -1147,11 +1148,14 @@ describe("when the backend fails", () => {
     const asksForA = asksFor("src/a.rs");
 
     backend.broken = false;
+    let finish!: () => void;
+    backend.pending = new Promise(resolve => { finish = resolve; });
     fireEvent.click(within(section("src/b.rs")).getByRole("button", { name: "Try again" }));
 
     // Loading again while the second attempt is in the air, and the diff in
     // its place once it lands.
-    expect(section("src/b.rs").querySelector(".loading")).toBeTruthy();
+    await waitFor(() => expect(section("src/b.rs").querySelector(".loading")).toBeTruthy());
+    finish();
     await waitFor(() => expect(section("src/b.rs").querySelector(".loading")).toBeNull());
     expect(section("src/b.rs").querySelector("[role=alert]")).toBeNull();
     expect(asksFor("src/b.rs")).toBe(2);

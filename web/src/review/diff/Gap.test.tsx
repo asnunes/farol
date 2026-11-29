@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@/testing/queries";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { file, noComments } from "./testing";
 import type { CommentView, FileDiff } from "@/api";
@@ -38,6 +38,17 @@ describe("opening what the diff did not print", () => {
     expect(
       within(tail).queryByLabelText("Open lines 81–100, up from the hunk below"),
     ).toBeNull();
+  });
+
+  it("keeps the gap available when its lines fail to load", async () => {
+    lines.mockRejectedValueOnce(new Error("could not read the file"));
+    const { container } = render(<Diff {...props(twoHunks(100))} />);
+    const label = "Open lines 11–30, down from the hunk above";
+    pull(container, label);
+    expect((await screen.findByRole("alert")).textContent).toContain("could not read the file");
+
+    pull(container, label);
+    expect(await screen.findByText("line 11")).toBeTruthy();
   });
 
   it("walks down out of the hunk above, taking the lines it runs into", async () => {

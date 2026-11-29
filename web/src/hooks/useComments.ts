@@ -1,4 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { queryKeys } from "@/lib/queryKeys";
+import { revalidate } from "@/lib/revalidate";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo } from "react";
 import { api, type CommentsView, type CommentView, type NewAbout } from "@/api";
 import type { GitHubState } from "@/hooks/useGitHub";
 import { usePending, type PendingActions } from "@/hooks/usePending";
@@ -18,64 +21,38 @@ export function useComments(
   generation = 0,
   github: GitHubState | null = null,
 ): CommentActions {
-  const { write, ...threads } = useThreads(onError, generation, github);
+  const { write, ...threads } = useThreads(onError, generation);
   return { ...threads, ...useThreadFolds(), ...usePending(github, write) };
 }
 
 /** The threads themselves: fetching them, keeping them current, and writing
  * them, each write followed by asking again for everything it can touch. */
-export function useThreads(
-  onError: (message: string) => void,
-  generation: number,
-  github: GitHubState | null,
-) {
-  const [found, setFound] = useState<CommentsView>(EMPTY);
-  const [loaded, setLoaded] = useState(false);
-  const latest = useRef(0);
-
-  const load = useCallback(async () => {
-    const request = ++latest.current;
-    try {
-      const next = await api.comments();
-      if (request === latest.current) {
-        setFound(next);
-        setLoaded(true);
-      }
-    } catch (e) {
-      if (request === latest.current) onError(said(e));
-    }
-  }, [onError]);
-
+export function useThreads(onError: (message: string) => void, generation: number) {
+  const client = useQueryClient();
+  const { data, error } = useQuery({ queryKey: queryKeys.comments.at(generation), queryFn: ({ signal }) => api.comments(signal) });
+  const found = data ?? EMPTY;
   useEffect(() => {
-    setFound(EMPTY);
-    setLoaded(false);
-    void load();
-    return () => { latest.current++; };
-  }, [load, generation]);
+    if (error) onError(said(error));
+  }, [error, onError]);
+  useEffect(() => onNudge("comments", () => void revalidate(client, queryKeys.comments.all)), [client]);
 
-  // Applied, not announced. A comment file edited in an editor next door is the
-  // reader's own writing coming back, so it lands quietly — unlike a map that
-  // moved, which asks before it redraws the page.
-  useEffect(() => onNudge("comments", () => void load()), [load]);
-
-  const reloadGitHub = github?.reload;
-  // Everything a write can touch is asked again after it, the pull request
-  // included: a pending comment changes on GitHub without its thread's file
-  // changing at all.
-  const write = useCallback(
-    async (job: Promise<unknown>) => {
-      try {
-        await job;
-      } catch (e) {
-        onError(said(e));
-        await reloadGitHub?.();
-        return false;
-      }
-      await Promise.all([load(), reloadGitHub?.()]);
+  const { mutateAsync } = useMutation({
+    mutationFn: (job: () => Promise<unknown>) => job(),
+    // Adding a thread can succeed even when sending it to the agent fails.
+    onSettled: () => Promise.all([
+      revalidate(client, queryKeys.comments.all),
+      revalidate(client, queryKeys.github.all),
+    ]),
+  });
+  async function write(job: () => Promise<unknown>) {
+    try {
+      await mutateAsync(job);
       return true;
-    },
-    [load, onError, reloadGitHub],
-  );
+    } catch (e) {
+      onError(said(e));
+      return false;
+    }
+  }
 
   return {
     /** This file's comments: what is counted beside it and what is drawn under
@@ -88,44 +65,34 @@ export function useThreads(
     onBlock: useCallback((slug: string) => found.blocks[slug] ?? NONE, [found.blocks]),
     unreadable: found.unreadable,
     /** Whether the threads have come back at least once. */
-    loaded,
+    loaded: data !== undefined,
     /** Every thread, on the diff or off it, for what counts them across files. */
-    all: [
+    all: useMemo(() => [
       ...Object.values(found.files).flat(),
       ...Object.values(found.lenses).flat(),
       ...Object.values(found.blocks).flat(),
       ...found.drifted,
-    ],
+    ], [found]),
     /** Threads whose lines the diff no longer shows. */
     drifted: found.drifted,
-    add: (about: NewAbout, body: string) => write(api.addComment(about, body)),
-    close: (id: string) => write(api.closeComment(id)),
+    add: (about: NewAbout, body: string) => write(() => api.addComment(about, body)),
+    close: (id: string) => write(() => api.closeComment(id)),
     /** Write back under a comment, and with `andSend` hand the conversation on. */
     reply: (id: string, body: string, andSend: boolean) =>
       write(
-        api.replyComment(id, body).then((comment) =>
+        () => api.replyComment(id, body).then((comment) =>
           andSend ? api.sendComment(comment.id) : undefined,
         ),
       ),
     /** Write it and hand it to the agent in one go. A send that fails leaves
      * the comment saved, so nothing typed is lost and Send can be pressed again. */
     addAndSend: (about: NewAbout, body: string) =>
-      write(api.addComment(about, body).then((comment) => api.sendComment(comment.id))),
+      write(() => api.addComment(about, body).then((comment) => api.sendComment(comment.id))),
     /** Which harness a Send reaches, or null when no session is connected. */
     agent: found.agent,
-    /** True once the harness took it. Nothing to reload: sending changes no
-     * comment, and the one the agent closes comes back through the watcher. */
-    send: async (id: string) => {
-      try {
-        await api.sendComment(id);
-        return true;
-      } catch (e) {
-        onError(said(e));
-        return false;
-      }
-    },
+    send: (id: string) => write(() => api.sendComment(id)),
     /** A queued thread sent now, ahead of what the agent is still on. */
-    sendAnyway: (id: string) => write(api.sendAnyway(id)),
+    sendAnyway: (id: string) => write(() => api.sendAnyway(id)),
     /** For the pending comments, which reload the same way after a write. */
     write,
   };

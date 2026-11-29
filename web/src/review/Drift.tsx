@@ -11,15 +11,12 @@ import type { DriftView } from "@/api";
  * somebody else's branch is not one click away, and the other two need a pull
  * or a commit, which belong in a terminal. The push asks first, because it
  * publishes code. */
-export function Drift({ drift, mine, number, branch, onPush }: DriftProps) {
+export function Drift({ drift, mine, number, branch, pushing, onPush }: DriftProps) {
   const [open, setOpen] = useState(false);
-  const [pushing, setPushing] = useState(false);
   const pushable = drift.kind === "unpushed" && mine;
 
   async function push() {
-    setPushing(true);
     if (await onPush()) setOpen(false);
-    setPushing(false);
   }
 
   return (
@@ -99,6 +96,7 @@ function commits(count: number | null): string {
 }
 
 type DriftProps = {
+  pushing: boolean;
   drift: DriftView;
   /** Whether the pull request is the reviewer's own, which is when Push is offered. */
   mine: boolean;

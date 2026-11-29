@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@/testing/queries";
 import { describe, expect, it, vi } from "vitest";
 import { comment, file, noComments } from "./testing";
 import type { DiffView } from "@/hooks/useDiffView";
