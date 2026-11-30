@@ -1,3 +1,4 @@
+use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::comments::domain::{Comment, CommentStore, Found};
@@ -91,7 +92,11 @@ impl CommentStore for MarkdownComments {
 
     fn save(&self, comment: &Comment) -> Result<()> {
         std::fs::create_dir_all(&self.dir)?;
-        std::fs::write(self.file(&comment.id), render(comment))?;
+        // The page and the queue can read this thread while an ACP answer arrives.
+        let mut next = tempfile::NamedTempFile::new_in(&self.dir)?;
+        next.write_all(render(comment).as_bytes())?;
+        next.persist(self.file(&comment.id))
+            .map_err(|error| error.error)?;
         Ok(())
     }
 
@@ -139,6 +144,28 @@ mod tests {
         store.save(&comment("1")).unwrap();
 
         assert_eq!(store.list().unwrap().comments, vec![comment("1")]);
+    }
+
+    #[test]
+    fn a_reader_already_in_the_thread_sees_a_complete_version_when_an_answer_arrives() {
+        use std::io::Read;
+
+        let (_dir, store) = store();
+        let mut thread = comment("1");
+        store.save(&thread).unwrap();
+        let mut reading = std::fs::File::open(store.file("1")).unwrap();
+        let before = render(&thread);
+
+        thread.reply(Author::Agent("Codex".into()), "Because.", "12");
+        store.save(&thread).unwrap();
+
+        let mut text = String::new();
+        reading.read_to_string(&mut text).unwrap();
+        assert_eq!(
+            text, before,
+            "an open reader keeps the previous complete thread"
+        );
+        assert_eq!(store.list().unwrap().comments, vec![thread]);
     }
 
     #[test]
