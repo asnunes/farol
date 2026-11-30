@@ -1,5 +1,5 @@
 import { RefreshCw } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { cn } from "@/lib/utils";
 import type { SyncedView } from "@/api";
 
@@ -15,7 +15,7 @@ export function SyncReads({ onSync, onSynced, busy, blocked, synced }: SyncReads
   }
 
   return (
-    <Button
+    <LoadingButton
       variant="ghost"
       size="icon-xs"
       className={cn(
@@ -29,16 +29,17 @@ export function SyncReads({ onSync, onSynced, busy, blocked, synced }: SyncReads
           ? "The pull request is not at the commit you read: the mark beside this says why"
           : `Sync read marks to GitHub${said(synced)}`
       }
-      disabled={busy || blocked}
+      loading={busy}
+      disabled={blocked}
       onClick={() => void sync()}
     >
-      <RefreshCw className={busy ? "size-3.5 animate-spin" : "size-3.5"} aria-hidden="true" />
+      <RefreshCw className="size-3.5" aria-hidden="true" />
       {/* A dot for what is still to send, the way an unsaved file says it:
           green when there is nothing to send, quiet when nobody could ask. */}
       {synced === false && (
         <span className="absolute top-0 right-0 size-1.5 rounded-full bg-highlight" aria-hidden="true" />
       )}
-    </Button>
+    </LoadingButton>
   );
 }
 

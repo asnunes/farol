@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { where } from "@/review/diff/comment/quoted";
@@ -15,6 +16,7 @@ import type { CommentView, PullRequestView, SentView, Verdict } from "@/api";
  * should see that difference at the one moment it matters. */
 export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProps) {
   const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<Verdict | null>(null);
   const [summary, setSummary] = useState("");
   const [sent, setSent] = useState<SentView | null>(null);
 
@@ -22,6 +24,7 @@ export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProp
   const staying = threads.length - going.length;
 
   async function submit(verdict: Verdict) {
+    setSelected(verdict);
     const answer = await onSubmit(verdict, summary);
     if (answer) {
       setSent(answer);
@@ -109,28 +112,39 @@ export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProp
                 <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
-                <Button size="xs" variant="outline" disabled={busy} onClick={() => void submit("comment")}>
+                <LoadingButton
+                  size="xs"
+                  variant="outline"
+                  loading={busy && selected === "comment"}
+                  loadingLabel="Submitting…"
+                  disabled={busy}
+                  onClick={() => void submit("comment")}
+                >
                   Comment
-                </Button>
+                </LoadingButton>
                 {!pull.mine && (
                   <>
-                    <Button
+                    <LoadingButton
                       size="xs"
                       variant="outline"
+                      loading={busy && selected === "request-changes"}
+                      loadingLabel="Requesting changes…"
                       disabled={busy || !summary.trim()}
                       title={summary.trim() ? undefined : "Say what to change in the summary first"}
                       onClick={() => void submit("request-changes")}
                     >
                       Request changes
-                    </Button>
-                    <Button
+                    </LoadingButton>
+                    <LoadingButton
                       size="xs"
                       className="bg-comment-ink text-surface hover:bg-comment-ink/90"
+                      loading={busy && selected === "approve"}
+                      loadingLabel="Approving…"
                       disabled={busy}
                       onClick={() => void submit("approve")}
                     >
                       Approve
-                    </Button>
+                    </LoadingButton>
                   </>
                 )}
               </div>

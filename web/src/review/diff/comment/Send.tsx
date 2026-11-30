@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Send as SendIcon } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
 
@@ -30,13 +30,14 @@ export function Send({ comment, agent, actions, held }: SendProps) {
   }
 
   return (
-    <Button
+    <LoadingButton
       variant="ghost"
       size="icon-xs"
       className="sender text-comment-faint hover:bg-sunken hover:text-comment-ink"
       aria-label={sent ? `Sent to ${agent}` : `Send to ${agent}`}
       title={held ?? `Send to ${agent}`}
-      disabled={sending || held !== null}
+      loading={sending}
+      disabled={held !== null}
       onClick={() => void press()}
     >
       {sent ? (
@@ -44,7 +45,7 @@ export function Send({ comment, agent, actions, held }: SendProps) {
       ) : (
         <SendIcon className="size-3.5" aria-hidden="true" />
       )}
-    </Button>
+    </LoadingButton>
   );
 }
 

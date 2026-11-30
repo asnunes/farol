@@ -42,7 +42,8 @@ export function usePullRequestForm(draft: PullDraftView | null, github: GitHubSt
     },
     generate: async () => {
       before.current = draft ? said(draft) : null;
-      setAsked(await github.generatePullDraft());
+      setAsked(true);
+      if (!await github.generatePullDraft()) setAsked(false);
     },
     /** The pull request, once it is open, for the dialog to say where. */
     opened,

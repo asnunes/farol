@@ -34,11 +34,14 @@ describe("the box a comment is written in", () => {
     fireEvent.change(field, { target: { value: "Why?" } });
     fireEvent.click(ask);
     expect(field.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Sending…", busy: true })).toBe(ask);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Comment", busy: false }).disabled).toBe(true);
     fireEvent.click(ask);
     expect(onSaveAndSend).toHaveBeenCalledTimes(1);
 
     await act(async () => { finish(); });
 
+    expect(screen.getByRole("button", { name: "Ask Codex", busy: false })).toBe(ask);
     expect(field.disabled).toBe(false);
     expect(field.value).toBe("Why?");
   });

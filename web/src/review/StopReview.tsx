@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { said } from "@/lib/utils";
 
@@ -50,14 +51,15 @@ export function StopReview({ branch, onStop }: StopReviewProps) {
             <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button
+            <LoadingButton
               size="xs"
               className="bg-del-ink text-surface hover:bg-del-ink/90"
-              disabled={stopping}
+              loading={stopping}
+              loadingLabel="Ending review…"
               onClick={() => void stop()}
             >
               End review
-            </Button>
+            </LoadingButton>
           </DialogFooter>
         </DialogContent>
       </Dialog>

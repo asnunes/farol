@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CircleAlert } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 
 /** What the reviewer wrote and did not send, and the way to send it. */
 export function Unsent({ agent, reply, onSend }: UnsentProps) {
@@ -10,11 +10,12 @@ export function Unsent({ agent, reply, onSend }: UnsentProps) {
     <p className="unsent flex items-center gap-1.5 font-sans text-xs text-comment-ink" role="status">
       <CircleAlert className="size-3.5" aria-hidden="true" />
       {reply ? `Your reply was not sent to ${agent}.` : `Not sent to ${agent}.`}
-      <Button
+      <LoadingButton
         variant="link"
         size="xs"
         className="h-auto p-0 text-xs text-comment-ink underline"
-        disabled={sending}
+        loading={sending}
+        loadingLabel="Sending…"
         onClick={async () => {
           setSending(true);
           await onSend();
@@ -22,7 +23,7 @@ export function Unsent({ agent, reply, onSend }: UnsentProps) {
         }}
       >
         Send it now
-      </Button>
+      </LoadingButton>
     </p>
   );
 }

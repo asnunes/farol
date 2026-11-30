@@ -1,4 +1,5 @@
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 
 /** One place to write what a section holds, there only while it holds
  * something: a Save beside every field was a row of buttons to hunt along. */
@@ -12,9 +13,9 @@ export function SaveBar({ count, saving, onSave, onDiscard }: SaveBarProps) {
         <Button variant="ghost" size="sm" disabled={saving} onClick={onDiscard}>
           Discard
         </Button>
-        <Button size="sm" disabled={saving} onClick={onSave}>
-          {saving ? "Saving…" : "Save"}
-        </Button>
+        <LoadingButton size="sm" loading={saving} loadingLabel="Saving…" onClick={onSave}>
+          Save
+        </LoadingButton>
       </div>
     </div>
   );
