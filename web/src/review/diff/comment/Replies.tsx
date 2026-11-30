@@ -12,23 +12,21 @@ export function Replies({ replies, onUse }: RepliesProps) {
           key={i}
           className={
             reply.from === "agent"
-              ? "reply agent relative border-l-2 border-comment-ink pl-3"
+              ? "reply agent grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-2 border-l-2 border-comment-ink pl-3"
               : "reply reviewer border-l-2 border-rule-strong pl-3"
           }
         >
-          {/* An agent's turn signed by its mark, hung to the left of the bar
-              and level with the first line, the way a chat hangs an avatar:
-              the words keep one margin however many lines they run to. The
-              reviewer's turn is signed by name. */}
           {reply.from === "agent" ? (
-            <span className="who absolute top-[0.2rem] -left-6">
+            <span className="who mt-1">
               <HarnessMark harness={reply.name} />
             </span>
           ) : (
             <span className="who block font-mono text-xs text-comment-ink">{reply.name}</span>
           )}
           <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">{reply.body}</Prose>
-          {onUse && <UseAsPending onUse={() => onUse(reply.body)} />}
+          {onUse && (
+            <div className="col-start-2"><UseAsPending onUse={() => onUse(reply.body)} /></div>
+          )}
         </li>
       ))}
     </ol>

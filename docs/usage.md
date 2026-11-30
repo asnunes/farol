@@ -115,7 +115,7 @@ closing asks for confirmation because local threads are not recoverable from Git
 
 When the review was opened by `farol open` from inside a Claude Code or Codex
 session, the **Ask** button shows the agent’s icon and saves and sends the thread
-in one press. The same icon beside **Copy** sends an existing thread.
+in one press. The send button beside **Copy** sends an existing thread.
 `⌘↵` asks; `⇧⌘↵` only saves. Claude Code receives the message on its session
 socket between tool calls, and Codex queues it with `codex queue` until the
 current turn ends. Neither interrupts the agent. The tick means the harness took
