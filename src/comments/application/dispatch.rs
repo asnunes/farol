@@ -75,7 +75,23 @@ impl Dispatch {
         let text = match purpose {
             Purpose::Answer => {
                 let comment = self.comments.get(id)?;
-                message::answer(&comment, mode, config.send_instruction())
+                let turn = channel.resume_answer();
+                let text =
+                    message::answer(&comment, mode, config.send_instruction(), turn.is_none());
+                if let Some(turn) = turn {
+                    let harness = channel.harness();
+                    self.comments.sent(id, harness, purpose)?;
+                    let comments = self.comments.clone();
+                    let id = id.to_owned();
+                    std::thread::spawn(move || {
+                        if let Err(error) = comments.finish_answer(&id, harness, turn.answer(&text))
+                        {
+                            eprintln!("Could not record the answer for thread {id}: {error}");
+                        }
+                    });
+                    return Ok(());
+                }
+                text
             }
             Purpose::Pending => {
                 // A thread off the diff could never have its comment written,

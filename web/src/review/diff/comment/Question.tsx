@@ -68,6 +68,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
  * Reply & send, which is always there. */
 function held(comment: CommentView): string | null {
   if (comment.waiting) return `Already sent to ${comment.waiting.on} — waiting for it`;
+  if (comment.answerNotice) return null;
   const last = comment.replies[comment.replies.length - 1];
   if (last?.from === "agent") return `${last.name} answered — reply to continue`;
   return null;

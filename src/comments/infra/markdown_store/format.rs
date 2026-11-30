@@ -47,7 +47,13 @@ pub(super) fn render(comment: &Comment) -> String {
         }
         None => String::new(),
     };
-    let header = format!("{pending}{waiting}");
+    let notice = comment
+        .conversation
+        .answer_notice
+        .as_ref()
+        .map(|text| format!("answer-notice: {text}\n"))
+        .unwrap_or_default();
+    let header = format!("{pending}{waiting}{notice}");
     // Each turn under a marker a markdown viewer does not draw, so the file
     // still reads as prose in an editor and the turns stay apart.
     let replies: String = comment
@@ -230,6 +236,7 @@ pub(super) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Co
     let mut lines = None;
     let mut pending_ref = None;
     let mut owed = None;
+    let mut answer_notice = None;
     let mut purpose = Purpose::Answer;
     let mut note: Option<String> = None;
     // `published:` from 2.0.0-rc.1 falls through with the other unknown keys:
@@ -243,6 +250,7 @@ pub(super) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Co
             "side" => side = Some(value.trim().to_string()),
             "lines" => lines = Some(value.trim().to_string()),
             "pending" => pending_ref = pending(value.trim()),
+            "answer-notice" => answer_notice = Some(value.trim().to_string()),
             "waiting" => owed = waiting(value.trim()),
             "waiting-for" if value.trim() == "pending" => purpose = Purpose::Pending,
             // On one line as a JSON string, so a note of several lines cannot
@@ -265,6 +273,7 @@ pub(super) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Co
         conversation: Conversation {
             replies: replies.clone(),
             waiting: owed.clone(),
+            answer_notice: answer_notice.clone(),
         },
     };
 

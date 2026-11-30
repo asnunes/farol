@@ -12,10 +12,20 @@ pub trait AgentChannel: Send + Sync {
     /// How the screen names it: "Send to Claude Code".
     fn harness(&self) -> &'static str;
 
+    /// Resume without submitting a prompt. Only this pre-delivery step may fall back.
+    fn resume_answer(&self) -> Option<Box<dyn AnswerTurn>> {
+        None
+    }
+
     /// Hand the text to the harness as if the user had typed it.
     ///
     /// `Ok` means the transport took it, and no more: Codex confirms that the
     /// message is queued, Claude Code's socket confirms nothing, and the common
     /// contract keeps the weaker of the two. Nothing here says the agent read it.
     fn send(&self, text: &str) -> Result<(), AgentError>;
+}
+
+/// A connection to the original session, consumed by one review question.
+pub trait AnswerTurn: Send {
+    fn answer(self: Box<Self>, text: &str) -> std::io::Result<String>;
 }

@@ -24,7 +24,7 @@ pending: PendingByView | null,
 /**
  * The turns after the question, oldest first.
  */
-replies: Array<ReplyView>, 
+replies: Array<ReplyView>, answerNotice?: string, 
 /**
  * Set while an agent owes an answer, for the mark on the comment.
  */

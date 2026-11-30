@@ -67,6 +67,9 @@ fn write_thread(f: &mut fmt::Formatter<'_>, comment: &Comment) -> fmt::Result {
             writeln!(f, "      {line}")?;
         }
     }
+    if let Some(notice) = &comment.conversation.answer_notice {
+        writeln!(f, "    {notice}")?;
+    }
     if let Some(waiting) = &comment.conversation.waiting {
         let stage = match waiting.stage {
             Stage::Queued => "queued for",

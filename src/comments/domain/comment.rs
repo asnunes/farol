@@ -31,6 +31,7 @@ impl Comment {
     /// Handed to an agent; it owes something from here on — an answer, or a
     /// pending comment, which `purpose` says.
     pub fn sent(&mut self, to: &str, at: &str, purpose: Purpose) {
+        self.conversation.answer_notice = None;
         self.conversation.waiting = Some(Waiting {
             on: to.to_string(),
             since: at.to_string(),
@@ -44,6 +45,7 @@ impl Comment {
     /// a second request does not land in the middle of the first. `note` is
     /// what the reviewer added for this one request, kept until it goes.
     pub fn queued(&mut self, to: &str, at: &str, purpose: Purpose, note: Option<String>) {
+        self.conversation.answer_notice = None;
         self.conversation.waiting = Some(Waiting {
             on: to.to_string(),
             since: at.to_string(),
@@ -70,6 +72,7 @@ impl Comment {
             Some(waiting) => (waiting.on.clone(), waiting.purpose),
             None => (by.to_string(), Purpose::Answer),
         };
+        self.conversation.answer_notice = None;
         self.conversation.waiting = Some(Waiting {
             on,
             since: at.to_string(),
@@ -85,6 +88,7 @@ impl Comment {
     /// the comment is not writing it, and the badge would go away with nothing
     /// on the pull request.
     pub fn reply(&mut self, from: Author, body: &str, at: &str) {
+        self.conversation.answer_notice = None;
         if matches!(from, Author::Agent(_)) && self.owes(Purpose::Answer) {
             self.conversation.waiting = None;
         }
@@ -141,6 +145,7 @@ impl Comment {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Conversation {
     pub replies: Vec<Reply>,
+    pub answer_notice: Option<String>,
     /// Set while an agent owes an answer; gone once it gives one.
     pub waiting: Option<Waiting>,
 }

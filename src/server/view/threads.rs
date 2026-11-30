@@ -118,6 +118,9 @@ pub struct CommentView {
     pub pending: Option<PendingByView>,
     /// The turns after the question, oldest first.
     pub replies: Vec<ReplyView>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub answer_notice: Option<String>,
     /// Set while an agent owes an answer, for the mark on the comment.
     pub waiting: Option<WaitingView>,
 }
@@ -155,6 +158,7 @@ impl CommentView {
                     name: name.clone(),
                 },
             }),
+            answer_notice: comment.conversation.answer_notice.clone(),
             replies: comment
                 .conversation
                 .replies

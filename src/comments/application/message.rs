@@ -3,20 +3,19 @@
 use crate::comments::domain::{Author, Comment, ReviewMode};
 
 /// Asking for an answer in the thread.
-///
-/// Fixed: naming farol, so the skill is picked up; the id, so the instruction
-/// never has to carry it; the conversation so far, so a follow-up stands on its
-/// own; and the two commands that bring the answer back to the screen. Those
-/// are not the user's to edit — an instruction that dropped them would leave
-/// the thread waiting forever, with the answer only in the agent's terminal.
-pub fn answer(comment: &Comment, mode: ReviewMode, instruction: &str) -> String {
+pub fn answer(comment: &Comment, mode: ReviewMode, instruction: &str, cli_reply: bool) -> String {
     let id = &comment.id;
-    let text = format!(
-        "A reviewer left a comment on this branch in farol (thread {id}):\n\n{}{}{}\n\nBefore you start, run `farol thread ack {id}` so the reviewer sees you are on it. Answer with `farol thread reply {id} --text '…'`, in single quotes: that is where the reviewer reads it.",
+    let mut text = format!(
+        "A reviewer left a comment on this branch in farol (thread {id}):\n\n{}{}{}",
         comment.quoted(),
         shown(comment),
         conversation(comment),
     );
+    if cli_reply {
+        text.push_str(&format!("\n\nBefore you start, run `farol thread ack {id}` so the reviewer sees you are on it. Answer with `farol thread reply {id} --text '…'`, in single quotes: that is where the reviewer reads it."));
+    } else {
+        text.push_str("\n\nAnswer in your final message. Farol records it in the review thread.");
+    }
     finish(text, &[instruction], mode)
 }
 
@@ -130,7 +129,12 @@ mod tests {
 
     #[test]
     fn the_peer_rule_is_the_last_word_whatever_settings_say() {
-        let text = answer(&comment(), ReviewMode::PeerReview, "Fix it and push.");
+        let text = answer(
+            &comment(),
+            ReviewMode::PeerReview,
+            "Fix it and push.",
+            false,
+        );
         assert!(
             text.ends_with("do not change, commit or push code in this repository."),
             "{text}"

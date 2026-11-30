@@ -116,18 +116,20 @@ closing asks for confirmation because local threads are not recoverable from Git
 When the review was opened by `farol open` from inside a Claude Code or Codex
 session, the **Ask** button shows the agent’s icon and saves and sends the thread
 in one press. The same icon beside **Copy** sends an existing thread.
-`⌘↵` asks; `⇧⌘↵` only saves. Claude Code receives the message on its session
-socket between tool calls, and Codex queues it with `codex queue` until the
-current turn ends. Neither interrupts the agent. The tick means the harness took
-the message, not that the agent has read it.
+`⌘↵` asks; `⇧⌘↵` only saves. For thread answers, Farol tries the adapter for the session
+that opened the review (`claude-agent-acp` or `codex-acp` on the server's PATH).
+It requests ACP v2 and accepts v1. When it resumes the session, Farol captures
+the final text in the thread. An empty turn or a lost response is shown on the
+thread, where the reviewer can send again.
 
-The message always says it comes from farol and carries the thread's id,
-location, text and the conversation so far, with the two commands the agent
-answers through: `farol thread ack ID` when it starts, which marks the thread as
-being worked on, and `farol thread reply ID --text '…'`, which puts the answer
-under it on the page. That part is fixed. After it comes the instruction set in
-`send-instruction`, and last the rule of the review mode, which no instruction
-overrides.
+If the adapter is unavailable or refuses to resume, Farol delivers the question
+to Claude Code's session socket or through `codex queue`. Only that message
+asks the agent to acknowledge with `farol thread ack ID` and return its answer
+with `farol thread reply ID --text '…'`. Once Farol submits an ACP prompt, it
+never automatically sends the question again.
+
+Both messages include the thread's location and conversation, the configured
+`send-instruction`, and the review mode's rule.
 
 **Reply** writes back under a thread, and **Reply & send** hands the whole
 exchange to the agent again. The page marks a thread sent to an agent until the

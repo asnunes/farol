@@ -27,6 +27,7 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
     // In under the question past its line label, so the turns read as answers
     // to it; with no label there is nothing to step past.
     <div className={cn("thread flex flex-col gap-2", under && "pl-6 md:pl-10")}>
+      {comment.answerNotice && <p role="status" className="text-xs text-comment-ink">{comment.answerNotice}</p>}
       {comment.replies.length > 0 && (
         <Replies
           replies={comment.replies}
@@ -87,7 +88,7 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
  * A thread whose only purpose was the pull request — written straight as a
  * pending comment — was never meant for the agent, so it is not unsent. */
 function unsent(comment: CommentView): boolean {
-  if (comment.waiting) return false;
+  if (comment.waiting || comment.answerNotice) return false;
   const last = comment.replies[comment.replies.length - 1];
   if (last === undefined) return comment.pending === null;
   return last.from === "reviewer";

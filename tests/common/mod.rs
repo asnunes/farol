@@ -117,6 +117,7 @@ impl Repo {
         // And never the session of whoever runs the suite: a test that sends a
         // comment would otherwise land in their agent's conversation.
         for harness in [
+            "CLAUDE_CODE_SESSION_ID",
             "CLAUDE_CODE_MESSAGING_SOCKET",
             "CLAUDE_CODE_MESSAGING_TOKEN",
             "CODEX_THREAD_ID",

@@ -2554,3 +2554,93 @@ fn the_lens_catalog_is_edited_from_settings_and_the_cli_reads_the_same_one() {
     assert_eq!(lenses["lenses"][0]["id"], "overview");
     assert_eq!(lenses["lenses"][0]["enabled"], false);
 }
+
+#[test]
+fn resumed_sessions_return_their_final_answer_without_cli_instructions() {
+    for version in ["1", "2"] {
+        let (server, inbox) = acp_review(version);
+        let thread = write_comment(&server);
+        let path = format!("/api/comments/{thread}/send");
+        assert_eq!(server.probe("POST", &path, None).0, 204);
+        let result = settled_answer(&server);
+        assert_eq!(result["replies"].as_array().unwrap().len(), 1);
+        assert_eq!(result["replies"][0]["body"], "Answer.");
+        assert_eq!(result["replies"][0]["name"], "Claude Code");
+        assert!(inbox.received.try_recv().is_err());
+    }
+}
+
+#[test]
+fn an_unanswered_acp_turn_explains_the_outcome_and_releases_the_thread() {
+    for (scenario, notice) in [
+        ("lost", "could not confirm"),
+        ("empty", "without a written answer"),
+    ] {
+        let (server, inbox) = acp_review(scenario);
+        let thread = write_comment(&server);
+        assert_eq!(
+            server
+                .probe("POST", &format!("/api/comments/{thread}/send"), None)
+                .0,
+            204
+        );
+        let result = settled_answer(&server);
+        assert!(result["replies"].as_array().unwrap().is_empty());
+        assert!(result["answerNotice"].as_str().unwrap().contains(notice));
+        assert!(inbox.received.try_recv().is_err());
+    }
+}
+
+#[test]
+fn a_refused_resume_uses_the_native_inbox_with_reply_instructions() {
+    let (server, inbox) = acp_review("refused");
+    let thread = write_comment(&server);
+    assert_eq!(
+        server
+            .probe("POST", &format!("/api/comments/{thread}/send"), None)
+            .0,
+        204
+    );
+    assert!(
+        inbox.next()[1]["message"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("farol thread reply")
+    );
+}
+
+fn settled_answer(server: &Serving) -> Value {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    loop {
+        let comment = server.comments_on("src/a.rs").remove(0);
+        if comment["waiting"].is_null() {
+            return comment;
+        }
+        assert!(Instant::now() < deadline, "thread never settled: {comment}");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+fn acp_review(scenario: &str) -> (Serving, Inbox) {
+    use std::os::unix::fs::PermissionsExt;
+    let inbox = Inbox::new();
+    let mut env = inbox.env();
+    let bin = inbox.path.parent().unwrap();
+    let adapter = bin.join("claude-agent-acp");
+    std::fs::write(&adapter, include_str!("fixtures/answer-acp.sh")).unwrap();
+    std::fs::set_permissions(&adapter, std::fs::Permissions::from_mode(0o755)).unwrap();
+    env.push((
+        "PATH",
+        format!("{}:{}", bin.display(), std::env::var("PATH").unwrap()),
+    ));
+    env.push(("FAROL_TEST_ACP", scenario.into()));
+    env.push(("CLAUDE_CODE_SESSION_ID", "original".into()));
+    (
+        Serving::from_session(
+            &env.iter()
+                .map(|(k, v)| (*k, v.as_str()))
+                .collect::<Vec<_>>(),
+        ),
+        inbox,
+    )
+}

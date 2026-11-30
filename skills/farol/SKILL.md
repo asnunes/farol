@@ -496,12 +496,13 @@ A reviewer can send a thread from the review page straight into your
 session. It arrives as a message that names Farol and carries the
 thread's id, its location and text, and any conversation so far.
 
-Acknowledge it before you start, so the page shows you are on it:
+When the message asks for a final answer in chat, reply there. Farol captures it automatically.
+
+When the message asks for CLI delivery, acknowledge it before you start:
 
     farol thread ack <id>
 
-Answer through Farol, not only in your own reply, because the reviewer
-reads the answer on the page:
+For CLI delivery, write the answer where the reviewer reads it:
 
     farol thread reply <id> --text '…'
 

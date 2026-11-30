@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use crate::agent::domain::AgentAddress;
 use crate::agent::domain::AgentChannel;
-use crate::agent::infra::{ClaudeSocket, CodexQueue};
+use crate::agent::infra::{AcpChannel, ClaudeSocket, CodexQueue};
 use crate::comments::application::{
     AcknowledgeThread, AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread,
     CommentReach, Comments, Dispatch, EditPending, GeneratePending, GeneratePullDraft, ListThreads,
@@ -112,7 +112,7 @@ pub struct Ctx {
 /// What a server adds to a context: the session it reports to, and where the
 /// user's preferences are read from.
 pub struct Serving {
-    pub agent: Option<AgentAddress>,
+    pub agent: Option<Arc<dyn AgentChannel>>,
     pub config: Arc<dyn ConfigRepository>,
 }
 
@@ -315,7 +315,7 @@ impl Ports {
 /// bag as well and throw it away.
 pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
     let shared = Shared::over(ports);
-    let agent = serving.agent.as_ref().map(channel);
+    let agent = serving.agent;
     // One per request, over the threads as stored: the queue is the threads.
     let dispatch = Dispatch::new(
         shared.comments.clone(),
@@ -516,16 +516,33 @@ pub fn agent_here() -> Option<AgentAddress> {
 
 /// Which harness this process was started from, by the name the screen uses.
 pub fn harness_here() -> Option<&'static str> {
-    agent_here().map(|address| channel(&address).harness())
+    agent_here().map(|address| match address {
+        AgentAddress::ClaudeCode { .. } => "Claude Code",
+        AgentAddress::Codex { .. } => "Codex",
+    })
 }
 
 /// The one place that knows which harness speaks through which transport.
-fn channel(address: &AgentAddress) -> Arc<dyn AgentChannel> {
-    match address {
-        AgentAddress::ClaudeCode { socket, token } => {
-            Arc::new(ClaudeSocket::new(socket.clone(), token.clone()))
-        }
-        AgentAddress::Codex { thread } => Arc::new(CodexQueue::new("codex", thread.clone())),
+fn channel(address: AgentAddress, root: &Path) -> Arc<dyn AgentChannel> {
+    let (fallback, executable, session): (Arc<dyn AgentChannel>, _, _) = match address {
+        AgentAddress::ClaudeCode {
+            socket,
+            token,
+            session,
+        } => (
+            Arc::new(ClaudeSocket::new(socket, token)),
+            "claude-agent-acp",
+            session,
+        ),
+        AgentAddress::Codex { thread } => (
+            Arc::new(CodexQueue::new("codex", thread.clone())),
+            "codex-acp",
+            Some(thread),
+        ),
+    };
+    match session {
+        Some(id) => Arc::new(AcpChannel::new(fallback, executable, id, root.to_owned())),
+        None => fallback,
     }
 }
 
@@ -587,7 +604,7 @@ impl ServerUseCaseFactory for WorkspaceUseCases {
         Ok(server_use_cases(
             &ports,
             Serving {
-                agent,
+                agent: agent.map(|address| channel(address, &self.root)),
                 config: self.config.clone(),
             },
         ))
