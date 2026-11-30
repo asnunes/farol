@@ -1,3 +1,4 @@
+import { LoaderCircle } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -74,10 +75,18 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
                 <Button
                   size="xs"
                   className="bg-comment-ink text-surface hover:bg-comment-ink/90"
+                  aria-busy={form.creating}
                   disabled={!form.title.trim() || form.creating}
                   onClick={() => void form.create()}
                 >
-                  {pushed ? "Create pull request" : "Push and create"}
+                  {form.creating ? (
+                    <>
+                      <LoaderCircle aria-hidden="true" className="size-3.5 motion-safe:animate-spin" />
+                      Creating pull request…
+                    </>
+                  ) : (
+                    pushed ? "Create pull request" : "Push and create"
+                  )}
                 </Button>
               </DialogFooter>
             </>
