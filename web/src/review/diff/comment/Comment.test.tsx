@@ -167,13 +167,13 @@ describe("a comment on the page", () => {
     expect(screen.queryByRole("button", { name: "Reply" })).toBeNull();
   });
 
-  it("holds Send while the agent owes an answer and once it has given one", () => {
+  it("hides Send while the agent owes an answer and once it has given one", () => {
     const actions = { ...noComments(), agent: "Claude Code" };
     const { rerender } = render(
       <Comment comment={comment({ waiting: { on: "Claude Code", stage: "working", purpose: "answer", since: "100" , position: null } })} actions={actions} />,
     );
-    const send = () => screen.getByLabelText("Send to Claude Code") as HTMLButtonElement;
-    expect(send().disabled).toBe(true);
+    const send = () => screen.queryByLabelText("Send to Claude Code");
+    expect(send()).toBeNull();
 
     rerender(
       <Comment
@@ -181,8 +181,7 @@ describe("a comment on the page", () => {
         actions={actions}
       />,
     );
-    expect(send().disabled).toBe(true);
-    expect(send().title).toContain("reply to continue");
+    expect(send()).toBeNull();
 
     rerender(
       <Comment
@@ -195,7 +194,7 @@ describe("a comment on the page", () => {
         actions={actions}
       />,
     );
-    expect(send().disabled).toBe(false);
+    expect(send()).toBeTruthy();
   });
 
   it("replies and sends the conversation on in one press", async () => {
