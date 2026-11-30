@@ -28,7 +28,7 @@ it("saves a switch as it is flipped, with no bar to press", async () => {
 it("holds an edited instruction until the bar's Save, and Discard puts it back", async () => {
   const save = vi.spyOn(api, "setSetting").mockResolvedValue(config("Only answer."));
   show("instructions");
-  const field = await screen.findByRole("textbox", { name: "Instruction sent with each comment" });
+  const field = await screen.findByRole("textbox", { name: "Send or Ask" });
 
   fireEvent.change(field, { target: { value: "Only answer." } });
   expect(screen.getByText("1 unsaved change")).toBeTruthy();
@@ -118,7 +118,7 @@ function config(instruction: string, browser = true): Config {
   };
   const send: TextSetting = {
     key: "send_instruction",
-    title: "Instruction sent with each comment",
+    title: "Send or Ask",
     description: null,
     type: "text",
     default: "The default.",
