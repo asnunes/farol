@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
@@ -34,11 +34,14 @@ describe("the box a comment is written in", () => {
     fireEvent.change(field, { target: { value: "Why?" } });
     fireEvent.click(ask);
     expect(field.disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Sending…", busy: true })).toBe(ask);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Comment", busy: false }).disabled).toBe(true);
     fireEvent.click(ask);
     expect(onSaveAndSend).toHaveBeenCalledTimes(1);
 
     await act(async () => { finish(); });
 
+    expect(screen.getByRole("button", { name: "Ask Codex", busy: false })).toBe(ask);
     expect(field.disabled).toBe(false);
     expect(field.value).toBe("Why?");
   });
@@ -46,8 +49,10 @@ describe("the box a comment is written in", () => {
   it("puts Ask first when a session is connected", () => {
     render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={vi.fn()} />);
 
-    const buttons = screen.getAllByRole("button").map((b) => b.textContent);
-    expect(buttons.slice(0, 2)).toEqual(["Ask Claude Code", "Comment"]);
+    const [ask, comment] = screen.getAllByRole("button");
+    expect(ask).toBe(screen.getByRole("button", { name: "Ask Claude Code" }));
+    expect(within(ask).getByRole("img", { name: "Claude Code" })).toBeTruthy();
+    expect(comment.textContent).toBe("Comment");
   });
 
   it("hands focus back without moving the page", () => {

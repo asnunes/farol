@@ -14,6 +14,7 @@ import { Connection } from "@/review/Connection";
 import { ReviewMode } from "@/review/ReviewMode";
 import { CreatePullRequest } from "@/review/pull/CreatePullRequest";
 import { Drift } from "@/review/Drift";
+import type { StopState } from "@/hooks/useStop";
 import { StopReview } from "@/review/StopReview";
 import { SyncReads } from "@/review/SyncReads";
 import { SubmitReview } from "@/review/SubmitReview";
@@ -37,7 +38,7 @@ export function TopBar({
   github,
   threads,
   agent,
-  onStop,
+  stop,
   onTold,
 }: TopBarProps) {
   const done = review.totalFiles > 0 && review.viewedFiles === review.totalFiles;
@@ -175,13 +176,13 @@ export function TopBar({
             </Tooltip>
           )}
           {pull?.pendingOffered && (
-            <SubmitReview busy={github.submitting} pull={pull} threads={threads} onSubmit={github.submit} />
+            <SubmitReview submittingVerdict={github.submittingVerdict} pull={pull} threads={threads} onSubmit={github.submit} />
           )}
           {/* Mounted whenever GitHub has answered, and showing its button only
               while there is no pull request: the dialog saying where the new
               one went has to outlive the page learning that it exists. */}
           {pull && <CreatePullRequest pull={pull} branch={review.branch} agent={agent} github={github} />}
-          <StopReview branch={review.branch} onStop={onStop} />
+          <StopReview branch={review.branch} stop={stop} />
         </div>
       </div>
     </header>
@@ -229,7 +230,7 @@ type TopBarProps = {
   /** Every thread on the review, for the counts and the review dialog. */
   threads: CommentView[];
   /** Stop the server; rejects with why it would not. */
-  onStop: () => Promise<void>;
+  stop: StopState;
   /** The harness Generate reaches, or null. */
   agent: string | null;
   /** Say that something the reader asked for went through. */

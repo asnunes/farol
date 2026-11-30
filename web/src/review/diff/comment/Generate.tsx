@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 
@@ -56,14 +57,16 @@ export function Generate({ label, onGenerate }: GenerateProps) {
           Added to your instruction from Settings · ⌘↵ generates
         </span>
         <div className="flex gap-2">
-          <Button
+          <LoadingButton
             size="xs"
             className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-            disabled={!note.trim() || busy}
+            loading={busy}
+            loadingLabel="Generating…"
+            disabled={!note.trim()}
             onClick={() => void generate(note)}
           >
             {label === "Regenerate" ? "Regenerate" : "Generate"}
-          </Button>
+          </LoadingButton>
           <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setAsking(false)}>
             Cancel
           </Button>
@@ -76,16 +79,17 @@ export function Generate({ label, onGenerate }: GenerateProps) {
   // arrow is the same action with a word added.
   return (
     <div className="generate inline-flex items-center">
-      <Button
+      <LoadingButton
         variant="outline"
         size="xs"
         className="h-6 rounded-r-none px-2 font-sans"
-        disabled={busy}
+        loading={busy}
+        loadingLabel="Generating…"
         onClick={() => void generate("")}
       >
         <Sparkles className="size-3.5" aria-hidden="true" />
         {label}
-      </Button>
+      </LoadingButton>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button

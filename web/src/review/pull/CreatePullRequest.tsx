@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePullRequestForm } from "@/hooks/usePullRequestForm";
 import { GenerateDraft } from "@/review/pull/GenerateDraft";
@@ -65,20 +66,29 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
                   )}
                 </DialogDescription>
               </DialogHeader>
-              {agent && <GenerateDraft agent={agent} asked={form.asked} onGenerate={() => void form.generate()} />}
+              {agent && (
+                <GenerateDraft
+                  agent={agent}
+                  requesting={github.requestingDraft}
+                  asked={form.asked}
+                  onGenerate={() => void form.generate()}
+                />
+              )}
               <PullRequestFields form={form} />
               <DialogFooter>
                 <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
-                <Button
+                <LoadingButton
                   size="xs"
                   className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-                  disabled={!form.title.trim() || form.creating}
+                  loading={form.creating}
+                  loadingLabel="Creating pull request…"
+                  disabled={!form.title.trim()}
                   onClick={() => void form.create()}
                 >
                   {pushed ? "Create pull request" : "Push and create"}
-                </Button>
+                </LoadingButton>
               </DialogFooter>
             </>
           )}

@@ -1,3 +1,4 @@
+import { HarnessMark } from "@/components/HarnessMark";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -133,7 +134,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
                 className="h-6 px-2 font-sans"
                 onClick={() => void actions.send(thread.id)}
               >
-                Ask {actions.agent} about it
+                Ask <HarnessMark harness={actions.agent} className="text-current" /> about it
               </Button>
             ))}
           <Button

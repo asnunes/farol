@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { Textarea } from "@/components/ui/textarea";
 
 /** Writing back under a comment.
@@ -8,15 +9,21 @@ import { Textarea } from "@/components/ui/textarea";
  * agent again; plain "Reply" only adds the turn, for a note to self. */
 export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
   const [text, setText] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [active, setActive] = useState<"reply" | "send" | null>(null);
+  const saving = active !== null;
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => box.current?.focus(), []);
 
   async function save(andSend: boolean) {
     if (!text.trim() || saving) return;
-    setSaving(true);
-    await onReply(text, andSend && agent !== null);
+    const send = andSend && agent !== null;
+    setActive(send ? "send" : "reply");
+    try {
+      await onReply(text, send);
+    } finally {
+      setActive(null);
+    }
   }
 
   return (
@@ -44,19 +51,28 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
       />
       <div className="flex gap-2">
         {agent && (
-          <Button
+          <LoadingButton
             size="xs"
             className="bg-comment-ink text-surface hover:bg-comment-ink/90"
             title={`Reply and send the conversation to ${agent}`}
+            loading={active === "send"}
+            loadingLabel="Sending…"
             disabled={!text.trim() || saving}
             onClick={() => void save(true)}
           >
             Reply &amp; send
-          </Button>
+          </LoadingButton>
         )}
-        <Button size="xs" variant={agent ? "outline" : "default"} disabled={!text.trim() || saving} onClick={() => void save(false)}>
+        <LoadingButton
+          size="xs"
+          variant={agent ? "outline" : "default"}
+          loading={active === "reply"}
+          loadingLabel="Replying…"
+          disabled={!text.trim() || saving}
+          onClick={() => void save(false)}
+        >
           Reply
-        </Button>
+        </LoadingButton>
         <Button size="xs" variant="ghost" className="text-ink-muted" onClick={onCancel}>
           Cancel
         </Button>

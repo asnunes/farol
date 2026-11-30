@@ -14,8 +14,8 @@ export function HarnessMark({ harness, className }: HarnessMarkProps) {
   const path = MARKS[harness];
   if (!path) {
     return (
-      <span className={cn("flex", className)} title={harness}>
-        <Bot className="size-3.5 shrink-0 text-comment-ink" role="img" aria-label={harness} />
+      <span className={cn("flex text-comment-ink", className)} title={harness}>
+        <Bot className="size-3.5 shrink-0" role="img" aria-label={harness} />
       </span>
     );
   }

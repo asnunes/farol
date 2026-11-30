@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { CloudUpload, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { DriftView } from "@/api";
@@ -53,14 +54,15 @@ export function Drift({ drift, mine, number, branch, pushing, onPush }: DriftPro
                 <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
-                <Button
+                <LoadingButton
                   size="xs"
                   className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-                  disabled={pushing}
+                  loading={pushing}
+                  loadingLabel="Pushing…"
                   onClick={() => void push()}
                 >
                   Push
-                </Button>
+                </LoadingButton>
               </DialogFooter>
             </DialogContent>
           </Dialog>

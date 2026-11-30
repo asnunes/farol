@@ -1,5 +1,7 @@
-import { useEffect, useId, useRef, useState, useTransition } from "react";
+import { HarnessMark } from "@/components/HarnessMark";
+import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { Textarea } from "@/components/ui/textarea";
 
 
@@ -17,7 +19,8 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
   const field = useId();
   const keys = useId();
   const [text, setText] = useState("");
-  const [saving, startSaving] = useTransition();
+  const [active, setActive] = useState<CommentAction | null>(null);
+  const saving = active !== null;
   const box = useRef<HTMLTextAreaElement>(null);
 
   // The box opens because the reader asked for it, so it opens ready to type —
@@ -39,11 +42,16 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
 
   const keysText = keysFor(agent, onAddAsPending !== undefined);
 
-  function save(action: (body: string) => Promise<void>) {
+  async function save(action: CommentAction) {
     if (!text.trim() || saving) return;
-    // Closing a saved draft must render even while the agent send is pending.
-    const submission = action(text);
-    startSaving(() => submission);
+    setActive(action);
+    try {
+      if (action === "send") await onSaveAndSend(text);
+      else if (action === "pending") await onAddAsPending?.(text);
+      else await onSave(text);
+    } finally {
+      setActive(null);
+    }
   }
 
   return (
@@ -75,8 +83,8 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
             // The plain shortcut does what the highlighted button does. The
             // shifted one adds a pending comment in a peer review, and saves
             // alone everywhere else.
-            if (!e.shiftKey) save(agent ? onSaveAndSend : onSave);
-            else save(onAddAsPending ?? onSave);
+            if (!e.shiftKey) void save(agent ? "send" : "comment");
+            else void save(onAddAsPending ? "pending" : "comment");
           }
           if (e.key === "Escape") {
             e.preventDefault();
@@ -95,35 +103,41 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
           that stands out and comes first; saving alone is the quieter one. */}
       <div className="mt-2 flex flex-wrap gap-2">
         {agent && (
-          <Button
+          <LoadingButton
             size="xs"
             className="bg-comment-ink text-surface hover:bg-comment-ink/90"
             title={`Start the thread and send it to ${agent}`}
+            loading={active === "send"}
+            loadingLabel="Sending…"
             disabled={!text.trim() || saving}
-            onClick={() => save(onSaveAndSend)}
+            onClick={() => void save("send")}
           >
-            Ask {agent}
-          </Button>
+            Ask <HarnessMark harness={agent} className="text-current" />
+          </LoadingButton>
         )}
-        <Button
+        <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
           className={agent ? "" : "bg-comment-ink text-surface hover:bg-comment-ink/90"}
+          loading={active === "comment"}
+          loadingLabel="Saving…"
           disabled={!text.trim() || saving}
-          onClick={() => save(onSave)}
+          onClick={() => void save("comment")}
         >
           Comment
-        </Button>
+        </LoadingButton>
         {onAddAsPending && (
-          <Button
+          <LoadingButton
             size="xs"
             variant="outline"
             title="Start the thread with these words as its comment for the pull request"
+            loading={active === "pending"}
+            loadingLabel="Adding…"
             disabled={!text.trim() || saving}
-            onClick={() => save(onAddAsPending)}
+            onClick={() => void save("pending")}
           >
             Add as pending comment
-          </Button>
+          </LoadingButton>
         )}
         <Button size="xs" variant="ghost" className="text-ink-muted" onClick={onCancel}>
           Cancel
@@ -161,3 +175,5 @@ type BoxProps = {
   /** Offered in a peer review: the thread starts with its pending comment. */
   onAddAsPending?: (body: string) => Promise<void>;
 };
+
+type CommentAction = "comment" | "send" | "pending";
