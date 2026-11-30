@@ -1,6 +1,5 @@
-import { HarnessMark } from "@/components/HarnessMark";
 import { useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
+import { Check, Send as SendIcon } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
@@ -13,7 +12,7 @@ const CONFIRM_FOR = 1500;
  * The tick means the harness took it, not that the agent read it — neither
  * harness says that much. A failure goes to the page's alert, and Copy stays
  * beside this for whoever would rather paste it. */
-export function Send({ comment, agent, actions, held }: SendProps) {
+export function Send({ comment, agent, actions }: SendProps) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const clearing = useRef<number | undefined>(undefined);
@@ -36,15 +35,14 @@ export function Send({ comment, agent, actions, held }: SendProps) {
       size="icon-xs"
       className="sender text-comment-faint hover:bg-sunken hover:text-comment-ink"
       aria-label={sent ? `Sent to ${agent}` : `Send to ${agent}`}
-      title={held ?? `Send to ${agent}`}
+      title={`Send to ${agent}`}
       loading={sending}
-      disabled={held !== null}
       onClick={() => void press()}
     >
       {sent ? (
         <Check className="size-3.5 text-add-ink" aria-hidden="true" />
       ) : (
-        <HarnessMark harness={agent} className="text-current" />
+        <SendIcon className="size-3.5" aria-hidden="true" />
       )}
     </LoadingButton>
   );
@@ -54,6 +52,4 @@ type SendProps = {
   comment: CommentView;
   agent: string;
   actions: Pick<CommentActions, "send">;
-  /** Why there is nothing to send right now, shown instead of sending. */
-  held: string | null;
 };

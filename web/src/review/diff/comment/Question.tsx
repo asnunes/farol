@@ -39,7 +39,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
         {comment.waiting?.stage === "queued" ? (
           <Queued waiting={comment.waiting} onSendAnyway={() => void actions.sendAnyway(comment.id)} />
         ) : (
-          actions.agent && <Send comment={comment} agent={actions.agent} actions={actions} held={held(comment)} />
+          actions.agent && canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
         )}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />
@@ -61,17 +61,9 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
   );
 }
 
-/** Why Send has nothing to do, or null when it has.
- *
- * Sending again what the agent already has, or already answered, would only
- * hand it the same conversation twice. Something new to say goes through
- * Reply & send, which is always there. */
-function held(comment: CommentView): string | null {
-  if (comment.waiting) return `Already sent to ${comment.waiting.on} — waiting for it`;
-  if (comment.answerNotice) return null;
-  const last = comment.replies[comment.replies.length - 1];
-  if (last?.from === "agent") return `${last.name} answered — reply to continue`;
-  return null;
+function canSend(comment: CommentView): boolean {
+  if (comment.waiting) return false;
+  return Boolean(comment.answerNotice) || comment.replies.at(-1)?.from !== "agent";
 }
 
 type QuestionProps = {
