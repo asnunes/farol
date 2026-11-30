@@ -227,10 +227,8 @@ const OPEN_BROWSER: SettingDefinition = SettingDefinition {
 
 const SEND_INSTRUCTION: SettingDefinition = SettingDefinition {
     key: "send_instruction",
-    title: "Instruction sent with each comment",
-    description: Some(
-        "Added after the comment when you press Send or Ask. Farol always includes the comment's location, text and id. Leave it empty to send only the comment.",
-    ),
+    title: "Send or Ask",
+    description: Some("Leave blank to send just the comment."),
     kind: SettingKind::Text {
         default: "Answer it, or change the code and say what you changed.",
     },
@@ -239,10 +237,8 @@ const SEND_INSTRUCTION: SettingDefinition = SettingDefinition {
 
 const PENDING_INSTRUCTION: SettingDefinition = SettingDefinition {
     key: "pending_instruction",
-    title: "Instruction for generated pending comments",
-    description: Some(
-        "What the agent follows when you press Generate pending comment. Farol always includes the thread and how to write the comment.",
-    ),
+    title: "Generate pending comment",
+    description: None,
     kind: SettingKind::Text {
         default: "Write it as a review comment for the author of the pull request: say what to change and why, kindly and briefly, without repeating the conversation.",
     },
@@ -251,10 +247,8 @@ const PENDING_INSTRUCTION: SettingDefinition = SettingDefinition {
 
 const PULL_REQUEST_INSTRUCTION: SettingDefinition = SettingDefinition {
     key: "pull_request_instruction",
-    title: "Instruction for generated pull requests",
-    description: Some(
-        "What the agent follows when you press Generate in Create pull request. Farol always includes the branch, the base and how to write the title and description back.",
-    ),
+    title: "Generate pull request title and description",
+    description: None,
     kind: SettingKind::Text {
         default: "Write the title as plain text saying what the change does, with no prefix such as feat or fix. Write the description as a summary of two or three sentences, then a short list of the main changes, five at most. Leave out test plans, file lists and emojis.",
     },
