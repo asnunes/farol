@@ -25,7 +25,41 @@ pub trait AgentChannel: Send + Sync {
     fn send(&self, text: &str) -> Result<(), AgentError>;
 }
 
+impl dyn AgentChannel {
+    /// All agent requests choose their return path before submitting any prompt.
+    pub fn request(
+        &self,
+        prompt: impl FnOnce(ReplyVia) -> String,
+    ) -> Result<Option<CapturedReply>, AgentError> {
+        if let Some(turn) = self.resume_answer() {
+            return Ok(Some(CapturedReply {
+                turn,
+                text: prompt(ReplyVia::Chat),
+            }));
+        }
+        self.send(&prompt(ReplyVia::Cli))?;
+        Ok(None)
+    }
+}
+
 /// A connection to the original session, consumed by one review question.
 pub trait AnswerTurn: Send {
     fn answer(self: Box<Self>, text: &str) -> std::io::Result<String>;
+}
+
+#[derive(Clone, Copy)]
+pub enum ReplyVia {
+    Chat,
+    Cli,
+}
+
+pub struct CapturedReply {
+    turn: Box<dyn AnswerTurn>,
+    text: String,
+}
+
+impl CapturedReply {
+    pub fn receive(self) -> std::io::Result<String> {
+        self.turn.answer(&self.text)
+    }
 }

@@ -220,26 +220,12 @@ impl Comments {
         self.edit(id, |comment| comment.reply(from, body, &self.clock.now()))
     }
 
-    pub(super) fn finish_answer(
-        &self,
-        id: &str,
-        harness: &str,
-        answer: std::io::Result<String>,
-    ) -> Result<Comment> {
-        let notice = match answer {
-            Ok(body) if !body.trim().is_empty() => {
-                return self.reply(id, Author::Agent(harness.into()), &body);
-            }
-            Ok(_) => "The agent finished without a written answer.",
-            Err(error) => {
-                eprintln!("Could not capture the answer for thread {id}: {error}");
-                "Farol could not confirm a completed answer. Check the agent session before sending again."
-            }
-        };
+    pub(super) fn delivery_notice(&self, id: &str, notice: &str) -> Result<()> {
         self.edit(id, |comment| {
             comment.conversation.waiting = None;
-            comment.conversation.answer_notice = Some(notice.to_owned());
+            comment.conversation.answer_notice = Some(notice.lines().collect::<Vec<_>>().join(" "));
         })
+        .map(|_| ())
     }
 
     /// The agent says it has started on the comment.

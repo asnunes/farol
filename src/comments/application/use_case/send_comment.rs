@@ -36,39 +36,21 @@ impl SendComment {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::comments::application::{Comments, Dispatch, ReviewModes};
+    use crate::comments::application::{Dispatch, ReviewModes};
     use crate::comments::domain::{Author, Comment};
     use crate::config::domain::{SettingKey, SettingValue};
     use crate::diff::domain::Side;
-    use crate::testing::{
-        BrokenConfigRepository, FakeDiffSource, InMemoryConfigRepository, InMemoryModeStore,
-        RecordingChannel,
-    };
+    use crate::testing::{BrokenConfigRepository, FakeDiffSource, InMemoryModeStore};
     use std::sync::Arc;
 
-    struct World {
-        _dir: tempfile::TempDir,
-        comments: Comments,
-        channel: Arc<RecordingChannel>,
-        config: Arc<InMemoryConfigRepository>,
-    }
+    use crate::comments::application::testing::World;
 
     impl World {
         fn new() -> Self {
-            let dir = tempfile::tempdir().unwrap();
-            let comments = crate::testing::comments_at(
-                dir.path(),
-                Arc::new(
-                    FakeDiffSource::with_paths(&["src/a.rs"]).with_line_count("src/a.rs", 200),
-                ),
-                Arc::new(crate::comments::infra::SystemClock),
-            );
-            Self {
-                _dir: dir,
-                comments,
-                channel: Arc::new(RecordingChannel::default()),
-                config: Arc::new(InMemoryConfigRepository::default()),
-            }
+            World::over(
+                crate::testing::FakePublisher::ready_at("head"),
+                FakeDiffSource::with_paths(&["src/a.rs"]).with_line_count("src/a.rs", 200),
+            )
         }
 
         fn send(&self) -> SendComment {
@@ -77,7 +59,7 @@ mod tests {
                 Some(self.channel.clone()),
                 self.config.clone(),
                 modes(),
-                Arc::new(crate::testing::FakePublisher::ready_at("head")),
+                self.write_pending(),
             ))
         }
 
@@ -195,7 +177,7 @@ mod tests {
             Some(Arc::new(crate::testing::RefusingChannel)),
             world.config.clone(),
             modes(),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
         assert!(send.execute(&comment.id).is_err());
@@ -216,7 +198,7 @@ mod tests {
             Some(world.channel.clone()),
             Arc::new(BrokenConfigRepository),
             modes(),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
         assert!(send.execute(&comment.id).is_err());
@@ -245,7 +227,7 @@ mod tests {
             None,
             world.config.clone(),
             modes(),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
         assert_eq!(send.harness(), None);
@@ -272,7 +254,7 @@ mod tests {
             Some(world.channel.clone()),
             world.config.clone(),
             ReviewModes::new(store),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
         send.execute(&comment.id).unwrap();

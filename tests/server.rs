@@ -2609,6 +2609,54 @@ fn a_refused_resume_uses_the_native_inbox_with_reply_instructions() {
     );
 }
 
+#[test]
+fn a_captured_draft_fills_the_editable_title_and_description() {
+    let (server, inbox) = acp_review("draft");
+    let (status, body) = server.probe("POST", "/api/github/pull/draft", None);
+    assert_eq!(status, 202, "{body}");
+    let draft = std::fs::read(
+        server
+            .repo
+            .path()
+            .join(".git/farol/feature-x/pull-request/draft.json"),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&draft).unwrap(),
+        serde_json::json!({"title":"Proposed title","body":"Editable description"})
+    );
+    assert!(inbox.received.try_recv().is_err());
+}
+
+#[test]
+fn a_refused_draft_resume_requests_the_native_write_command() {
+    let (server, inbox) = acp_review("refused");
+    assert_eq!(server.probe("POST", "/api/github/pull/draft", None).0, 202);
+    assert!(
+        inbox.next()[1]["message"]["content"]
+            .as_str()
+            .unwrap()
+            .contains("farol github draft")
+    );
+}
+
+#[test]
+fn a_captured_pending_comment_reports_a_refused_github_write_on_the_thread() {
+    let (server, inbox) = acp_review("2");
+    let id = write_comment(&server);
+    let (status, body) = server.probe("POST", &format!("/api/comments/{id}/generate"), Some("{}"));
+    assert_eq!(status, 204, "{body}");
+    let thread = settled_answer(&server);
+    assert!(
+        thread["answerNotice"]
+            .as_str()
+            .unwrap()
+            .contains("Could not save the pending comment")
+    );
+    assert!(thread["replies"].as_array().unwrap().is_empty());
+    assert!(inbox.received.try_recv().is_err());
+}
+
 fn settled_answer(server: &Serving) -> Value {
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {

@@ -5,9 +5,7 @@ use crate::error::Result;
 /// Ask the agent to write a thread's comment for the pull request: now if it
 /// is free, or queued behind what it is on.
 ///
-/// The agent writes it back with `farol pending write`, which goes through
-/// `WritePending` like a comment the reviewer typed — so what reaches GitHub is
-/// held to the same rules whoever wrote it.
+/// Captured replies and CLI writes both go through the pending review's write rules.
 #[derive(Clone)]
 pub struct GeneratePending {
     comments: Comments,

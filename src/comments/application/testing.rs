@@ -120,13 +120,13 @@ impl World {
         AdvanceQueue::new(self.dispatch())
     }
 
-    fn dispatch(&self) -> Dispatch {
+    pub(super) fn dispatch(&self) -> Dispatch {
         Dispatch::new(
             self.comments.clone(),
             Some(self.channel.clone()),
             self.config.clone(),
             self.modes.clone(),
-            self.publisher.clone(),
+            self.write_pending(),
         )
     }
 

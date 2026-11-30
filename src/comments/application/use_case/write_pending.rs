@@ -81,6 +81,21 @@ impl WritePending {
         }
         Ok(written)
     }
+
+    /// What a regenerated comment replaces, read off the pull request when
+    /// farol can. Without it the agent still writes a comment; it just cannot
+    /// write "the same, but shorter".
+    pub(crate) fn replacing(&self, thread: &crate::comments::domain::Comment) -> Option<String> {
+        let pending = thread.pending.as_ref()?;
+        let remote = self
+            .publisher
+            .remote(std::slice::from_ref(&pending.id))
+            .ok()?;
+        match remote.into_iter().next()?.state {
+            RemoteState::Pending { body } => Some(body),
+            _ => None,
+        }
+    }
 }
 
 #[cfg(test)]

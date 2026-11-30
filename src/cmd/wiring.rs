@@ -322,7 +322,7 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
         agent.clone(),
         serving.config.clone(),
         shared.modes.clone(),
-        ports.pending.clone(),
+        shared.write_pending.clone(),
     );
     ServerUseCases {
         reading: ReadingCases {
@@ -354,6 +354,7 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
                 serving.config.clone(),
                 shared.modes.clone(),
                 shared.scope.clone(),
+                WritePullDraft::new(ports.drafts.clone()),
             ),
             generate_pending: GeneratePending::new(shared.comments.clone(), dispatch),
             push_branch: PushBranch::new(shared.gate.clone(), ports.pusher.clone()),

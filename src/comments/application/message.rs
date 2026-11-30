@@ -1,21 +1,25 @@
 //! What farol writes to the agent, for each thing it can be asked.
 
+use crate::agent::domain::ReplyVia;
 use crate::comments::domain::{Author, Comment, ReviewMode};
 
 /// Asking for an answer in the thread.
-pub fn answer(comment: &Comment, mode: ReviewMode, instruction: &str, cli_reply: bool) -> String {
+pub fn answer(comment: &Comment, mode: ReviewMode, instruction: &str, via: ReplyVia) -> String {
     let id = &comment.id;
-    let mut text = format!(
-        "A reviewer left a comment on this branch in farol (thread {id}):\n\n{}{}{}",
+    let delivery = thread_return(
+        via,
+        id,
+        "Answer in your final message. Farol records it in the review thread.",
+        &format!(
+            "Answer with `farol thread reply {id} --text '…'`, in single quotes: that is where the reviewer reads it."
+        ),
+    );
+    let text = format!(
+        "A reviewer left a comment on this branch in farol (thread {id}):\n\n{}{}{}\n\n{delivery}",
         comment.quoted(),
         shown(comment),
         conversation(comment),
     );
-    if cli_reply {
-        text.push_str(&format!("\n\nBefore you start, run `farol thread ack {id}` so the reviewer sees you are on it. Answer with `farol thread reply {id} --text '…'`, in single quotes: that is where the reviewer reads it."));
-    } else {
-        text.push_str("\n\nAnswer in your final message. Farol records it in the review thread.");
-    }
     finish(text, &[instruction], mode)
 }
 
@@ -30,14 +34,21 @@ pub fn pending(
     mode: ReviewMode,
     instruction: &str,
     this_time: &str,
+    via: ReplyVia,
 ) -> String {
     let id = &comment.id;
     let replacing = match replacing {
         Some(body) => format!("\n\nIt replaces this pending comment:\n\n{}", body.trim()),
         None => String::new(),
     };
+    let delivery = thread_return(
+        via,
+        id,
+        "Return only the comment text in your final message. Farol writes it to the pending review.",
+        &format!("Write the comment with `farol pending write {id} --text '…'`, in single quotes."),
+    );
     let text = format!(
-        "A reviewer wants a comment for the pull request out of a thread in farol (thread {id}):\n\n{}{}{replacing}\n\nBefore you start, run `farol thread ack {id}` so the reviewer sees you are on it. Write the comment with `farol pending write {id} --text '…'`, in single quotes. It goes into the reviewer's pending review on the pull request, which only they see until they submit the review. Do not submit the review or post anything else on the pull request.",
+        "A reviewer wants a comment for the pull request out of a thread in farol (thread {id}):\n\n{}{}{replacing}\n\n{delivery} It goes into the reviewer's pending review on the pull request, which only they see until they submit the review. Do not submit the review or post anything else on the pull request.",
         comment.quoted(),
         conversation(comment),
     );
@@ -46,6 +57,38 @@ pub fn pending(
         extra => format!("For this one: {extra}"),
     };
     finish(text, &[instruction, &this_time], mode)
+}
+
+/// Asking for the pull request's title and description.
+///
+pub fn pull_draft(
+    branch: &str,
+    base: &str,
+    mode: ReviewMode,
+    instruction: &str,
+    via: ReplyVia,
+) -> String {
+    let delivery = match via {
+        ReplyVia::Cli => {
+            "Write them with `farol github draft --title '…' --text '…'`, in single quotes"
+        }
+        ReplyVia::Chat => {
+            "Return only a JSON object with string fields `title` and `body` in your final message"
+        }
+    };
+    let text = format!(
+        "A reviewer wants to open a pull request for {branch} into {base} from farol, and asks you to write its title and description. Read the change with `git diff {base}...{branch}`, and the map with `farol map show` when there is one.\n\n{delivery}: the reviewer reads and edits them in farol before opening the pull request. Do not open the pull request, push or post anything yourself."
+    );
+    finish(text, &[instruction], mode)
+}
+
+fn thread_return(via: ReplyVia, id: &str, chat: &str, cli: &str) -> String {
+    match via {
+        ReplyVia::Chat => chat.to_owned(),
+        ReplyVia::Cli => format!(
+            "Before you start, run `farol thread ack {id}` so the reviewer sees you are on it. {cli}"
+        ),
+    }
 }
 
 /// For a thread on a lens or a block's description: how to read what it is
@@ -58,18 +101,6 @@ fn shown(comment: &Comment) -> String {
         ),
         None => String::new(),
     }
-}
-
-/// Asking for the pull request's title and description.
-///
-/// The command that brings them back is fixed, like the others: without it the
-/// draft would only ever reach the agent's terminal. Opening the pull request
-/// is the reviewer's to do, from the page, so the agent is told not to.
-pub fn pull_draft(branch: &str, base: &str, mode: ReviewMode, instruction: &str) -> String {
-    let text = format!(
-        "A reviewer wants to open a pull request for {branch} into {base} from farol, and asks you to write its title and description. Read the change with `git diff {base}...{branch}`, and the map with `farol map show` when there is one.\n\nWrite them with `farol github draft --title '…' --text '…'`, in single quotes: the reviewer reads and edits them in farol before opening the pull request. Do not open the pull request, push or post anything yourself."
-    );
-    finish(text, &[instruction], mode)
 }
 
 /// The conversation under the question, oldest first.
@@ -133,13 +164,20 @@ mod tests {
             &comment(),
             ReviewMode::PeerReview,
             "Fix it and push.",
-            false,
+            ReplyVia::Chat,
         );
         assert!(
             text.ends_with("do not change, commit or push code in this repository."),
             "{text}"
         );
-        let empty = pending(&comment(), None, ReviewMode::PeerReview, "", "");
+        let empty = pending(
+            &comment(),
+            None,
+            ReviewMode::PeerReview,
+            "",
+            "",
+            ReplyVia::Cli,
+        );
         assert!(empty.ends_with(ReviewMode::PeerReview.rule()), "{empty}");
     }
 
@@ -151,6 +189,7 @@ mod tests {
             ReviewMode::PeerReview,
             "Be kind.",
             "shorter",
+            ReplyVia::Cli,
         );
         assert!(
             text.contains("It replaces this pending comment:\n\nRename it."),

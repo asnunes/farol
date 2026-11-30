@@ -513,8 +513,7 @@ the reviewer asks; the conversation stays open until they close it.
 ## Write a pending comment when asked
 
 In a peer review the reviewer can ask for a thread's comment for the pull
-request. The message says so and names the command. Acknowledge it the
-same way, then write the comment:
+request. If Farol requests the comment text in chat, return that text in your final message. When the message names the CLI command, acknowledge the thread and write the comment:
 
     farol pending write <id> --text '…'
 

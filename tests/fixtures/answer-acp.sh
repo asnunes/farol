@@ -20,12 +20,14 @@ fi
 update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Replayed answer"}}'
 echo '{"jsonrpc":"2.0","id":2,"result":{}}'
 read_request session/prompt
-case "$request" in *'farol thread reply'*|*'farol thread ack'*) exit 1;; esac
+case "$request" in *'farol thread reply'*|*'farol thread ack'*|*'farol github draft'*|*'farol pending write'*) exit 1;; esac
 if [ "$FAROL_TEST_ACP" = lost ]; then exit; fi
 if [ "$version" = 2 ]; then
     update '{"sessionUpdate":"user_message","messageId":"question"}'
 fi
-if [ "$FAROL_TEST_ACP" != empty ]; then
+if [ "$FAROL_TEST_ACP" = draft ]; then
+    update '{"sessionUpdate":"agent_message_chunk","messageId":"answer","content":{"type":"text","text":"{\"title\":\"Proposed title\",\"body\":\"Editable description\"}"}}'
+elif [ "$FAROL_TEST_ACP" != empty ]; then
     update '{"sessionUpdate":"agent_message_chunk","messageId":"answer","content":{"type":"text","text":"Ans"}}'
     update '{"sessionUpdate":"agent_message_chunk","messageId":"answer","content":{"type":"text","text":"wer."}}'
 fi

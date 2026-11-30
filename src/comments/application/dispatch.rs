@@ -3,12 +3,12 @@
 use std::sync::Arc;
 
 use crate::agent::domain::{AgentChannel, AgentError};
-use crate::comments::application::{Comments, ReviewModes, message};
-use crate::comments::domain::{PendingReview, Purpose, RemoteState};
+use crate::comments::application::{Comments, ReviewModes, WritePending, message};
+use crate::comments::domain::{Author, Purpose};
 use crate::config::domain::ConfigRepository;
 use crate::error::Result;
 
-/// A **service**: what every request to the agent goes through, so a second
+/// Dispatches requests about a review thread in order, so a second
 /// one never lands in the middle of the first.
 ///
 /// While the agent owes something on a thread, a new request is queued on its
@@ -21,7 +21,7 @@ pub struct Dispatch {
     channel: Option<Arc<dyn AgentChannel>>,
     config: Arc<dyn ConfigRepository>,
     modes: ReviewModes,
-    publisher: Arc<dyn PendingReview>,
+    write_pending: WritePending,
 }
 
 impl Dispatch {
@@ -30,14 +30,14 @@ impl Dispatch {
         channel: Option<Arc<dyn AgentChannel>>,
         config: Arc<dyn ConfigRepository>,
         modes: ReviewModes,
-        publisher: Arc<dyn PendingReview>,
+        write_pending: WritePending,
     ) -> Self {
         Self {
             comments,
             channel,
             config,
             modes,
-            publisher,
+            write_pending,
         }
     }
 
@@ -72,44 +72,32 @@ impl Dispatch {
         let channel = self.channel()?;
         let config = self.config.read()?;
         let mode = self.modes.current()?.mode;
-        let text = match purpose {
-            Purpose::Answer => {
-                let comment = self.comments.get(id)?;
-                let turn = channel.resume_answer();
-                let text =
-                    message::answer(&comment, mode, config.send_instruction(), turn.is_none());
-                if let Some(turn) = turn {
-                    let harness = channel.harness();
-                    self.comments.sent(id, harness, purpose)?;
-                    let comments = self.comments.clone();
-                    let id = id.to_owned();
-                    std::thread::spawn(move || {
-                        if let Err(error) = comments.finish_answer(&id, harness, turn.answer(&text))
-                        {
-                            eprintln!("Could not record the answer for thread {id}: {error}");
-                        }
-                    });
-                    return Ok(());
-                }
-                text
-            }
-            Purpose::Pending => {
-                // A thread off the diff could never have its comment written,
-                // so the agent is not asked to write one.
-                let thread = self.comments.live(id)?;
-                message::pending(
-                    &thread,
-                    self.replacing(&thread).as_deref(),
-                    mode,
-                    config.pending_instruction(),
-                    note.unwrap_or_default(),
-                )
-            }
+        let thread = match purpose {
+            Purpose::Answer => self.comments.get(id)?,
+            Purpose::Pending => self.comments.live(id)?,
         };
-        channel.send(&text)?;
-        // Only once the transport took it: a thread marked as sent that never
-        // left would sit on screen waiting for an answer nobody was asked for.
-        self.comments.sent(id, channel.harness(), purpose)?;
+        let reply = channel.request(|via| match purpose {
+            Purpose::Answer => message::answer(&thread, mode, config.send_instruction(), via),
+            Purpose::Pending => message::pending(
+                &thread,
+                self.write_pending.replacing(&thread).as_deref(),
+                mode,
+                config.pending_instruction(),
+                note.unwrap_or_default(),
+                via,
+            ),
+        })?;
+        let harness = channel.harness();
+        self.comments.sent(id, harness, purpose)?;
+        if let Some(reply) = reply {
+            let dispatch = self.clone();
+            let id = id.to_owned();
+            std::thread::spawn(move || {
+                if let Err(error) = dispatch.finish(&id, harness, purpose, reply.receive()) {
+                    eprintln!("Could not record the result for thread {id}: {error}");
+                }
+            });
+        }
         Ok(())
     }
 
@@ -137,18 +125,34 @@ impl Dispatch {
         Ok(self.channel.as_ref().ok_or(AgentError::NoSession)?)
     }
 
-    /// What a regenerated comment replaces, read off the pull request when
-    /// farol can. Without it the agent still writes a comment; it just cannot
-    /// write "the same, but shorter".
-    fn replacing(&self, thread: &crate::comments::domain::Comment) -> Option<String> {
-        let pending = thread.pending.as_ref()?;
-        let remote = self
-            .publisher
-            .remote(std::slice::from_ref(&pending.id))
-            .ok()?;
-        match remote.into_iter().next()?.state {
-            RemoteState::Pending { body } => Some(body),
-            _ => None,
+    fn finish(
+        &self,
+        id: &str,
+        harness: &str,
+        purpose: Purpose,
+        reply: std::io::Result<String>,
+    ) -> Result<()> {
+        let body = match reply {
+            Ok(body) if !body.trim().is_empty() => body,
+            Ok(_) => {
+                return self
+                    .comments
+                    .delivery_notice(id, "The agent finished without a written answer.");
+            }
+            Err(error) => {
+                eprintln!("Could not capture the agent response for thread {id}: {error}");
+                return self.comments.delivery_notice(id, "Farol could not confirm a completed answer. Check the agent session before sending again.");
+            }
+        };
+        let author = Author::Agent(harness.into());
+        match purpose {
+            Purpose::Answer => self.comments.reply(id, author, &body).map(|_| ()),
+            Purpose::Pending => match self.write_pending.execute(id, &body, author) {
+                Ok(_) => Ok(()),
+                Err(error) => self
+                    .comments
+                    .delivery_notice(id, &format!("Could not save the pending comment: {error}")),
+            },
         }
     }
 }
@@ -158,6 +162,35 @@ mod tests {
     use crate::comments::application::testing::World;
     use crate::comments::domain::{Author, Purpose, Stage};
     use crate::diff::domain::Side;
+
+    #[test]
+    fn a_captured_pending_comment_is_written_to_the_pending_review() {
+        let world = World::ready();
+        let thread = world.thread();
+        world
+            .comments
+            .sent(&thread.id, "Codex", Purpose::Pending)
+            .unwrap();
+        world
+            .dispatch()
+            .finish(
+                &thread.id,
+                "Codex",
+                Purpose::Pending,
+                Ok("Explain this line.".into()),
+            )
+            .unwrap();
+        let updated = world.comments.get(&thread.id).unwrap();
+        let pending = updated.pending.unwrap();
+        assert_eq!(pending.by, Author::Agent("Codex".into()));
+        assert_eq!(
+            world.publisher.state_of(&pending.id),
+            crate::comments::domain::RemoteState::Pending {
+                body: "Explain this line.".into()
+            }
+        );
+        assert!(updated.conversation.waiting.is_none());
+    }
 
     fn stage(world: &World, id: &str) -> Option<Stage> {
         world
