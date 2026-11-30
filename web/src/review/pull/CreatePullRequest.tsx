@@ -66,7 +66,14 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
                   )}
                 </DialogDescription>
               </DialogHeader>
-              {agent && <GenerateDraft agent={agent} asked={form.asked} onGenerate={() => void form.generate()} />}
+              {agent && (
+                <GenerateDraft
+                  agent={agent}
+                  requesting={github.requestingDraft}
+                  asked={form.asked}
+                  onGenerate={() => void form.generate()}
+                />
+              )}
               <PullRequestFields form={form} />
               <DialogFooter>
                 <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>

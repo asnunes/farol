@@ -3,15 +3,15 @@ import { LoadingButton } from "@/components/ui/loading-button";
 
 /** Ask the agent for the pull request's title and description, following the
  * instruction in Settings. Shows that it was asked until the draft lands. */
-export function GenerateDraft({ agent, asked, onGenerate }: GenerateDraftProps) {
+export function GenerateDraft({ agent, requesting, asked, onGenerate }: GenerateDraftProps) {
   return (
     <div>
       <LoadingButton
         size="xs"
         variant="outline"
         className="generate-pull gap-1"
-        loading={asked}
-        loadingLabel={`Asked ${agent}…`}
+        loading={requesting || asked}
+        loadingLabel={requesting ? `Asking ${agent}…` : `Asked ${agent}…`}
         title={`Ask ${agent} for the title and description, following the instruction in Settings`}
         onClick={onGenerate}
       >
@@ -24,6 +24,7 @@ export function GenerateDraft({ agent, asked, onGenerate }: GenerateDraftProps) 
 
 type GenerateDraftProps = {
   agent: string;
+  requesting: boolean;
   asked: boolean;
   onGenerate: () => void;
 };

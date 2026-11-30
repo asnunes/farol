@@ -14,9 +14,9 @@ import type { CommentView, PullRequestView, SentView, Verdict } from "@/api";
  * The dialog is the confirmation — it lists exactly what goes, and says how
  * many threads stay behind, because threads never leave farol and the reader
  * should see that difference at the one moment it matters. */
-export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProps) {
+export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: SubmitReviewProps) {
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState<Verdict | null>(null);
+  const busy = submittingVerdict !== null;
   const [summary, setSummary] = useState("");
   const [sent, setSent] = useState<SentView | null>(null);
 
@@ -24,7 +24,6 @@ export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProp
   const staying = threads.length - going.length;
 
   async function submit(verdict: Verdict) {
-    setSelected(verdict);
     const answer = await onSubmit(verdict, summary);
     if (answer) {
       setSent(answer);
@@ -115,7 +114,7 @@ export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProp
                 <LoadingButton
                   size="xs"
                   variant="outline"
-                  loading={busy && selected === "comment"}
+                  loading={submittingVerdict === "comment"}
                   loadingLabel="Submitting…"
                   disabled={busy}
                   onClick={() => void submit("comment")}
@@ -127,7 +126,7 @@ export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProp
                     <LoadingButton
                       size="xs"
                       variant="outline"
-                      loading={busy && selected === "request-changes"}
+                      loading={submittingVerdict === "request-changes"}
                       loadingLabel="Requesting changes…"
                       disabled={busy || !summary.trim()}
                       title={summary.trim() ? undefined : "Say what to change in the summary first"}
@@ -138,7 +137,7 @@ export function SubmitReview({ pull, threads, busy, onSubmit }: SubmitReviewProp
                     <LoadingButton
                       size="xs"
                       className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-                      loading={busy && selected === "approve"}
+                      loading={submittingVerdict === "approve"}
                       loadingLabel="Approving…"
                       disabled={busy}
                       onClick={() => void submit("approve")}
@@ -163,7 +162,7 @@ function excerpt(body: string): string {
 }
 
 type SubmitReviewProps = {
-  busy: boolean;
+  submittingVerdict: Verdict | null;
   pull: PullRequestView;
   /** Every thread on the review, to tell what goes from what stays. */
   threads: CommentView[];

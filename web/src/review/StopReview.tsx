@@ -3,26 +3,14 @@ import { Power } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import type { StopState } from "@/hooks/useStop";
 import { said } from "@/lib/utils";
 
 /** End the review from the page, when the review is done. Beside Submit, at
  * the end of the review bar, because it is the last thing the reviewer does —
  * and quieter than Submit, with a confirmation, because it ends the page. */
-export function StopReview({ branch, onStop }: StopReviewProps) {
+export function StopReview({ branch, stop }: StopReviewProps) {
   const [open, setOpen] = useState(false);
-  const [stopping, setStopping] = useState(false);
-  const [failed, setFailed] = useState<string | null>(null);
-
-  async function stop() {
-    setStopping(true);
-    setFailed(null);
-    try {
-      await onStop();
-    } catch (e) {
-      setFailed(said(e));
-      setStopping(false);
-    }
-  }
 
   return (
     <>
@@ -46,7 +34,7 @@ export function StopReview({ branch, onStop }: StopReviewProps) {
               again.
             </DialogDescription>
           </DialogHeader>
-          {failed && <p className="font-mono text-xs text-del-ink">{failed}</p>}
+          {stop.error && <p className="font-mono text-xs text-del-ink">{said(stop.error)}</p>}
           <DialogFooter>
             <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
               Cancel
@@ -54,9 +42,9 @@ export function StopReview({ branch, onStop }: StopReviewProps) {
             <LoadingButton
               size="xs"
               className="bg-del-ink text-surface hover:bg-del-ink/90"
-              loading={stopping}
+              loading={stop.isPending}
               loadingLabel="Ending review…"
-              onClick={() => void stop()}
+              onClick={() => stop.mutate()}
             >
               End review
             </LoadingButton>
@@ -69,6 +57,5 @@ export function StopReview({ branch, onStop }: StopReviewProps) {
 
 type StopReviewProps = {
   branch: string;
-  /** End the review; rejects with why it would not, which the dialog shows. */
-  onStop: () => Promise<void>;
+  stop: StopState;
 };

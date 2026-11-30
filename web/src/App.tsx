@@ -47,7 +47,7 @@ export default function App() {
     generation,
   } = useReview(setFailed);
   const [helpOpen, setHelpOpen] = useState(false);
-  const { stopped, stop } = useStop();
+  const stop = useStop();
   const { open: sidebarOpen, toggle, dismiss } = useSidebar();
   // Where focus goes when the sidebar it opens is taken out from under it.
   const sidebarToggle = useRef<HTMLButtonElement>(null);
@@ -103,7 +103,7 @@ export default function App() {
     paused: settings.section !== null,
   });
 
-  if (stopped) {
+  if (stop.isSuccess) {
     return (
       <div className="stopped grid h-dvh place-items-center bg-ground">
         <div className="flex flex-col items-center gap-2 text-center">
@@ -163,7 +163,7 @@ export default function App() {
           onNextUnread={nextUnread}
           github={github}
           threads={comments.all}
-          onStop={stop}
+          stop={stop}
           onTold={setTold}
           agent={comments.agent}
         />
