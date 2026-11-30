@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { X } from "lucide-react";
+import { BookOpen, ScanSearch, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, unreachable } from "@/lib/utils";
 import { useConfig } from "@/hooks/useConfig";
@@ -78,28 +78,32 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
 
       <div className="flex min-h-0 flex-1 flex-col md:flex-row">
         {/* A column on the side, and a row of tabs where there is no room. */}
-        <nav aria-label="Settings sections" className="flex shrink-0 gap-1 border-b border-rule bg-surface px-2 py-2 md:w-52 md:flex-col md:border-r md:border-b-0 md:py-4">
-          {SECTIONS.map((one) => (
-            <Button
-              key={one}
-              variant="ghost"
-              size="sm"
-              aria-current={one === section ? "page" : undefined}
-              className={cn(
-                "justify-start font-sans text-sm text-ink-muted hover:bg-sunken hover:text-ink",
-                one === section && "bg-sunken text-ink",
-              )}
-              onClick={() => onSection(one)}
-            >
-              {NAMES[one]}
-            </Button>
-          ))}
+        <nav aria-label="Settings sections" className="flex shrink-0 flex-wrap gap-1 border-b border-rule bg-surface px-2 py-2 md:w-52 md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:py-4">
+          {SECTIONS.map((one) => {
+            const { label, icon: Icon } = SECTION_ITEMS[one];
+            return (
+              <Button
+                key={one}
+                variant="ghost"
+                size="sm"
+                aria-current={one === section ? "page" : undefined}
+                className={cn(
+                  "justify-start font-sans text-sm text-ink-muted hover:bg-sunken hover:text-ink",
+                  one === section && "bg-sunken text-ink",
+                )}
+                onClick={() => onSection(one)}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+                {label}
+              </Button>
+            );
+          })}
         </nav>
 
         <div className="settings-body relative flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">
             <div className="mx-auto flex max-w-3xl flex-col gap-6">
-              <h2 className="font-sans text-lg font-semibold text-ink">{NAMES[section]}</h2>
+              <h2 className="font-sans text-lg font-semibold text-ink">{SECTION_ITEMS[section].label}</h2>
               {section === "general" && (
                 <GeneralSection
                   switches={settings.filter(isSwitch)}
@@ -121,11 +125,11 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
   );
 }
 
-const NAMES: Record<SettingsSection, string> = {
-  general: "General",
-  instructions: "Instructions",
-  lenses: "Lenses",
-};
+const SECTION_ITEMS = {
+  general: { label: "General", icon: SlidersHorizontal },
+  instructions: { label: "Instructions", icon: BookOpen },
+  lenses: { label: "Lenses", icon: ScanSearch },
+} as const;
 
 function isText(setting: Setting): setting is TextSetting {
   return setting.type === "text";
