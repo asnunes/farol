@@ -1,5 +1,6 @@
+import { HarnessMark } from "@/components/HarnessMark";
 import { useEffect, useRef, useState } from "react";
-import { Check, Send as SendIcon } from "lucide-react";
+import { Check } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
@@ -43,7 +44,7 @@ export function Send({ comment, agent, actions, held }: SendProps) {
       {sent ? (
         <Check className="size-3.5 text-add-ink" aria-hidden="true" />
       ) : (
-        <SendIcon className="size-3.5" aria-hidden="true" />
+        <HarnessMark harness={agent} className="text-current" />
       )}
     </LoadingButton>
   );

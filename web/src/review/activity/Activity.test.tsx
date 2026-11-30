@@ -19,7 +19,7 @@ describe("the activity box", () => {
     const onJump = vi.fn();
     render(<Activity activity={activity} open onOpen={vi.fn()} onJump={onJump} />);
 
-    fireEvent.click(screen.getByText("Claude Code answered"));
+    fireEvent.click(screen.getByRole("button", { name: /Claude Code answered/ }));
 
     expect(onJump).toHaveBeenCalledWith(activity.updates[0].thread);
     expect(activity.read).toHaveBeenCalledWith(activity.updates[0]);
@@ -30,8 +30,8 @@ describe("the activity box", () => {
 
     expect(screen.getByText("In progress")).toBeTruthy();
     expect(screen.getByText("Updates")).toBeTruthy();
-    expect(screen.getByText("Codex is answering")).toBeTruthy();
-    expect(screen.getByText("Asked Claude Code")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Answering Codex/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Asked Claude Code/ })).toBeTruthy();
   });
 });
 
@@ -48,8 +48,8 @@ function state(): ActivityState {
   };
   return {
     working: [
-      { thread: comment({ id: "t2" }), waiting: { on: "Codex", stage: "working", purpose: "answer", since: "1" , position: null }, line: "Codex is answering", excerpt: "Se o dispatch falhar?", since: Date.now() / 1000 - 60 },
-      { thread: comment({ id: "t3" }), waiting: { on: "Claude Code", stage: "sent", purpose: "answer", since: "1" , position: null }, line: "Asked Claude Code", excerpt: "E o retry?", since: Date.now() / 1000 - 10 },
+      { thread: comment({ id: "t2" }), waiting: { on: "Codex", stage: "working", purpose: "answer", since: "1" , position: null }, line: "Answering", excerpt: "Se o dispatch falhar?", since: Date.now() / 1000 - 60 },
+      { thread: comment({ id: "t3" }), waiting: { on: "Claude Code", stage: "sent", purpose: "answer", since: "1" , position: null }, line: "Asked", excerpt: "E o retry?", since: Date.now() / 1000 - 10 },
     ],
     updates: [update],
     fresh: 1,

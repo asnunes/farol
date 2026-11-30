@@ -13,7 +13,7 @@ export function Row({ mark, line, thread, when, excerpt, quiet, onJump }: RowPro
       >
         {mark}
         <span className="min-w-0">
-          <span className={cn("block font-sans text-[0.8125rem]", quiet ? "text-ink-muted" : "text-ink")}>
+          <span className={cn("flex items-center gap-1 font-sans text-[0.8125rem]", quiet ? "text-ink-muted" : "text-ink")}>
             {line}
           </span>
           <span className="block font-mono text-[0.72rem] text-comment-ink">
@@ -28,7 +28,7 @@ export function Row({ mark, line, thread, when, excerpt, quiet, onJump }: RowPro
 
 type RowProps = {
   mark: React.ReactNode;
-  line: string;
+  line: React.ReactNode;
   thread: CommentView;
   when: string;
   excerpt: string;

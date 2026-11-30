@@ -1,3 +1,4 @@
+import { HarnessMark } from "@/components/HarnessMark";
 import { Sparkles } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 
@@ -11,7 +12,11 @@ export function GenerateDraft({ agent, requesting, asked, onGenerate }: Generate
         variant="outline"
         className="generate-pull gap-1"
         loading={requesting || asked}
-        loadingLabel={requesting ? `Asking ${agent}…` : `Asked ${agent}…`}
+        loadingLabel={
+          <>
+            {requesting ? "Asking" : "Asked"} <HarnessMark harness={agent} className="text-current" />
+          </>
+        }
         title={`Ask ${agent} for the title and description, following the instruction in Settings`}
         onClick={onGenerate}
       >

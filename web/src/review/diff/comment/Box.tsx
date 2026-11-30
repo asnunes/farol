@@ -1,3 +1,4 @@
+import { HarnessMark } from "@/components/HarnessMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
@@ -111,7 +112,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
             disabled={!text.trim() || saving}
             onClick={() => void save("send")}
           >
-            Ask {agent}
+            Ask <HarnessMark harness={agent} className="text-current" />
           </LoadingButton>
         )}
         <LoadingButton
