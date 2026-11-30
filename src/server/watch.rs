@@ -150,7 +150,10 @@ fn nudge_for(
     // Ahead of the map, and its own kind of news. A comment written from the
     // page itself lands here, and calling that "the map changed" would raise
     // the banner asking the reader to reload over something they just did.
-    if paths.iter().any(|p| under(p, "comments")) {
+    if paths
+        .iter()
+        .any(|p| under(p, "comments") && p.extension().is_some_and(|ext| ext == "md"))
+    {
         return Some("comments");
     }
 
@@ -240,6 +243,14 @@ mod tests {
             ])),
             Some("comments")
         );
+    }
+
+    #[test]
+    fn staging_a_thread_does_not_consume_the_notification_for_its_replacement() {
+        let staging = "/repo/.git/farol/feature-x/comments/.tmp123";
+        let thread = "/repo/.git/farol/feature-x/comments/18cb-3731.md";
+        assert_eq!(nudge_for(&paths(&[staging])), None);
+        assert_eq!(nudge_for(&paths(&[staging, thread])), Some("comments"));
     }
 
     #[test]
