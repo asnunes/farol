@@ -1,16 +1,17 @@
-import { useContext } from "react";
 import { Monitor } from "lucide-react";
-import { ReviewRecipients } from "@/hooks/useRecipients";
+import { useAlternatives } from "@/hooks/useRecipients";
 import { HarnessMark } from "@/components/HarnessMark";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import type { Recipient } from "@/wire/Recipient";
-export function RecipientItems({ onChoose }: RecipientItemsProps) {
-  const options = useContext(ReviewRecipients);
+import { modelSummary } from "@/lib/modelSummary";
+
+export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
+  const options = useAlternatives(action);
   if (!options.length) return null;
   return (
     <>
       <div className="px-2 py-1 text-xs text-ink-muted">Send once to</div>
-      {options.map(({ recipient, label }) => (
+      {options.map(({ recipient, label, harness, model, effort }) => (
         <DropdownMenuItem
           key={recipient.kind === "origin" ? "origin" : "provider:" + recipient.provider}
           className="flex-row items-center gap-2"
@@ -20,17 +21,23 @@ export function RecipientItems({ onChoose }: RecipientItemsProps) {
             <Monitor className="size-3.5" />
           ) : (
             <span aria-hidden="true">
-              <HarnessMark harness={label} />
+              <HarnessMark harness={harness} />
             </span>
           )}
-          <span>{label}</span>
-          {recipient.kind === "independent" && (
-            <span className="ml-auto pl-2 text-xs text-ink-muted">Independent</span>
-          )}
+          <span className="grid min-w-0 gap-0.5">
+            <span className="break-words font-medium">
+              {recipient.kind === "origin" ? "Original session" : label}
+            </span>
+            <span className="break-words text-xs text-ink-muted">
+              {recipient.kind === "origin"
+                ? `Conversation that opened this review · ${harness}`
+                : modelSummary(model, effort)}
+            </span>
+          </span>
         </DropdownMenuItem>
       ))}
     </>
   );
 }
 
-type RecipientItemsProps = { onChoose: (recipient: Recipient) => void };
+type RecipientItemsProps = { action: string; onChoose: (recipient: Recipient) => void };

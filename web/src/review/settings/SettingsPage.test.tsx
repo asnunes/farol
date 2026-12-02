@@ -136,6 +136,7 @@ it("configures a newly registered action directly with the efforts its model sup
   vi.spyOn(api, "agents").mockResolvedValue(view);
   const save = vi.spyOn(api, "setAgentAction").mockResolvedValue(view);
   show("agents");
+  fireEvent.click(await screen.findByRole("button", {name:/Configure Explain a block/}));
   const destination = await screen.findByLabelText("Default destination");
   expect(screen.queryByLabelText("Model")).toBeNull();
   fireEvent.change(destination, { target: { value: "work" } });

@@ -2718,6 +2718,19 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
     );
     assert_eq!(server.probe("PUT", action, Some(&target("high"))).0, 200);
     let view = server.json("/api/comments");
+    let recipients = view["recipients"].as_array().unwrap();
+    let alternative = recipients
+        .iter()
+        .find(|r| r["recipient"]["provider"] == "claude")
+        .unwrap();
+    assert_eq!(alternative["model"], "Fixture model");
+    assert_eq!(alternative["effort"], "medium");
+    assert_eq!(alternative["defaultFor"], serde_json::json!([]));
+    let primary = recipients
+        .iter()
+        .find(|r| r["recipient"]["provider"] == "work")
+        .unwrap();
+    assert_eq!(primary["defaultFor"], serde_json::json!(["thread.answer"]));
     assert_eq!(view["actionAgents"]["thread.answer"], "Work Claude");
     assert!(view["actionAgents"]["pull.draft"].is_null());
     let thread = write_comment(&server);

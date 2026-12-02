@@ -7,7 +7,8 @@ fi
 case " $* " in
   *" --input-format stream-json "*)
     cat >/dev/null
-    printf '%s\n' '{"type":"control_response","response":{"response":{"models":[{"value":"fixture-model","displayName":"Fixture model","supportedEffortLevels":["low","high"]}]}}}'
+    printf '%s\n' '{"type":"control_response","response":{"response":{"models":[{"value":"fixture-model","displayName":"Fixture model","supportedEffortLevels":["low","high"],"resolvedModel":"fixture-1"},{"value":"default","displayName":"Default (recommended)","resolvedModel":"fixture-1"}]}}}'
+    printf '%s\n' '{"type":"control_response","response":{"response":{"applied":{"model":"fixture-1","effort":"medium"}}}}'
     ;;
   *" --model fixture-model --effort high "*)
     test "$FAROL_TEST_ACCOUNT" = private-value

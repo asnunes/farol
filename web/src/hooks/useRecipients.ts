@@ -2,6 +2,10 @@ import { createContext, useContext } from "react";
 import type { RecipientOption } from "@/wire/RecipientOption";
 import type { Recipient } from "@/wire/Recipient";
 export const ReviewRecipients = createContext<RecipientOption[]>([]);
+export function useAlternatives(action: string) {
+  return useContext(ReviewRecipients).filter((option) => !option.defaultFor.includes(action));
+}
+
 export function useHasRecipients() {
   return useContext(ReviewRecipients).length > 0;
 }

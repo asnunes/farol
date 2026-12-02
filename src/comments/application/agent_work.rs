@@ -39,6 +39,10 @@ impl AgentWork {
         let mut options = Vec::new();
         if let Some((_, origin)) = &self.origin {
             options.push(RecipientOption {
+                harness: origin.harness().into(),
+                model: None,
+                effort: None,
+                default_for: vec![],
                 recipient: Recipient::Origin {},
                 label: format!("Original session · {}", origin.harness()),
             });
@@ -47,6 +51,24 @@ impl AgentWork {
         // works, and the original session remains a usable destination.
         if let Ok(independent) = self.settings.independent_recipients() {
             options.extend(independent);
+        }
+        for action in self.settings.actions() {
+            let Ok(target) = self.settings.target(action) else {
+                continue;
+            };
+            for option in &mut options {
+                let is_default = match (&option.recipient, &target) {
+                    (Recipient::Origin {}, AgentTarget::Origin {}) => true,
+                    (
+                        Recipient::Independent { provider: a },
+                        AgentTarget::Independent { provider: b, .. },
+                    ) => a == b,
+                    _ => false,
+                };
+                if is_default {
+                    option.default_for.push(action.id.into());
+                }
+            }
         }
         options
     }
@@ -239,6 +261,8 @@ mod tests {
                     models: ["first", "next"]
                         .into_iter()
                         .map(|id| crate::agent::domain::Model {
+                            resolved_label: None,
+                            default_effort: None,
                             provider_default: false,
                             id: id.into(),
                             label: id.into(),

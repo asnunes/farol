@@ -42,7 +42,6 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
         <Unsent
           agent={actions.agent}
           reply={comment.replies.length > 0}
-          onSend={(...to) => actions.send(comment.id,...to)}
         />
       )}
       {comment.pending !== null && (

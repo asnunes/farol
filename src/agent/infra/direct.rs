@@ -1,6 +1,5 @@
 use crate::agent::domain::{Harness, Model, ModelOptions, Provider, ProviderRuntime};
 use crate::error::{Error, Result};
-use serde_json::Value;
 use std::io::{Read, Seek, Write};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -44,31 +43,6 @@ impl ProviderRuntime for DirectProviders {
             Harness::Codex => super::codex_app_server::run(&mut cmd, options, root, prompt),
         }
     }
-}
-
-pub(super) fn parse_models(rows: &Value, id: &str, label: &str, efforts: &str) -> Vec<Model> {
-    rows.as_array()
-        .into_iter()
-        .flatten()
-        .filter_map(|v| {
-            if v["visibility"] == "hide" {
-                return None;
-            }
-            let key = v[id].as_str()?;
-            Some(Model {
-                provider_default: id == "value" && key == "default",
-                id: key.into(),
-                label: v[label].as_str().unwrap_or(key).into(),
-                efforts: v[efforts]
-                    .as_array()
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|e| e.as_str().or_else(|| e["effort"].as_str()))
-                    .map(str::to_owned)
-                    .collect(),
-            })
-        })
-        .collect()
 }
 
 fn executable(p: &Provider) -> Option<PathBuf> {

@@ -21,11 +21,11 @@ describe("a comment on the page", () => {
   it("submits one chosen destination even when the original session is unavailable", async () => {
     const actions = noComments();
     const recipient = { kind: "independent", provider: "work" } as const;
-    render(<ReviewRecipients.Provider value={[{ recipient, label: "Work Claude" }]}>
+    render(<ReviewRecipients.Provider value={[{ recipient, label: "Work Claude", harness:"Claude Code",model:"Opus 5.5",effort:"medium",defaultFor:[] }]}>
       <Comment comment={comment()} actions={actions} />
     </ReviewRecipients.Provider>);
     fireEvent.keyDown(screen.getByRole("button", { name: "Send: choose destination" }), { key: "Enter" });
-    fireEvent.click(await screen.findByRole("menuitem", { name: /Work Claude/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Work Claude.*Opus 5.5.*Medium/ }));
     await waitFor(() => expect(actions.send).toHaveBeenCalledWith("18cb-3731", recipient));
     expect(actions.send).toHaveBeenCalledTimes(1);
   });
@@ -76,7 +76,7 @@ describe("a comment on the page", () => {
     const actions = { ...noComments(), agent: "Claude Code" };
     render(<Comment comment={comment()} actions={actions} />);
 
-    fireEvent.click(screen.getByLabelText("Send to Claude Code"));
+    fireEvent.click(screen.getByLabelText("Ask Claude Code"));
 
     expect(actions.send).toHaveBeenCalledWith("18cb-3731");
     expect(await screen.findByLabelText("Sent to Claude Code")).toBeTruthy();
@@ -86,7 +86,7 @@ describe("a comment on the page", () => {
     const actions = { ...noComments(), agent: "Codex", send: vi.fn().mockResolvedValue(false) };
     render(<Comment comment={comment()} actions={actions} />);
 
-    fireEvent.click(screen.getByLabelText("Send to Codex"));
+    fireEvent.click(screen.getByLabelText("Ask Codex"));
 
     await waitFor(() => expect(actions.send).toHaveBeenCalled());
     expect(screen.queryByLabelText("Sent to Codex")).toBeNull();
@@ -149,7 +149,7 @@ describe("a comment on the page", () => {
     );
 
     expect(screen.getByRole("status").textContent).toContain("not sent to Codex");
-    fireEvent.click(screen.getByRole("button", { name: "Send it now" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
     await waitFor(() => expect(actions.send).toHaveBeenCalledWith("18cb-3731"));
   });
 
@@ -185,7 +185,7 @@ describe("a comment on the page", () => {
     const { rerender } = render(
       <Comment comment={comment({ waiting: { on: "Claude Code", stage: "working", purpose: "answer", since: "100" , position: null } })} actions={actions} />,
     );
-    const send = () => screen.queryByLabelText("Send to Claude Code");
+    const send = () => screen.queryByLabelText("Ask Claude Code");
     expect(send()).toBeNull();
 
     rerender(

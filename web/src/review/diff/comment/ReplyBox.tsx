@@ -17,12 +17,12 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
 
   useEffect(() => box.current?.focus(), []);
 
-  async function save(andSend: boolean,...to:[Recipient?]) {
+  async function save(andSend: boolean, ...to: [Recipient?]) {
     if (!text.trim() || saving) return;
-    const send = andSend && (agent !== null || to.length>0);
+    const send = andSend && (agent !== null || to.length > 0);
     setActive(send ? "send" : "reply");
     try {
-      await onReply(text, send,...to);
+      await onReply(text, send, ...to);
     } finally {
       setActive(null);
     }
@@ -35,7 +35,9 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
         aria-label="Reply to this comment"
         className="resize-y border-rule-strong bg-surface font-sans text-sm text-ink"
         rows={2}
-        placeholder={agent ? "⌘↵ to reply and send, ⇧⌘↵ to only reply, esc to close." : "⌘↵ to reply, esc to close."}
+        placeholder={
+          agent ? "⌘↵ to reply and send, ⇧⌘↵ to only reply, esc to close." : "⌘↵ to reply, esc to close."
+        }
         value={text}
         disabled={saving}
         onChange={(e) => setText(e.target.value)}
@@ -52,20 +54,7 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
         }}
       />
       <div className="flex gap-2">
-        <span className="inline-flex items-center empty:hidden">{agent && (
-          <LoadingButton
-            size="xs"
-            className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-            title={`Reply and send the conversation to ${agent}`}
-            loading={active === "send"}
-            loadingLabel="Sending…"
-            disabled={!text.trim() || saving}
-            onClick={() => void save(true)}
-          >
-            Reply &amp; send
-          </LoadingButton>
-        )}
-        <RecipientMenu label="Reply & send" standalone={!agent} disabled={!text.trim() || saving} onChoose={to=>void save(true,to)}/></span>
+
         <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
@@ -79,6 +68,27 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
         <Button size="xs" variant="ghost" className="text-ink-muted" onClick={onCancel}>
           Cancel
         </Button>
+        <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
+          {agent && (
+            <LoadingButton
+              size="xs"
+              className="bg-comment-ink text-surface hover:bg-comment-ink/90"
+              title={`Reply and send the conversation to ${agent}`}
+              loading={active === "send"}
+              loadingLabel="Sending…"
+              disabled={!text.trim() || saving}
+              onClick={() => void save(true)}
+            >
+              Reply &amp; send
+            </LoadingButton>
+          )}
+          <RecipientMenu
+            label="Reply & send"
+            standalone={!agent}
+            disabled={!text.trim() || saving}
+            onChoose={(to) => void save(true, to)}
+          />
+        </span>
       </div>
     </div>
   );
@@ -86,6 +96,6 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
 
 type ReplyBoxProps = {
   agent: string | null;
-  onReply: (body: string, andSend: boolean,recipient?:Recipient) => Promise<void>;
+  onReply: (body: string, andSend: boolean, recipient?: Recipient) => Promise<void>;
   onCancel: () => void;
 };

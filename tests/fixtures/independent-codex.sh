@@ -1,9 +1,5 @@
 #!/bin/sh
 set -eu
-if [ "$1" = debug ]; then
-    printf '%s\n' '{"models":[{"slug":"draft-model","display_name":"Draft model","visibility":"list","supported_reasoning_levels":[{"effort":"low"}]}]}'
-    exit
-fi
 test "$1" = app-server
 read_request() {
     IFS= read -r frame
@@ -12,7 +8,16 @@ read_request() {
 read_request initialize
 echo '{"id":1,"result":{}}'
 read_request initialized
-read_request thread/start
+IFS= read -r frame
+case "$frame" in
+    *'"method":"config/read"'*)
+        echo '{"id":2,"result":{"config":{"model":"draft-model","model_reasoning_effort":"low"}}}'
+        read_request model/list
+        echo '{"id":3,"result":{"data":[{"model":"draft-model","displayName":"Draft model","supportedReasoningEfforts":[{"reasoningEffort":"low"}]}],"nextCursor":null}}'
+        exit ;;
+    *'"method":"thread/start"'*) ;;
+    *) exit 1 ;;
+esac
 case "$frame" in *'"model":"draft-model"'*) ;; *) exit 1 ;; esac
 echo '{"id":2,"result":{"thread":{"id":"fresh"}}}'
 read_request turn/start

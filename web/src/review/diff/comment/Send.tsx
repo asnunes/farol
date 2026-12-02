@@ -2,7 +2,8 @@ import { useRecipientLabel } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
-import { Check, Send as SendIcon } from "lucide-react";
+import { HarnessMark } from "@/components/HarnessMark";
+import { Check } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
@@ -34,21 +35,26 @@ export function Send({ comment, agent, actions }: SendProps) {
   }
 
   return (
-    <span className="inline-flex items-center empty:hidden">
+    <span className="agent-split agent-split-primary inline-flex items-center empty:hidden">
       {agent && (
         <LoadingButton
-          variant="ghost"
-          size="icon-xs"
-          className="sender text-comment-faint hover:bg-sunken hover:text-comment-ink"
-          aria-label={sent ? `Sent to ${sent}` : `Send to ${agent}`}
-          title={`Send to ${agent}`}
+          variant="default"
+          size="xs"
+          className="sender max-w-44 bg-comment-ink text-surface hover:bg-comment-ink/90"
+          aria-label={sent ? `Sent to ${sent}` : `Ask ${agent}`}
+          title={`Ask ${agent}`}
           loading={sending}
           onClick={() => void press()}
         >
           {sent ? (
             <Check className="size-3.5 text-add-ink" aria-hidden="true" />
           ) : (
-            <SendIcon className="size-3.5" aria-hidden="true" />
+            <>
+              <span aria-hidden="true">
+                <HarnessMark harness={agent} className="text-current" />
+              </span>
+              <span className="truncate">Ask {agent}</span>
+            </>
           )}
         </LoadingButton>
       )}

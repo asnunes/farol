@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
@@ -46,13 +46,13 @@ describe("the box a comment is written in", () => {
     expect(field.value).toBe("Why?");
   });
 
-  it("puts Ask first when a session is connected", () => {
+  it("labels the primary action with the connected agent", () => {
     render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={vi.fn()} />);
 
-    const [ask, comment] = screen.getAllByRole("button");
-    expect(ask).toBe(screen.getByRole("button", { name: "Ask Claude Code" }));
-    expect(within(ask).getByRole("img", { name: "Claude Code" })).toBeTruthy();
-    expect(comment.textContent).toBe("Comment");
+    const ask = screen.getByRole("button", { name: "Ask Claude Code" });
+    expect(ask.textContent).toContain("Ask Claude Code");
+    expect(ask.querySelector("svg")).toBeTruthy();
+    expect(screen.getByRole("button", {name:"Comment"})).toBeTruthy();
   });
 
   it("hands focus back without moving the page", () => {

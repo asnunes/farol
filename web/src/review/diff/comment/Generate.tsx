@@ -67,7 +67,7 @@ export function Generate({ label, onGenerate, agent }: GenerateProps) {
           Added to your instruction from Settings{agent && " · ⌘↵ generates"}
         </span>
         <div className="flex gap-2">
-          {agent && (
+          <span className="agent-split agent-split-primary inline-flex items-center">{agent && (
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
@@ -79,13 +79,13 @@ export function Generate({ label, onGenerate, agent }: GenerateProps) {
               {label === "Regenerate" ? "Regenerate" : "Generate"}
             </LoadingButton>
           )}
-          <RecipientMenu
+          <RecipientMenu action="thread.pending"
             label="Generate"
             standalone={!agent}
             disabled={!note.trim() || busy}
             onChoose={(to) => void generate(note, to)}
           />
-          <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setAsking(false)}>
+          </span><Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setAsking(false)}>
             Cancel
           </Button>
         </div>
@@ -124,7 +124,7 @@ export function Generate({ label, onGenerate, agent }: GenerateProps) {
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
-          <RecipientItems onChoose={(to) => void generate("", to)} />
+          <RecipientItems action="thread.pending" onChoose={(to) => void generate("", to)} />
           <DropdownMenuItem onSelect={() => setAsking(true)}>
             <span className="font-sans text-xs text-ink-soft">{label} with instructions…</span>
             <span className="font-sans text-xs text-faint">

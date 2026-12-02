@@ -6,7 +6,6 @@ import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import { Textarea } from "@/components/ui/textarea";
 
-
 /** Where a comment gets written: a plain box under the lines it is about.
  *
  * Markdown goes in as it is typed and is rendered only once it is saved. A
@@ -44,11 +43,11 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
 
   const keysText = keysFor(agent, onAddAsPending !== undefined);
 
-  async function save(action: CommentAction,...to:[Recipient?]) {
+  async function save(action: CommentAction, ...to: [Recipient?]) {
     if (!text.trim() || saving) return;
     setActive(action);
     try {
-      if (action === "send") await onSaveAndSend(text,...to);
+      if (action === "send") await onSaveAndSend(text, ...to);
       else if (action === "pending") await onAddAsPending?.(text);
       else await onSave(text);
     } finally {
@@ -104,20 +103,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
       {/* With a session connected, asking is the point, so it is the button
           that stands out and comes first; saving alone is the quieter one. */}
       <div className="mt-2 flex flex-wrap gap-2">
-        <span className="inline-flex items-center empty:hidden">{agent && (
-          <LoadingButton
-            size="xs"
-            className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-            title={`Start the thread and send it to ${agent}`}
-            loading={active === "send"}
-            loadingLabel="Sending…"
-            disabled={!text.trim() || saving}
-            onClick={() => void save("send")}
-          >
-            Ask <HarnessMark harness={agent} className="text-current" />
-          </LoadingButton>
-        )}
-        <RecipientMenu label="Ask" standalone={!agent} disabled={!text.trim() || saving} onChoose={to => void save("send",to)} /></span>
+
         <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
@@ -145,6 +131,30 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
         <Button size="xs" variant="ghost" className="text-ink-muted" onClick={onCancel}>
           Cancel
         </Button>
+        <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
+          {agent && (
+            <LoadingButton
+              size="xs"
+              className="bg-comment-ink text-surface hover:bg-comment-ink/90"
+              title={`Start the thread and send it to ${agent}`}
+              loading={active === "send"}
+              loadingLabel="Sending…"
+              disabled={!text.trim() || saving}
+              onClick={() => void save("send")}
+            >
+              <span aria-hidden="true">
+                <HarnessMark harness={agent} className="text-current" />
+              </span>{" "}
+              Ask {agent}
+            </LoadingButton>
+          )}
+          <RecipientMenu
+            label="Ask"
+            standalone={!agent}
+            disabled={!text.trim() || saving}
+            onChoose={(to) => void save("send", to)}
+          />
+        </span>
       </div>
       <p className="hint mt-1.5 font-sans text-xs text-faint" aria-hidden="true">
         {keysText}
@@ -174,7 +184,7 @@ type BoxProps = {
   onCancel: () => void;
   /** The harness a send reaches, or null — and then there is only Comment. */
   agent: string | null;
-  onSaveAndSend: (body: string,recipient?:Recipient) => Promise<void>;
+  onSaveAndSend: (body: string, recipient?: Recipient) => Promise<void>;
   /** Offered in a peer review: the thread starts with its pending comment. */
   onAddAsPending?: (body: string) => Promise<void>;
 };

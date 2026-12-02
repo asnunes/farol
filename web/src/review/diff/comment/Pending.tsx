@@ -54,7 +54,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
   return (
     <div className="pending overflow-hidden rounded-lg border border-rule-strong bg-surface">
       <div className="flex items-center gap-2 border-b border-rule px-2.5 py-1.5 font-sans text-xs text-ink-muted">
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-rule-strong px-2 text-[0.6875rem] font-medium text-ink-soft">
+        <span className="agent-split inline-flex items-center gap-1.5 rounded-full border border-rule-strong px-2 text-[0.6875rem] font-medium text-ink-soft">
           <span
             className={published ? "size-1.5 rounded-full bg-add-ink" : "size-1.5 rounded-full bg-highlight"}
             aria-hidden="true"
@@ -130,7 +130,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
             (thread.pending?.by === "agent" ? (
               <Generate agent={actions.pendingAgent} label="Regenerate" onGenerate={(note,...to) => actions.generate(thread.id, note,...to)} />
             ) : (
-              <span className="inline-flex items-center">{actions.agent && <Button
+              <span className="agent-split inline-flex items-center">{actions.agent && <Button
                 variant="outline"
                 size="xs"
                 className="h-6 px-2 font-sans"

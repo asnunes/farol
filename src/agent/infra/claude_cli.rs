@@ -1,4 +1,4 @@
-use super::direct::{output, parse_models};
+use super::direct::output;
 use crate::agent::domain::{Model, ModelOptions};
 use crate::error::{Error, Result};
 use serde_json::{Value, json};
@@ -23,10 +23,13 @@ pub(super) fn run(cmd: &mut Command, options: &ModelOptions, prompt: &str) -> Re
         .ok_or_else(|| Error::msg("Claude Code did not return a text result."))
 }
 pub(super) fn models(cmd: &mut Command) -> Result<Vec<Model>> {
-    let input =
-        json!({"type":"control_request","request_id":"farol","request":{"subtype":"initialize"}})
-            .to_string()
-            + "\n";
+    let input = ["initialize", "get_settings"]
+        .map(|method| {
+            json!({"type":"control_request","request_id":method,"request":{"subtype":method}})
+                .to_string()
+        })
+        .join("\n")
+        + "\n";
     let raw = output(
         cmd.args([
             "-p",
@@ -40,15 +43,61 @@ pub(super) fn models(cmd: &mut Command) -> Result<Vec<Model>> {
         &input,
         Some(Duration::from_secs(20)),
     )?;
-    let models = raw
+    let mut rows = Value::Null;
+    let mut applied_model = None;
+    let mut applied_effort = None;
+    for frame in raw
         .split(|b| *b == b'\n')
-        .filter_map(|l| serde_json::from_slice::<Value>(l).ok())
-        .find_map(|v| v.pointer("/response/response/models").cloned())
-        .unwrap_or_default();
-    Ok(parse_models(
-        &models,
-        "value",
-        "displayName",
-        "supportedEffortLevels",
-    ))
+        .filter_map(|line| serde_json::from_slice::<Value>(line).ok())
+    {
+        let response = &frame["response"]["response"];
+        if let Some(models) = response.get("models") {
+            rows = models.clone();
+        }
+        if let Some(applied) = response.get("applied") {
+            applied_model = applied["model"].as_str().map(str::to_owned);
+            applied_effort = applied["effort"].as_str().map(str::to_owned);
+        }
+    }
+    let mut models = parse_models(&rows);
+    if let Some(default) = models.iter_mut().find(|m| m.provider_default) {
+        let id = applied_model.as_deref().or_else(|| {
+            rows.as_array()?.iter().find(|v| v["value"] == "default")?["resolvedModel"].as_str()
+        });
+        default.resolved_label = id.map(|id| {
+            rows.as_array()
+                .into_iter()
+                .flatten()
+                .find(|v| v["value"] != "default" && (v["resolvedModel"] == id || v["value"] == id))
+                .and_then(|row| row["displayName"].as_str())
+                .unwrap_or(id)
+                .to_owned()
+        });
+        default.default_effort = applied_effort;
+    }
+    Ok(models)
+}
+
+fn parse_models(rows: &Value) -> Vec<Model> {
+    rows.as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|v| {
+            let key = v["value"].as_str()?;
+            Some(Model {
+                resolved_label: None,
+                default_effort: None,
+                provider_default: key == "default",
+                id: key.into(),
+                label: v["displayName"].as_str().unwrap_or(key).into(),
+                efforts: v["supportedEffortLevels"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(Value::as_str)
+                    .map(str::to_owned)
+                    .collect(),
+            })
+        })
+        .collect()
 }

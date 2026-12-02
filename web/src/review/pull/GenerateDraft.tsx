@@ -16,7 +16,7 @@ export function GenerateDraft({ agent, requesting, asked, onGenerate }: Generate
     onGenerate(...to);
   }
   return (
-    <div className="inline-flex items-center">
+    <div className="agent-split inline-flex items-center">
       {agent && (
         <LoadingButton
           size="xs"
@@ -35,7 +35,7 @@ export function GenerateDraft({ agent, requesting, asked, onGenerate }: Generate
           Generate
         </LoadingButton>
       )}
-      <RecipientMenu
+      <RecipientMenu action="pull.draft"
         label="Generate draft"
         standalone={!agent}
         disabled={requesting || asked}

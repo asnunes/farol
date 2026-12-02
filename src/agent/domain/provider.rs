@@ -101,7 +101,12 @@ impl Recipient {
 
 #[derive(Debug, Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "camelCase")]
 pub struct RecipientOption {
+    pub harness: String,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub default_for: Vec<String>,
     pub recipient: Recipient,
     pub label: String,
 }
@@ -116,6 +121,12 @@ impl Default for AgentTarget {
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
 pub struct Model {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub resolved_label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(test, ts(optional))]
+    pub default_effort: Option<String>,
     #[serde(default)]
     pub provider_default: bool,
     pub id: String,

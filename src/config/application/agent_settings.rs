@@ -25,16 +25,23 @@ impl AgentSettings {
 
     pub fn independent_recipients(&self) -> Result<Vec<crate::agent::domain::RecipientOption>> {
         use crate::agent::domain::{Recipient, RecipientOption};
-        Ok(self
-            .store
+        self.store
             .providers()?
             .into_iter()
             .filter(|(_, p)| self.runtime.available(p))
-            .map(|(id, p)| RecipientOption {
-                recipient: Recipient::Independent { provider: id },
-                label: p.label,
+            .map(|(id, p)| {
+                let catalog = self.store.catalog(&id, &p)?;
+                let default = catalog.models.iter().find(|m| m.provider_default);
+                Ok(RecipientOption {
+                    model: default.and_then(|m| m.resolved_label.clone()),
+                    effort: default.and_then(|m| m.default_effort.clone()),
+                    harness: p.harness.name().into(),
+                    default_for: vec![],
+                    recipient: Recipient::Independent { provider: id },
+                    label: p.label,
+                })
             })
-            .collect())
+            .collect()
     }
     pub fn actions(&self) -> &[AgentAction] {
         self.actions
