@@ -1,3 +1,5 @@
+import { RecipientMenu } from "@/review/RecipientMenu";
+import type { Recipient } from "@/wire/Recipient";
 import { HarnessMark } from "@/components/HarnessMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -42,11 +44,11 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
 
   const keysText = keysFor(agent, onAddAsPending !== undefined);
 
-  async function save(action: CommentAction) {
+  async function save(action: CommentAction,...to:[Recipient?]) {
     if (!text.trim() || saving) return;
     setActive(action);
     try {
-      if (action === "send") await onSaveAndSend(text);
+      if (action === "send") await onSaveAndSend(text,...to);
       else if (action === "pending") await onAddAsPending?.(text);
       else await onSave(text);
     } finally {
@@ -102,7 +104,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
       {/* With a session connected, asking is the point, so it is the button
           that stands out and comes first; saving alone is the quieter one. */}
       <div className="mt-2 flex flex-wrap gap-2">
-        {agent && (
+        <span className="inline-flex items-center empty:hidden">{agent && (
           <LoadingButton
             size="xs"
             className="bg-comment-ink text-surface hover:bg-comment-ink/90"
@@ -115,6 +117,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
             Ask <HarnessMark harness={agent} className="text-current" />
           </LoadingButton>
         )}
+        <RecipientMenu label="Ask" standalone={!agent} disabled={!text.trim() || saving} onChoose={to => void save("send",to)} /></span>
         <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
@@ -171,7 +174,7 @@ type BoxProps = {
   onCancel: () => void;
   /** The harness a send reaches, or null — and then there is only Comment. */
   agent: string | null;
-  onSaveAndSend: (body: string) => Promise<void>;
+  onSaveAndSend: (body: string,recipient?:Recipient) => Promise<void>;
   /** Offered in a peer review: the thread starts with its pending comment. */
   onAddAsPending?: (body: string) => Promise<void>;
 };

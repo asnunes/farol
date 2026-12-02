@@ -1,3 +1,4 @@
+import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { useCallback, useEffect } from "react";
@@ -84,7 +85,7 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     creating: open.isPending,
     chooseMode: async (value: ReviewMode) => { await report(mode.mutateAsync(value)); },
     openPull: (title: string, body: string) => report(open.mutateAsync({ title, body })),
-    generatePullDraft: async () => (await report(draft.mutateAsync())) !== null,
+    generatePullDraft: async (recipient?:Recipient) => (await report(draft.mutateAsync(recipient))) !== null,
     push: async () => (await report(push.mutateAsync())) !== null,
     syncRead: () => report(sync.mutateAsync()),
     submit: (verdict: Verdict, summary: string) => report(submit.mutateAsync({ verdict, summary })),

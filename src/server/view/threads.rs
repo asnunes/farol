@@ -45,6 +45,7 @@ pub struct CommentsView {
     /// The harness a Send would reach, or null — and then there is no button.
     /// Carried here because the only reader is the comment's own row.
     pub agent: Option<String>,
+    pub recipients: Vec<crate::agent::domain::RecipientOption>,
     pub action_agents: BTreeMap<String, Option<String>>,
 }
 
@@ -97,6 +98,7 @@ impl CommentsView {
                 .collect(),
             agent: agent.map(str::to_owned),
             action_agents: BTreeMap::new(),
+            recipients: vec![],
         }
     }
 }

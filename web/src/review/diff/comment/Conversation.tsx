@@ -1,3 +1,4 @@
+import { useHasRecipients } from "@/hooks/useRecipients";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { MessageSquareReply } from "lucide-react";
@@ -21,6 +22,7 @@ import type { CommentView, RemotePendingView } from "@/api";
  * its work. */
 export function Conversation({ comment, actions, remote, offerUse, under }: ConversationProps) {
   const [replying, setReplying] = useState(false);
+  const hasRecipients=useHasRecipients();
   const peer = actions.pendingOffered;
 
   return (
@@ -40,7 +42,7 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
         <Unsent
           agent={actions.agent}
           reply={comment.replies.length > 0}
-          onSend={() => actions.send(comment.id)}
+          onSend={(...to) => actions.send(comment.id,...to)}
         />
       )}
       {comment.pending !== null && (
@@ -49,8 +51,8 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
       {replying ? (
         <ReplyBox
           agent={actions.agent}
-          onReply={async (body, andSend) => {
-            await actions.reply(comment.id, body, andSend);
+          onReply={async (body, andSend,...to) => {
+            await actions.reply(comment.id, body, andSend,...to);
             setReplying(false);
           }}
           onCancel={() => setReplying(false)}
@@ -68,10 +70,10 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
           </Button>
           {/* Once there is a pending comment, a new one is Regenerate, on the
               comment itself. */}
-          {peer && actions.pendingAgent && comment.pending === null && (
+          {peer && (actions.pendingAgent || hasRecipients) && comment.pending === null && (
             <Generate
-              label="Generate pending comment"
-              onGenerate={(note) => actions.generate(comment.id, note)}
+              label="Generate pending comment" agent={actions.pendingAgent}
+              onGenerate={(note,...to) => actions.generate(comment.id, note,...to)}
             />
           )}
         </div>

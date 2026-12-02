@@ -45,8 +45,8 @@ export function AtLine({ at, commentary }: AtLineProps) {
             select.close();
           }}
           agent={actions.agent}
-          onSaveAndSend={async (body) => {
-            await actions.addAndSend({ path, ...span }, body, select.close);
+          onSaveAndSend={async (body,...to) => {
+            await actions.addAndSend({ path, ...span }, body, select.close,...to);
           }}
           onAddAsPending={
             actions.pendingOffered

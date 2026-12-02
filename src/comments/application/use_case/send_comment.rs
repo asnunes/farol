@@ -25,6 +25,9 @@ impl SendComment {
 
     /// Which harness a press would reach, for the button to say so — or none,
     /// and then there is no button.
+    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
+        self.dispatch.recipients()
+    }
     pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
         self.dispatch.choices()
     }
@@ -36,8 +39,12 @@ impl SendComment {
     /// change made from the terminal counts on the next one that leaves. An
     /// unreadable configuration stops it instead of falling back to the
     /// default, which would put words the user replaced in front of the agent.
-    pub fn execute(&self, id: &str) -> Result<()> {
-        self.dispatch.submit(id, Purpose::Answer, None)
+    pub fn execute(
+        &self,
+        id: &str,
+        recipient: Option<crate::agent::domain::Recipient>,
+    ) -> Result<()> {
+        self.dispatch.submit(id, Purpose::Answer, None, recipient)
     }
 }
 
@@ -95,7 +102,7 @@ mod tests {
         let world = World::new();
         let comment = world.comment();
 
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         assert_eq!(
             world.channel.sent(),
@@ -112,13 +119,13 @@ mod tests {
         let comment = world.comment();
 
         world.instruct("Only answer. Leave it open.");
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
         world
             .comments
             .reply(&comment.id, Author::Agent("Claude Code".into()), "Done.")
             .unwrap();
         world.instruct("Fix it.");
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         let sent = world.channel.sent();
         assert!(
@@ -135,7 +142,7 @@ mod tests {
         let comment = world.comment();
         world.instruct("   ");
 
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         assert!(
             world.channel.sent()[0]
@@ -149,7 +156,7 @@ mod tests {
         let world = World::new();
         let comment = world.comment();
 
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
         let waiting = world.comments.all().unwrap().comments[0]
             .conversation
             .waiting
@@ -171,7 +178,7 @@ mod tests {
             .comments
             .reply(&comment.id, Author::Reviewer, "And Y?")
             .unwrap();
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         let second = &world.channel.sent()[1];
         assert!(
@@ -192,7 +199,7 @@ mod tests {
             world.write_pending(),
         ));
 
-        assert!(send.execute(&comment.id).is_err());
+        assert!(send.execute(&comment.id, None).is_err());
         assert_eq!(
             world.comments.all().unwrap().comments[0]
                 .conversation
@@ -213,7 +220,7 @@ mod tests {
             world.write_pending(),
         ));
 
-        assert!(send.execute(&comment.id).is_err());
+        assert!(send.execute(&comment.id, None).is_err());
         assert!(
             world.channel.sent().is_empty(),
             "the default must not go out in place of an instruction the user wrote"
@@ -224,7 +231,7 @@ mod tests {
     fn an_unknown_comment_sends_nothing_and_says_how_to_list_them() {
         let world = World::new();
 
-        let error = world.send().execute("nope").unwrap_err();
+        let error = world.send().execute("nope", None).unwrap_err();
 
         assert!(error.to_string().contains("farol thread list"), "{error}");
         assert!(world.channel.sent().is_empty());
@@ -243,7 +250,7 @@ mod tests {
         ));
 
         assert_eq!(send.harness(), None);
-        let error = send.execute(&comment.id).unwrap_err();
+        let error = send.execute(&comment.id, None).unwrap_err();
         assert!(error.to_string().contains("copy the comment"), "{error}");
     }
 
@@ -269,7 +276,7 @@ mod tests {
             world.write_pending(),
         ));
 
-        send.execute(&comment.id).unwrap();
+        send.execute(&comment.id, None).unwrap();
 
         assert!(
             world.channel.sent()[0]

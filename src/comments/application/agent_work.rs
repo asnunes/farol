@@ -34,6 +34,35 @@ impl AgentWork {
         }
     }
 
+    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
+        use crate::agent::domain::{Recipient, RecipientOption};
+        let mut options = Vec::new();
+        if let Some((_, origin)) = &self.origin {
+            options.push(RecipientOption {
+                recipient: Recipient::Origin {},
+                label: format!("Original session · {}", origin.harness()),
+            });
+        }
+        // Settings reports a broken provider file. Reading local threads still
+        // works, and the original session remains a usable destination.
+        if let Ok(independent) = self.settings.independent_recipients() {
+            options.extend(independent);
+        }
+        options
+    }
+
+    pub fn resolve_for_send(
+        &self,
+        action: &AgentAction,
+        recipient: Option<crate::agent::domain::Recipient>,
+    ) -> Result<Destination> {
+        let saved = self.settings.target(action)?;
+        self.from_target(match recipient {
+            Some(r) => r.for_send(saved),
+            None => saved,
+        })
+    }
+
     pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
         self.settings
             .actions()
@@ -43,7 +72,7 @@ impl AgentWork {
     }
 
     pub fn resolve(&self, action: &AgentAction) -> Result<Destination> {
-        self.from_target(self.settings.target(action)?)
+        self.resolve_for_send(action, None)
     }
 
     pub fn from_target(&self, target: AgentTarget) -> Result<Destination> {

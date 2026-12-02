@@ -1,3 +1,5 @@
+import { RecipientMenu } from "@/review/RecipientMenu";
+import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
@@ -15,12 +17,12 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
 
   useEffect(() => box.current?.focus(), []);
 
-  async function save(andSend: boolean) {
+  async function save(andSend: boolean,...to:[Recipient?]) {
     if (!text.trim() || saving) return;
-    const send = andSend && agent !== null;
+    const send = andSend && (agent !== null || to.length>0);
     setActive(send ? "send" : "reply");
     try {
-      await onReply(text, send);
+      await onReply(text, send,...to);
     } finally {
       setActive(null);
     }
@@ -50,7 +52,7 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
         }}
       />
       <div className="flex gap-2">
-        {agent && (
+        <span className="inline-flex items-center empty:hidden">{agent && (
           <LoadingButton
             size="xs"
             className="bg-comment-ink text-surface hover:bg-comment-ink/90"
@@ -63,6 +65,7 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
             Reply &amp; send
           </LoadingButton>
         )}
+        <RecipientMenu label="Reply & send" standalone={!agent} disabled={!text.trim() || saving} onChoose={to=>void save(true,to)}/></span>
         <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
@@ -83,6 +86,6 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
 
 type ReplyBoxProps = {
   agent: string | null;
-  onReply: (body: string, andSend: boolean) => Promise<void>;
+  onReply: (body: string, andSend: boolean,recipient?:Recipient) => Promise<void>;
   onCancel: () => void;
 };

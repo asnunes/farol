@@ -71,6 +71,41 @@ pub enum AgentTarget {
     },
 }
 
+/// The recipient chosen for this send. Model options belong to the provider for which they were saved.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
+pub enum Recipient {
+    Origin {},
+    Independent { provider: String },
+}
+
+impl Recipient {
+    pub fn for_send(self, saved: AgentTarget) -> AgentTarget {
+        match (self, saved) {
+            (Self::Origin {}, _) => AgentTarget::Origin {},
+            (
+                Self::Independent { provider },
+                AgentTarget::Independent {
+                    provider: configured,
+                    options,
+                },
+            ) if provider == configured => AgentTarget::Independent { provider, options },
+            (Self::Independent { provider }, _) => AgentTarget::Independent {
+                provider,
+                options: ModelOptions::default(),
+            },
+        }
+    }
+}
+
+#[derive(Debug, Serialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+pub struct RecipientOption {
+    pub recipient: Recipient,
+    pub label: String,
+}
+
 impl Default for AgentTarget {
     fn default() -> Self {
         Self::Origin {}

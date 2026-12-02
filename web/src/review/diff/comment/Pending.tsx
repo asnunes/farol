@@ -1,3 +1,5 @@
+import { RecipientMenu } from "@/review/RecipientMenu";
+import { useHasRecipients } from "@/hooks/useRecipients";
 import { HarnessMark } from "@/components/HarnessMark";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,6 +20,7 @@ import type { CommentView, RemotePendingView } from "@/api";
  * request's page or left by a thread that was closed: then there is no
  * conversation to ask the agent from. */
 export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
+  const hasRecipients=useHasRecipients();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const by = thread?.pending?.name ?? "you";
@@ -123,18 +126,18 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
           </Button>
           {/* What the agent wrote can be written again; what the reviewer
               wrote is theirs, and the agent is asked about it instead. */}
-          {thread && (thread.pending?.by === "agent" ? actions.pendingAgent : actions.agent) &&
+          {thread && (hasRecipients || (thread.pending?.by === "agent" ? actions.pendingAgent : actions.agent)) &&
             (thread.pending?.by === "agent" ? (
-              <Generate label="Regenerate" onGenerate={(note) => actions.generate(thread.id, note)} />
+              <Generate agent={actions.pendingAgent} label="Regenerate" onGenerate={(note,...to) => actions.generate(thread.id, note,...to)} />
             ) : (
-              <Button
+              <span className="inline-flex items-center">{actions.agent && <Button
                 variant="outline"
                 size="xs"
                 className="h-6 px-2 font-sans"
                 onClick={() => void actions.send(thread.id)}
               >
                 Ask <HarnessMark harness={actions.agent ?? ""} className="text-current" /> about it
-              </Button>
+              </Button>}<RecipientMenu label="Ask" standalone={!actions.agent} onChoose={to=>void actions.send(thread.id,to)}/></span>
             ))}
           <Button
             variant="ghost"

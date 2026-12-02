@@ -14,5 +14,11 @@ case " $* " in
     grep -q 'Why this order?'
     printf '%s\n' '{"result":"A fresh answer."}'
     ;;
+  *" --output-format json "*)
+    case "$(cat)" in
+      *"title and description"*) printf '%s\n' '{"result":"{\"title\":\"One draft\",\"body\":\"One send\"}"}' ;;
+      *) printf '%s\n' '{"result":"One send only."}' ;;
+    esac
+    ;;
   *) exit 1 ;;
 esac

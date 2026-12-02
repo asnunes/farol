@@ -1,3 +1,4 @@
+import { ReviewRecipients } from "@/hooks/useRecipients";
 import { useCallback, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -138,7 +139,7 @@ export default function App() {
   }
 
   return (
-    <TooltipProvider>
+    <ReviewRecipients.Provider value={comments.recipients}><TooltipProvider>
       <div
         className={cn(
           // `dvh` and not `vh`: a phone's browser chrome slides in and out over
@@ -230,6 +231,6 @@ export default function App() {
         {failed && <Failed what={failed} onClose={() => setFailed(null)} />}
         {told && !failed && <Toast what={told} onGone={forget} />}
       </div>
-    </TooltipProvider>
+    </TooltipProvider></ReviewRecipients.Provider>
   );
 }

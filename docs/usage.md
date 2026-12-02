@@ -130,12 +130,12 @@ known. With the original-session destination, Send is available once a session i
 
 ### Choose the agent for each action
 
-In **Settings → Agents → Actions**, expand an action to choose where Farol should answer threads, generate pending
+In **Settings → Agents → Actions**, choose the default destination where Farol should answer threads, generate pending
 comments and draft pull requests. **Original session** uses the conversation that
 opened the review, including its model and effort. An independent provider runs
 its own CLI in the review worktree, even when the review was opened from a plain
 terminal. Each action has its own provider, model and effort. Save changes with
-the settings bar.
+the settings bar. Beside Ask, Send or Generate, open the destination menu to send this request to a different agent. The original session and independent providers are separate choices. Selecting an alternative keeps the saved default for future sends. An alternate independent provider uses its own model and effort defaults.
 
 Open **Agents → Providers** to inspect an installation and refresh its models. **Provider default** leaves the option
 to the CLI; **Enter model ID** accepts an unlisted model. Farol offers effort

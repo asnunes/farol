@@ -38,6 +38,9 @@ impl Dispatch {
         }
     }
 
+    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
+        self.agents.recipients()
+    }
     pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
         self.agents.choices()
     }
@@ -45,7 +48,13 @@ impl Dispatch {
         self.agents.resolve(action).ok().map(|d| d.name().into())
     }
 
-    pub fn submit(&self, id: &str, purpose: Purpose, note: Option<String>) -> Result<()> {
+    pub fn submit(
+        &self,
+        id: &str,
+        purpose: Purpose,
+        note: Option<String>,
+        recipient: Option<crate::agent::domain::Recipient>,
+    ) -> Result<()> {
         let action = match purpose {
             Purpose::Answer => &SendComment::ACTION,
             Purpose::Pending => &GeneratePending::ACTION,
@@ -54,7 +63,7 @@ impl Dispatch {
         if thread.conversation.waiting.is_some() {
             return Err(AgentError::Busy.into());
         }
-        let (dest, ticket) = self.admit(action, Some(id))?;
+        let (dest, ticket) = self.admit(action, Some(id), recipient)?;
         self.schedule(id, purpose, note, dest, ticket)
     }
 
@@ -62,8 +71,9 @@ impl Dispatch {
         &self,
         action: &AgentAction,
         thread: Option<&str>,
+        recipient: Option<crate::agent::domain::Recipient>,
     ) -> Result<(Destination, Ticket)> {
-        let dest = self.agents.resolve(action)?;
+        let dest = self.agents.resolve_for_send(action, recipient)?;
         self.advance()?;
         let ticket = self.agents.reserve(thread, &dest)?;
         Ok((dest, ticket))
@@ -324,8 +334,8 @@ mod tests {
             .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
             .unwrap();
 
-        world.send_comment().execute(&first.id).unwrap();
-        world.send_comment().execute(&second.id).unwrap();
+        world.send_comment().execute(&first.id, None).unwrap();
+        world.send_comment().execute(&second.id, None).unwrap();
 
         assert_eq!(world.channel.sent().len(), 1, "the second is held back");
         assert_eq!(stage(&world, &second.id), Some(Stage::Queued));
@@ -353,10 +363,10 @@ mod tests {
             .comments
             .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
             .unwrap();
-        world.send_comment().execute(&first.id).unwrap();
-        world.send_comment().execute(&second.id).unwrap();
+        world.send_comment().execute(&first.id, None).unwrap();
+        world.send_comment().execute(&second.id, None).unwrap();
 
-        assert!(world.send_comment().execute(&second.id).is_err());
+        assert!(world.send_comment().execute(&second.id, None).is_err());
         assert_eq!(world.channel.sent().len(), 1);
         assert_eq!(stage(&world, &second.id), Some(Stage::Queued));
         world.comments.close(&first.id).unwrap();
@@ -371,11 +381,11 @@ mod tests {
             .comments
             .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
             .unwrap();
-        world.send_comment().execute(&first.id).unwrap();
+        world.send_comment().execute(&first.id, None).unwrap();
 
         world
             .generate_pending()
-            .execute(&second.id, "shorter")
+            .execute(&second.id, "shorter", None)
             .unwrap();
         let waiting = world
             .comments

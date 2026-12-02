@@ -42,7 +42,7 @@ describe("a file's comments", () => {
 
   it("shows the saved thread even when sending it to the agent fails", async () => {
     const saved = comment("1");
-    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], actionAgents: {}, agent: null };
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null };
     vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
       .mockResolvedValue({ ...empty, files: { "src/a.rs": [saved] } });
     vi.spyOn(api, "addComment").mockResolvedValue(saved);
@@ -64,7 +64,7 @@ describe("a file's comments", () => {
   });
 
   async function loaded(files: Record<string, CommentView[]>) {
-    vi.spyOn(api, "comments").mockResolvedValue({ files, lenses: {}, blocks: {}, drifted: [], unreadable: [], actionAgents: {}, agent: null });
+    vi.spyOn(api, "comments").mockResolvedValue({ files, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null });
     const onError = vi.fn();
     const { result } = renderHook(() => useComments(onError));
     const first = Object.keys(files)[0];

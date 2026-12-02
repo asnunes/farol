@@ -1,3 +1,4 @@
+import { useHasRecipients } from "@/hooks/useRecipients";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
@@ -14,6 +15,7 @@ import type { PullRequestView } from "@/api";
  * `usePullRequestForm`; the pieces of the form are drawn by their own
  * components. */
 export function CreatePullRequest({ pull, branch, agent, github }: CreatePullRequestProps) {
+  const hasRecipients=useHasRecipients();
   const [open, setOpen] = useState(false);
   const form = usePullRequestForm(pull.draft, github);
   // Pushed means the host has the branch; without it, Create pushes first.
@@ -66,12 +68,12 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
                   )}
                 </DialogDescription>
               </DialogHeader>
-              {agent && (
+              {(agent || hasRecipients) && (
                 <GenerateDraft
                   agent={agent}
                   requesting={github.requestingDraft}
                   asked={form.asked}
-                  onGenerate={() => void form.generate()}
+                  onGenerate={(...to) => void form.generate(...to)}
                 />
               )}
               <PullRequestFields form={form} />

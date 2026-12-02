@@ -1,3 +1,4 @@
+import { ReviewRecipients } from "@/hooks/useRecipients";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Comment } from "./Comment";
@@ -15,6 +16,18 @@ describe("a comment on the page", () => {
 
     expect(container.querySelector("strong")?.textContent).toBe("here");
     expect(container.querySelector("code")?.textContent).toBe("foo()");
+  });
+
+  it("submits one chosen destination even when the original session is unavailable", async () => {
+    const actions = noComments();
+    const recipient = { kind: "independent", provider: "work" } as const;
+    render(<ReviewRecipients.Provider value={[{ recipient, label: "Work Claude" }]}>
+      <Comment comment={comment()} actions={actions} />
+    </ReviewRecipients.Provider>);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Send: choose destination" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Work Claude/ }));
+    await waitFor(() => expect(actions.send).toHaveBeenCalledWith("18cb-3731", recipient));
+    expect(actions.send).toHaveBeenCalledTimes(1);
   });
 
   it("says which lines it is about", () => {

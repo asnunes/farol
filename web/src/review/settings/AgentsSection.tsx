@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { ChevronDown, RefreshCw } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { HarnessMark } from "@/components/HarnessMark";
 import { AgentActionRow } from "./AgentActionRow";
@@ -8,7 +7,6 @@ import type { AgentsView } from "@/wire/AgentsView";
 import type { AgentTarget } from "@/wire/AgentTarget";
 
 export function AgentsSection({ page, view, drafts, refresh, busy, error }: AgentsSectionProps) {
-  const [openAction, setOpenAction] = useState<string | null>(null);
   return (
     <>
       {error && (
@@ -17,32 +15,34 @@ export function AgentsSection({ page, view, drafts, refresh, busy, error }: Agen
         </p>
       )}
       {view && page === "actions" && (
-        <section aria-label="Actions" className="divide-y divide-rule border-y border-rule">
-          {view.actions.map((action) => (
-            <AgentActionRow
-              key={action.id}
-              action={action}
-              providers={view.providers}
-              drafts={drafts}
-              busy={busy}
-              open={openAction === action.id}
-              toggle={() => setOpenAction(openAction === action.id ? null : action.id)}
-            />
-          ))}
+        <section aria-label="Actions">
+          <p className="mb-3 text-sm text-ink-muted">
+            Default destination for each action. Choose another when you send.
+          </p>
+          <div className="divide-y divide-rule border-y border-rule">
+            {view.actions.map((action) => (
+              <AgentActionRow
+                key={action.id}
+                action={action}
+                providers={view.providers}
+                drafts={drafts}
+                busy={busy}
+              />
+            ))}
+          </div>
         </section>
       )}
       {view && page === "providers" && (
         <section aria-label="Available providers" className="divide-y divide-rule border-y border-rule">
           {view.providers.map((provider) => (
-            <details key={provider.id} className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-3 py-4 text-sm [&::-webkit-details-marker]:hidden">
+            <article key={provider.id}>
+              <header className="flex items-center gap-3 py-4 text-sm">
                 <HarnessMark harness={provider.harness} />
                 <span className="min-w-0 flex-1 break-words font-medium">{provider.label}</span>
                 <span className="text-xs text-ink-muted">
                   {provider.available ? "Installed" : "Executable unavailable"}
                 </span>
-                <ChevronDown className="size-4 text-ink-muted group-open:rotate-180" aria-hidden="true" />
-              </summary>
+              </header>
               <div className="pb-5 pl-6 text-sm">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-medium">Models</h3>
@@ -66,7 +66,7 @@ export function AgentsSection({ page, view, drafts, refresh, busy, error }: Agen
                   <p className="text-ink-muted">No models reported.</p>
                 )}
               </div>
-            </details>
+            </article>
           ))}
         </section>
       )}

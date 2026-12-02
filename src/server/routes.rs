@@ -26,6 +26,12 @@ mod watch;
 use super::{AppState, assets, view};
 use crate::error::Error;
 
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct SendBody {
+    recipient: Option<crate::agent::domain::Recipient>,
+}
+
 pub(super) fn review_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/review", get(review::review))

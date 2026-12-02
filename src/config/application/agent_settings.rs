@@ -23,6 +23,19 @@ impl AgentSettings {
         }
     }
 
+    pub fn independent_recipients(&self) -> Result<Vec<crate::agent::domain::RecipientOption>> {
+        use crate::agent::domain::{Recipient, RecipientOption};
+        Ok(self
+            .store
+            .providers()?
+            .into_iter()
+            .filter(|(_, p)| self.runtime.available(p))
+            .map(|(id, p)| RecipientOption {
+                recipient: Recipient::Independent { provider: id },
+                label: p.label,
+            })
+            .collect())
+    }
     pub fn actions(&self) -> &[AgentAction] {
         self.actions
     }

@@ -1,3 +1,4 @@
+import type { Recipient } from "@/wire/Recipient";
 import type { AgentsView } from "./wire/AgentsView";
 import type { AgentTarget } from "./wire/AgentTarget";
 import { sessionPath } from "./lib/session";
@@ -85,8 +86,8 @@ export const api = {
       body: JSON.stringify({ body }),
     }).then(json<CommentView>),
   /** Only the id goes: the server builds the message from the comment it holds. */
-  sendComment: (id: string) =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/send`), "POST"),
+  sendComment: (id: string, recipient?: Recipient) =>
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/send`), "POST", recipient ? {recipient} : undefined),
 
   /** The pull request, the review mode and each thread's pending comment. */
   github: (signal?: AbortSignal) => fetch(sessionPath("/github"), { signal }).then(json<PullRequestView>),
@@ -99,8 +100,8 @@ export const api = {
   removePending: (id: string) =>
     send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "DELETE"),
   /** Ask the agent to write it; `instruction` is the note for this one. */
-  generatePending: (id: string, instruction = "") =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/generate`), "POST", { instruction }),
+  generatePending: (id: string, instruction = "", recipient?:Recipient) =>
+    send(sessionPath(`/comments/${encodeURIComponent(id)}/generate`), "POST", { instruction, recipient }),
   /** Only the verdict and summary go: what is submitted is what is pending. */
   submitReview: (verdict: Verdict, summary: string) =>
     fetch(sessionPath("/github/review"), {
@@ -120,7 +121,7 @@ export const api = {
       body: JSON.stringify({ title, body }),
     }).then(json<OpenedPullView>),
   /** The agent writes the draft back; it arrives with `PullRequestView.draft`. */
-  generatePullDraft: () => send(sessionPath("/github/pull/draft"), "POST"),
+  generatePullDraft: (recipient?:Recipient) => send(sessionPath("/github/pull/draft"), "POST", recipient ? {recipient} : undefined),
 };
 
 /** The page, top to bottom: each block announced, then the files it holds, then

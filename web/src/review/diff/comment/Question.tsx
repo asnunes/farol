@@ -39,7 +39,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
         {comment.waiting?.stage === "queued" ? (
           <Queued waiting={comment.waiting} />
         ) : (
-          actions.agent && canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
+          canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
         )}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />

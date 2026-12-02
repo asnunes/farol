@@ -2736,6 +2736,39 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
             .0,
         200
     );
+    let once =
+        serde_json::json!({"recipient":{"kind":"independent","provider":"claude"}}).to_string();
+    let send = format!("/api/comments/{thread}/send");
+    assert_eq!(
+        server
+            .probe("POST", &send, Some(r#"{"recipient":{"kind":"origin"}}"#))
+            .0,
+        400
+    );
+    assert_eq!(server.probe("POST", &send, Some(&once)).0, 204);
+    let changed = settled_answer(&server);
+    assert_eq!(changed["replies"][1]["name"], "Claude Code");
+    assert_eq!(changed["replies"][1]["body"], "One send only.");
+    assert_eq!(
+        server.json("/api/comments")["actionAgents"]["thread.answer"],
+        "Work Claude"
+    );
+    let (status, error) = server.probe("POST", "/api/github/pull/draft", Some(&once));
+    assert_eq!(status, 202, "{error}");
+    let (status, error) = server.probe(
+        "POST",
+        &format!("/api/comments/{thread}/generate"),
+        Some(&once),
+    );
+    assert_eq!(status, 204, "{error}");
+    let pending = settled_answer(&server);
+    assert!(
+        pending["answerNotice"]
+            .as_str()
+            .unwrap()
+            .contains("pending comment"),
+        "the captured comment reached the GitHub writer"
+    );
     let draft = serde_json::json!({"kind":"independent","provider":"codex","options":{"model":"draft-model","effort":"low","manual":false}});
     assert_eq!(
         server

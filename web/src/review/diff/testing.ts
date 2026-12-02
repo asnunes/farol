@@ -14,7 +14,7 @@ export function noComments(): CommentActions {
     add: vi.fn().mockResolvedValue(undefined),
     close: vi.fn().mockResolvedValue(undefined),
     agent: null,
-    pendingAgent: null, draftAgent: null,
+    pendingAgent: null, draftAgent: null, recipients:[],
     send: vi.fn().mockResolvedValue(true),
     addAndSend: vi.fn().mockResolvedValue(undefined),
     reply: vi.fn().mockResolvedValue(undefined),

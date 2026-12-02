@@ -39,8 +39,8 @@ impl GeneratePullDraft {
         }
     }
 
-    pub fn execute(&self) -> Result<()> {
-        let (dest, ticket) = self.dispatch.admit(&Self::ACTION, None)?;
+    pub fn execute(&self, recipient: Option<crate::agent::domain::Recipient>) -> Result<()> {
+        let (dest, ticket) = self.dispatch.admit(&Self::ACTION, None, recipient)?;
         let origin = dest.origin_key().map(str::to_owned);
         let lease = ticket.start()?;
 
