@@ -6,15 +6,15 @@ import { cn } from "@/lib/utils";
  * tooltip and what a screen reader says, for whoever does not know the
  * drawing.
  *
- * In the status line's own colour, not the brand's: colour on this screen
- * means something to act on, and a mark only says who. Claude's mark is
+ * The mark uses the theme's neutral foreground by default. On a filled
+ * button it inherits the button label's colour for contrast. Claude's mark is
  * Simple Icons' (CC0) and OpenAI's LobeHub's (MIT), drawn here rather than
  * pulled in as packages for one path each. */
 export function HarnessMark({ harness, className }: HarnessMarkProps) {
   const path = MARKS[harness];
   if (!path) {
     return (
-      <span className={cn("flex text-comment-ink", className)} title={harness}>
+      <span className={cn("flex text-ink", className)} title={harness}>
         <Bot className="size-3.5 shrink-0" role="img" aria-label={harness} />
       </span>
     );
@@ -22,7 +22,7 @@ export function HarnessMark({ harness, className }: HarnessMarkProps) {
   return (
     <svg
       viewBox="0 0 24 24"
-      className={cn("size-3.5 shrink-0 text-comment-ink", className)}
+      className={cn("size-3.5 shrink-0 text-ink", className)}
       fill="currentColor"
       fillRule="evenodd"
       role="img"
