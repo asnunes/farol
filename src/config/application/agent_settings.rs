@@ -1,4 +1,4 @@
-use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime};
+use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime, Recipient, RecipientOption};
 use crate::config::domain::agents::{AgentAction, AgentPreferences, Catalog};
 use crate::error::{Error, Result};
 use std::sync::Arc;
@@ -23,8 +23,7 @@ impl AgentSettings {
         }
     }
 
-    pub fn independent_recipients(&self) -> Result<Vec<crate::agent::domain::RecipientOption>> {
-        use crate::agent::domain::{Recipient, RecipientOption};
+    pub fn independent_recipients(&self) -> Result<Vec<RecipientOption>> {
         self.store
             .providers()?
             .into_iter()
