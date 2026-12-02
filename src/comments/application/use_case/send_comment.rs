@@ -14,14 +14,22 @@ pub struct SendComment {
 }
 
 impl SendComment {
+    pub const ACTION: crate::config::domain::agents::AgentAction =
+        crate::config::domain::agents::AgentAction {
+            id: "thread.answer",
+            label: "Answer a thread",
+        };
     pub fn new(dispatch: Dispatch) -> Self {
         Self { dispatch }
     }
 
     /// Which harness a press would reach, for the button to say so — or none,
     /// and then there is no button.
-    pub fn harness(&self) -> Option<&'static str> {
-        self.dispatch.harness()
+    pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
+        self.dispatch.choices()
+    }
+    pub fn harness(&self) -> Option<String> {
+        self.dispatch.available(&Self::ACTION)
     }
 
     /// The instruction is read when the thread goes, not when it is queued: a
@@ -56,7 +64,7 @@ mod tests {
         fn send(&self) -> SendComment {
             SendComment::new(Dispatch::new(
                 self.comments.clone(),
-                Some(self.channel.clone()),
+                self.agents(Some(self.channel.clone())),
                 self.config.clone(),
                 modes(),
                 self.write_pending(),
@@ -105,6 +113,10 @@ mod tests {
 
         world.instruct("Only answer. Leave it open.");
         world.send().execute(&comment.id).unwrap();
+        world
+            .comments
+            .reply(&comment.id, Author::Agent("Claude Code".into()), "Done.")
+            .unwrap();
         world.instruct("Fix it.");
         world.send().execute(&comment.id).unwrap();
 
@@ -174,7 +186,7 @@ mod tests {
         let comment = world.comment();
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            Some(Arc::new(crate::testing::RefusingChannel)),
+            world.agents(Some(Arc::new(crate::testing::RefusingChannel))),
             world.config.clone(),
             modes(),
             world.write_pending(),
@@ -195,7 +207,7 @@ mod tests {
         let comment = world.comment();
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            Some(world.channel.clone()),
+            world.agents(Some(world.channel.clone())),
             Arc::new(BrokenConfigRepository),
             modes(),
             world.write_pending(),
@@ -224,7 +236,7 @@ mod tests {
         let comment = world.comment();
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            None,
+            world.agents(None),
             world.config.clone(),
             modes(),
             world.write_pending(),
@@ -251,7 +263,7 @@ mod tests {
         world.instruct("Fix it.");
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            Some(world.channel.clone()),
+            world.agents(Some(world.channel.clone())),
             world.config.clone(),
             ReviewModes::new(store),
             world.write_pending(),

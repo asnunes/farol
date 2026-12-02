@@ -102,6 +102,7 @@ pub fn says(why: Unread) -> &'static str {
         Unread::NoPath => "the header no longer says which file it is about",
         Unread::NoLines => "the header no longer says which lines",
         Unread::BadSide => "the header says a side that is neither 'old' nor 'new'",
+        Unread::BadDestination => "the stored agent destination cannot be read",
         Unread::BadSubject => "the header names a lens or a block farol cannot read back",
     }
 }

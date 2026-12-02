@@ -123,8 +123,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
           </Button>
           {/* What the agent wrote can be written again; what the reviewer
               wrote is theirs, and the agent is asked about it instead. */}
-          {actions.agent &&
-            thread &&
+          {thread && (thread.pending?.by === "agent" ? actions.pendingAgent : actions.agent) &&
             (thread.pending?.by === "agent" ? (
               <Generate label="Regenerate" onGenerate={(note) => actions.generate(thread.id, note)} />
             ) : (
@@ -134,7 +133,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
                 className="h-6 px-2 font-sans"
                 onClick={() => void actions.send(thread.id)}
               >
-                Ask <HarnessMark harness={actions.agent} className="text-current" /> about it
+                Ask <HarnessMark harness={actions.agent ?? ""} className="text-current" /> about it
               </Button>
             ))}
           <Button
@@ -163,7 +162,7 @@ type PendingProps = {
   thread: CommentView | null;
   /** Undefined until GitHub has answered. */
   remote: RemotePendingView | undefined;
-  actions: Pick<CommentActions, "agent" | "editPending" | "removePending" | "generate" | "send">;
+  actions: Pick<CommentActions, "agent" | "pendingAgent" | "editPending" | "removePending" | "generate" | "send">;
   /** An agent owes something on the thread, so nothing is offered meanwhile. */
   busy: boolean;
 };

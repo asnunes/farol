@@ -1,10 +1,8 @@
-use std::io::{self, BufRead, BufReader, Write};
-use std::os::fd::OwnedFd;
-use std::os::unix::net::UnixStream;
+use super::rpc_process::{ClientRequests, RpcProcess};
+use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::Command;
 use std::sync::Arc;
-use std::time::Duration;
 
 use serde_json::{Value, json};
 
@@ -49,103 +47,52 @@ impl AgentChannel for AcpChannel {
 }
 
 struct Connection {
-    process: Child,
-    output: BufReader<UnixStream>,
+    rpc: RpcProcess,
     version: u64,
     session: String,
 }
 
 impl Connection {
     fn resume(executable: &str, session: &str, root: &Path) -> io::Result<Self> {
-        let (read, write) = UnixStream::pair()?;
-        read.set_read_timeout(Some(Duration::from_secs(15)))?;
-        let process = Command::new(executable)
-            .current_dir(root)
-            .stdin(Stdio::piped())
-            .stdout(OwnedFd::from(write))
-            .stderr(Stdio::null())
-            .spawn()?;
+        let rpc = RpcProcess::start(
+            Command::new(executable).current_dir(root),
+            ClientRequests::Acp,
+        )?;
         let mut connection = Self {
-            process,
-            output: BufReader::new(read),
+            rpc,
             version: 0,
             session: session.into(),
         };
         let info = json!({"name":"farol","version":env!("CARGO_PKG_VERSION")});
-        connection.request(1, "initialize", json!({"protocolVersion":2,"info":info,"capabilities":{},"clientInfo":info,"clientCapabilities":{}}))?;
-        let init = connection.result(1)?;
+        connection.rpc.request(1, "initialize", json!({"protocolVersion":2,"info":info,"capabilities":{},"clientInfo":info,"clientCapabilities":{}}))?;
+        let init = connection.rpc.result(1)?;
         connection.version = init["protocolVersion"].as_u64().unwrap_or_default();
         let method = match connection.version {
             1 if init["agentCapabilities"]["loadSession"] == true => "session/load",
             2 => "session/resume",
             _ => return Err(io::Error::other("session resume unavailable")),
         };
-        connection.request(
+        connection.rpc.request(
             2,
             method,
             json!({"sessionId":session,"cwd":root,"mcpServers":[]}),
         )?;
-        connection.result(2)?;
-        connection.output.get_ref().set_read_timeout(None)?;
+        connection.rpc.result(2)?;
+        connection.rpc.begin_turn()?;
         Ok(connection)
-    }
-
-    fn request(&mut self, id: u8, method: &str, params: Value) -> io::Result<()> {
-        self.write(json!({"jsonrpc":"2.0","id":id,"method":method,"params":params}))
-    }
-
-    fn write(&mut self, frame: Value) -> io::Result<()> {
-        let input = self.process.stdin.as_mut().expect("ACP stdin is piped");
-        serde_json::to_writer(&mut *input, &frame)?;
-        input.write_all(b"\n")?;
-        input.flush()
-    }
-
-    fn read(&mut self) -> io::Result<Value> {
-        loop {
-            let mut line = String::new();
-            if self.output.read_line(&mut line)? == 0 {
-                return Err(io::Error::other("ACP disconnected"));
-            }
-            let frame: Value = serde_json::from_str(&line)?;
-            if frame.get("method").is_none() || frame.get("id").is_none() {
-                return Ok(frame);
-            }
-            // No permission UI or client tools were advertised. Never grant a
-            // permission on behalf of the reviewer.
-            let id = &frame["id"];
-            let reply = if frame["method"] == "session/request_permission" {
-                json!({"jsonrpc":"2.0","id":id,"result":{"outcome":{"outcome":"cancelled"}}})
-            } else {
-                json!({"jsonrpc":"2.0","id":id,"error":{"code":-32601,"message":"Unsupported client method"}})
-            };
-            self.write(reply)?;
-        }
-    }
-
-    fn result(&mut self, id: u8) -> io::Result<Value> {
-        loop {
-            let frame = self.read()?;
-            if frame["id"] == id {
-                return frame
-                    .get("result")
-                    .cloned()
-                    .ok_or_else(|| io::Error::other("ACP request refused"));
-            }
-        }
     }
 }
 
 impl AnswerTurn for Connection {
     fn answer(mut self: Box<Self>, text: &str) -> io::Result<String> {
-        self.request(
+        self.rpc.request(
             3,
             "session/prompt",
             json!({"sessionId":self.session,"prompt":[{"type":"text","text":text}]}),
         )?;
         let mut turn = Answer::default();
         loop {
-            let frame = self.read()?;
+            let frame = self.rpc.read()?;
             if frame["id"] == 3 {
                 let result = frame
                     .get("result")
@@ -174,21 +121,6 @@ impl AnswerTurn for Connection {
                 }
             }
         }
-    }
-}
-
-impl Drop for Connection {
-    fn drop(&mut self) {
-        // Closing stdin lets the adapter shut down the native process it owns.
-        drop(self.process.stdin.take());
-        for _ in 0..20 {
-            if self.process.try_wait().ok().flatten().is_some() {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(25));
-        }
-        let _ = self.process.kill();
-        let _ = self.process.wait();
     }
 }
 

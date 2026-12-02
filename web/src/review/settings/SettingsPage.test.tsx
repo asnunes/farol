@@ -126,3 +126,23 @@ function config(instruction: string, browser = true): Config {
   };
   return { settings: [open, send] };
 }
+
+it("configures a newly registered action directly with the efforts its model supports", async () => {
+  const view: import("@/wire/AgentsView").AgentsView = {
+    actions: [{ id: "block.explain", label: "Explain a block", target: {kind:"origin"}, diagnostic: null }],
+    providers: [{ id:"work", label:"Work Claude", harness:"Claude Code", available:true,
+      catalog:{diagnostic:null,models:[{providerDefault:false,id:"first",label:"First model",efforts:["high","low"]}]} }],
+  };
+  vi.spyOn(api, "agents").mockResolvedValue(view);
+  const save = vi.spyOn(api, "setAgentAction").mockResolvedValue(view);
+  show("agents");
+  const target = await screen.findByLabelText("Run in");
+  expect((screen.getByLabelText("Model") as HTMLSelectElement).disabled).toBe(true);
+  fireEvent.change(target, {target:{value:"work"}});
+  fireEvent.change(screen.getByLabelText("Model"), {target:{value:"model:first"}});
+  fireEvent.change(screen.getByLabelText("Effort"), {target:{value:"high"}});
+  fireEvent.click(screen.getByRole("button", {name:"Save"}));
+  await waitFor(() => expect(save).toHaveBeenCalledWith("block.explain", {
+    kind:"independent", provider:"work", options:{model:"first",effort:"high",manual:false},
+  }));
+});

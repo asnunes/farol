@@ -14,6 +14,26 @@ impl JsonPullDraft {
 }
 
 impl PullDraftStore for JsonPullDraft {
+    fn waiting_origin(&self) -> Result<Option<String>> {
+        let path = self.store.pull_draft_file().with_extension("waiting");
+        match std::fs::read_to_string(path) {
+            Ok(s) => Ok(Some(s)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.into()),
+        }
+    }
+    fn set_waiting_origin(&self, key: Option<&str>) -> Result<()> {
+        let path = self.store.pull_draft_file().with_extension("waiting");
+        if let Some(key) = key {
+            std::fs::create_dir_all(path.parent().unwrap())?;
+            std::fs::write(path, key)?;
+        } else if let Err(e) = std::fs::remove_file(path)
+            && e.kind() != std::io::ErrorKind::NotFound
+        {
+            return Err(e.into());
+        }
+        Ok(())
+    }
     fn read(&self) -> Result<Option<PullDraft>> {
         Ok(self.store.read_json(&self.store.pull_draft_file(), |_| {}))
     }
@@ -23,7 +43,8 @@ impl PullDraftStore for JsonPullDraft {
         if let Some(dir) = file.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        self.store.write_json(&file, draft)
+        self.store.write_json(&file, draft)?;
+        self.set_waiting_origin(None)
     }
 
     fn clear(&self) -> Result<()> {

@@ -234,7 +234,7 @@ describe("a comment on the page", () => {
   });
 
   describe("in a peer review", () => {
-    const peer = () => ({ ...noComments(), agent: "Codex", pendingOffered: true });
+    const peer = () => ({ ...noComments(), agent: "Codex", pendingAgent:"Codex", pendingOffered: true });
 
     it("offers a pending comment from the thread, the turns and the question", () => {
       render(
@@ -341,7 +341,7 @@ describe("a comment on the page", () => {
   });
 });
 
-it("says a queued thread's place in line and sends it anyway on request", () => {
+it("says a queued thread's place in line while the session is busy", () => {
   // Whether the thread ahead is stuck is only known later, so the way past it
   // stays on the queued thread for as long as it waits.
   const actions = noComments();
@@ -353,8 +353,7 @@ it("says a queued thread's place in line and sends it anyway on request", () => 
   );
 
   expect(screen.getByRole("status").textContent).toBe("Queued, 2nd");
-  fireEvent.click(screen.getByRole("button", { name: "Send anyway" }));
-  expect(actions.sendAnyway).toHaveBeenCalledWith("18cb-3731");
+  expect(screen.queryByRole("button", { name: "Send anyway" })).toBeNull();
 });
 
 it("signs an agent's turn with its mark and the reviewer's with their name", () => {

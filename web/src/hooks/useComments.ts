@@ -94,10 +94,10 @@ export function useThreads(onError: (message: string) => void, generation: numbe
       }),
     /** Which harness a Send reaches, or null when no session is connected. */
     agent: found.agent,
+    pendingAgent: found.actionAgents?.["thread.pending"] ?? null,
+    draftAgent: found.actionAgents?.["pull.draft"] ?? null,
     send: (id: string) => write(() => api.sendComment(id)),
-    /** A queued thread sent now, ahead of what the agent is still on. */
-    sendAnyway: (id: string) => write(() => api.sendAnyway(id)),
-    /** For the pending comments, which reload the same way after a write. */
+      /** For the pending comments, which reload the same way after a write. */
     write,
   };
 }
@@ -115,6 +115,7 @@ export type CommentActions = ThreadActions & ThreadFolds & PendingActions;
 export type DrawnThreadActions = Pick<
   CommentActions,
   | "agent"
+  | "pendingAgent"
   | "pendingOffered"
   | "pendingOf"
   | "isMinimized"
@@ -124,7 +125,6 @@ export type DrawnThreadActions = Pick<
   | "removePending"
   | "generate"
   | "send"
-  | "sendAnyway"
   | "reply"
   | "close"
 >;
@@ -153,4 +153,4 @@ export type CommentsOn = (path: string) => CommentView[];
  * handed a fresh one on each render. */
 const NONE: CommentView[] = [];
 
-const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], agent: null };
+const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], actionAgents: {}, agent: null };

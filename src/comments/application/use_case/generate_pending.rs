@@ -13,6 +13,11 @@ pub struct GeneratePending {
 }
 
 impl GeneratePending {
+    pub const ACTION: crate::config::domain::agents::AgentAction =
+        crate::config::domain::agents::AgentAction {
+            id: "thread.pending",
+            label: "Draft a pending comment",
+        };
     pub fn new(comments: Comments, dispatch: Dispatch) -> Self {
         Self { comments, dispatch }
     }

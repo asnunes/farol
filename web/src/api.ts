@@ -1,3 +1,5 @@
+import type { AgentsView } from "./wire/AgentsView";
+import type { AgentTarget } from "./wire/AgentTarget";
 import { sessionPath } from "./lib/session";
 import type { AboutView } from "./wire/AboutView";
 import type { BlockView } from "./wire/BlockView";
@@ -17,6 +19,11 @@ import type { ReviewMode } from "./wire/ReviewMode";
 
 /** Everything the browser asks the server for. */
 export const api = {
+  agents: () => fetch("/api/config/agents").then(json<AgentsView>),
+  setAgentAction: (id: string, target: AgentTarget) => fetch(`/api/config/agents/actions/${encodeURIComponent(id)}`, {
+    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(target),
+  }).then(json<AgentsView>),
+  refreshProvider: (id: string) => fetch(`/api/config/agents/providers/${encodeURIComponent(id)}/refresh`, { method: "POST" }).then(json<AgentsView>),
   config: () => fetch("/api/config").then(json<Config>),
   setSetting: (key: string, value: SettingValue) =>
     fetch("/api/config", {
@@ -80,9 +87,6 @@ export const api = {
   /** Only the id goes: the server builds the message from the comment it holds. */
   sendComment: (id: string) =>
     send(sessionPath(`/comments/${encodeURIComponent(id)}/send`), "POST"),
-  /** A queued comment sent now, ahead of what the agent is still on. */
-  sendAnyway: (id: string) =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/send-anyway`), "POST"),
 
   /** The pull request, the review mode and each thread's pending comment. */
   github: (signal?: AbortSignal) => fetch(sessionPath("/github"), { signal }).then(json<PullRequestView>),

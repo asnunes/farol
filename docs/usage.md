@@ -126,7 +126,45 @@ agent answers, and says so when a reply of yours was saved but not sent.
 
 Running `farol open` again from another session points the open review at that
 session. A `farol open` run from a plain terminal keeps the session already
-known. Without a session there is no Send button, and **Copy** works as before.
+known. With the original-session destination, Send is available once a session is connected. An independent provider can answer from a plain terminal.
+
+### Choose the agent for each action
+
+In **Settings → Agents**, choose where Farol should answer threads, generate pending
+comments and draft pull requests. **Original session** uses the conversation that
+opened the review, including its model and effort. An independent provider runs
+its own CLI in the review worktree, even when the review was opened from a plain
+terminal. Each action has its own provider, model and effort. Save changes with
+the settings bar.
+
+Expand a provider to refresh its models. **Provider default** leaves the option
+to the CLI; **Enter model ID** accepts an unlisted model. Farol offers effort
+levels reported for the selected model. A missing executable and a failed model
+lookup are shown separately.
+
+Farol captures the choices when it accepts a request. Changing Settings affects
+later requests. Requests for the same original session wait for each other.
+Independent requests on different threads can run together. A thread with an
+outstanding request cannot be submitted again. Drafts also take turns on the
+review's single draft.
+
+Claude Code and Codex use the server's PATH and existing CLI sign-in. To add a
+provider instance, create `agents/providers.json` under your Farol configuration
+directory (normally `~/.config/farol`). For example:
+
+```json
+{
+  "work-claude": {
+    "harness": "claude-code",
+    "label": "Work Claude",
+    "executable": "/opt/work/bin/claude",
+    "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" }
+  }
+}
+```
+
+The supported harness IDs are `claude-code` and `codex`. Executable and environment
+overrides are optional and stay on the server. Each instance has its own catalog.
 
 ### Self review and peer review
 

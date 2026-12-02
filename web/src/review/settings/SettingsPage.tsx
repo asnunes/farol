@@ -1,5 +1,10 @@
+import { AgentsSection, type AgentDraft } from "./AgentsSection";
+import { api } from "@/api";
+import { useSettingsResource } from "@/hooks/useSettingsResource";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/queryKeys";
 import { useEffect } from "react";
-import { BookOpen, ScanSearch, SlidersHorizontal, X } from "lucide-react";
+import { Bot, BookOpen, ScanSearch, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, unreachable } from "@/lib/utils";
 import { useConfig } from "@/hooks/useConfig";
@@ -19,7 +24,7 @@ import type { BooleanSetting, Setting, TextSetting } from "@/api";
  * underneath, so closing Settings puts the reader back exactly where they
  * were. It outgrew the dialog it started as once the lens catalog moved in. */
 export function SettingsPage({ section, onSection, onClose, guard }: SettingsPageProps) {
-  const config = useConfig(section !== "lenses");
+  const config = useConfig(section === "general" || section === "instructions");
   const lenses = useLenses(section === "lenses");
   const settings = config.config?.settings ?? [];
   const texts = settings.filter(isText);
@@ -41,8 +46,15 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
         return unreachable(draft);
     }
   });
-  const unsaved = instructions.count + lensDrafts.count;
-  const saving = config.saving || lenses.saving;
+  const agents = useSettingsResource(["agent-settings"], api.agents, section === "agents");
+  const client = useQueryClient();
+  const agentDrafts = useDrafts<AgentDraft>(async draft => {
+    const error = await agents.save(() => api.setAgentAction(draft.key, draft.target));
+    if (!error) await client.invalidateQueries({queryKey: queryKeys.comments.all});
+    return error;
+  });
+  const unsaved = instructions.count + lensDrafts.count + agentDrafts.count;
+  const saving = config.saving || lenses.saving || agents.saving;
 
   // Read by whoever closes Settings, which is the address as much as the X.
   guard.current = () => unsaved === 0 || window.confirm("You have unsaved changes. Leave anyway?");
@@ -62,7 +74,7 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const drafts = section === "instructions" ? instructions : section === "lenses" ? lensDrafts : null;
+  const drafts = section === "instructions" ? instructions : section === "lenses" ? lensDrafts : section === "agents" ? agentDrafts : null;
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="settings fixed inset-0 z-50 flex flex-col bg-ground">
@@ -104,6 +116,8 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">
             <div className="mx-auto flex max-w-3xl flex-col gap-6">
               <h2 className="font-sans text-lg font-semibold text-ink">{SECTION_ITEMS[section].label}</h2>
+              {section === "agents" && <AgentsSection view={agents.data} drafts={agentDrafts} error={agents.error} busy={agents.saving}
+                refresh={id => void agents.save(() => api.refreshProvider(id)).then(error => { if (!error) void client.invalidateQueries({queryKey: queryKeys.comments.all}); })} />}
               {section === "general" && (
                 <GeneralSection
                   switches={settings.filter(isSwitch)}
@@ -127,6 +141,7 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
 
 const SECTION_ITEMS = {
   general: { label: "General", icon: SlidersHorizontal },
+  agents: { label: "Agents", icon: Bot },
   instructions: { label: "Instructions", icon: BookOpen },
   lenses: { label: "Lenses", icon: ScanSearch },
 } as const;

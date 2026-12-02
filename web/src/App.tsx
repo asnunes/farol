@@ -165,7 +165,7 @@ export default function App() {
           threads={comments.all}
           stop={stop}
           onTold={setTold}
-          agent={comments.agent}
+          agent={comments.draftAgent}
         />
         {sidebarOpen && (
           <Sidebar

@@ -68,7 +68,7 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
           </Button>
           {/* Once there is a pending comment, a new one is Regenerate, on the
               comment itself. */}
-          {peer && actions.agent && comment.pending === null && (
+          {peer && actions.pendingAgent && comment.pending === null && (
             <Generate
               label="Generate pending comment"
               onGenerate={(note) => actions.generate(comment.id, note)}

@@ -42,4 +42,4 @@ drifted: Array<CommentView>, unreadable: Array<UnreadableView>,
  * The harness a Send would reach, or null — and then there is no button.
  * Carried here because the only reader is the comment's own row.
  */
-agent: string | null, };
+agent: string | null, actionAgents: { [key in string]: string | null }, };

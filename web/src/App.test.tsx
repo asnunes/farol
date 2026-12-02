@@ -540,7 +540,7 @@ describe("refreshing an open review", () => {
     const announce = notifications();
     serve({ review: review() });
     const files = vi.spyOn(api, "file").mockResolvedValue(diff("OLD_CONTENT"));
-    const comments = vi.spyOn(api, "comments").mockResolvedValue({ files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], agent: null });
+    const comments = vi.spyOn(api, "comments").mockResolvedValue({ files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], actionAgents: {}, agent: null });
     render(<App />);
     await waitFor(() => expect(section("src/a.rs").textContent).toContain("OLD_CONTENT"));
     const beforeComments = comments.mock.calls.length;
@@ -861,7 +861,7 @@ describe("threads the diff no longer reaches", () => {
         comment({ id: "gone", path: "src/gone.rs", body: "Where did this go?" }),
       ],
       unreadable: [],
-      agent: null,
+      actionAgents: {}, agent: null,
     });
     render(<App />);
 

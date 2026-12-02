@@ -37,7 +37,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
 
       <div className="acts flex shrink-0 items-center gap-0.5">
         {comment.waiting?.stage === "queued" ? (
-          <Queued waiting={comment.waiting} onSendAnyway={() => void actions.sendAnyway(comment.id)} />
+          <Queued waiting={comment.waiting} />
         ) : (
           actions.agent && canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
         )}

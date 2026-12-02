@@ -1,3 +1,5 @@
+mod agent_preferences;
+pub use agent_preferences::FileAgentPreferences;
 use std::path::PathBuf;
 
 use crate::config::domain::{Config, ConfigRepository};

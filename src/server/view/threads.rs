@@ -44,11 +44,12 @@ pub struct CommentsView {
     pub unreadable: Vec<UnreadableView>,
     /// The harness a Send would reach, or null — and then there is no button.
     /// Carried here because the only reader is the comment's own row.
-    pub agent: Option<&'static str>,
+    pub agent: Option<String>,
+    pub action_agents: BTreeMap<String, Option<String>>,
 }
 
 impl CommentsView {
-    pub fn of(found: &Found, agent: Option<&'static str>) -> Self {
+    pub fn of(found: &Found, agent: Option<&str>) -> Self {
         let mut files: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut lenses: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut blocks: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
@@ -94,7 +95,8 @@ impl CommentsView {
                     why: says(one.why),
                 })
                 .collect(),
-            agent,
+            agent: agent.map(str::to_owned),
+            action_agents: BTreeMap::new(),
         }
     }
 }
