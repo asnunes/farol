@@ -1,4 +1,4 @@
-use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime, Recipient, RecipientOption};
+use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime};
 use crate::config::domain::agents::{AgentAction, AgentPreferences, Catalog};
 use crate::error::{Error, Result};
 use std::sync::Arc;
@@ -23,25 +23,18 @@ impl AgentSettings {
         }
     }
 
-    pub fn independent_recipients(&self) -> Result<Vec<RecipientOption>> {
+    pub fn available_providers(&self) -> Result<Vec<(String, Provider, Catalog)>> {
         self.store
             .providers()?
             .into_iter()
-            .filter(|(_, p)| self.runtime.available(p))
-            .map(|(id, p)| {
-                let catalog = self.store.catalog(&id, &p)?;
-                let default = catalog.models.iter().find(|m| m.provider_default);
-                Ok(RecipientOption {
-                    model: default.and_then(|m| m.resolved_label.clone()),
-                    effort: default.and_then(|m| m.default_effort.clone()),
-                    harness: p.harness.name().into(),
-                    default_for: vec![],
-                    recipient: Recipient::Independent { provider: id },
-                    label: p.label,
-                })
+            .filter(|(_, provider)| self.runtime.available(provider))
+            .map(|(id, provider)| {
+                let catalog = self.store.catalog(&id, &provider)?;
+                Ok((id, provider, catalog))
             })
             .collect()
     }
+
     pub fn actions(&self) -> &[AgentAction] {
         self.actions
     }

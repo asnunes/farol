@@ -1,7 +1,7 @@
 use super::{Admission, SubjectKey, Ticket};
 use crate::agent::domain::{
     AgentChannel, AgentError, AgentTarget, CapturedReply, ModelOptions, Provider, ProviderRuntime,
-    ReplyVia,
+    Recipient, RecipientOption, ReplyVia,
 };
 use crate::config::{application::AgentSettings, domain::agents::AgentAction};
 use crate::error::{Error, Result};
@@ -34,8 +34,7 @@ impl AgentWork {
         }
     }
 
-    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
-        use crate::agent::domain::{Recipient, RecipientOption};
+    pub fn recipients(&self) -> Vec<RecipientOption> {
         let mut options = Vec::new();
         if let Some((_, origin)) = &self.origin {
             options.push(RecipientOption {
@@ -49,8 +48,24 @@ impl AgentWork {
         }
         // Settings reports a broken provider file. Reading local threads still
         // works, and the original session remains a usable destination.
-        if let Ok(independent) = self.settings.independent_recipients() {
-            options.extend(independent);
+        if let Ok(providers) = self.settings.available_providers() {
+            for (id, provider, catalog) in providers {
+                let default = catalog
+                    .models
+                    .into_iter()
+                    .find(|model| model.provider_default);
+                let (model, effort) = default
+                    .map(|model| (model.resolved_label, model.default_effort))
+                    .unwrap_or_default();
+                options.push(RecipientOption {
+                    harness: provider.harness.name().into(),
+                    label: provider.label,
+                    recipient: Recipient::Independent { provider: id },
+                    default_for: vec![],
+                    model,
+                    effort,
+                });
+            }
         }
         for action in self.settings.actions() {
             let Ok(target) = self.settings.target(action) else {
@@ -76,7 +91,7 @@ impl AgentWork {
     pub fn resolve_for_send(
         &self,
         action: &AgentAction,
-        recipient: Option<crate::agent::domain::Recipient>,
+        recipient: Option<Recipient>,
     ) -> Result<Destination> {
         let saved = self.settings.target(action)?;
         self.from_target(match recipient {
