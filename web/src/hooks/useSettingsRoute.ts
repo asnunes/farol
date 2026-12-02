@@ -47,16 +47,19 @@ export function useSettingsRoute(confirmLeave: () => boolean) {
   return { section, open, close };
 }
 
-export type SettingsSection = (typeof SECTIONS)[number];
+export type SettingsSection = (typeof SECTIONS)[number] | "agents/providers";
 
 export const SECTIONS = ["general", "agents", "instructions", "lenses"] as const;
 
 function sectionOf(path: string): SettingsSection | null {
   if (path === "/settings" || path === "/settings/") return "general";
+  if (/^\/settings\/agents\/providers\/?$/.test(path)) return "agents/providers";
+  if (/^\/settings\/agents\/actions\/?$/.test(path)) return "agents";
   const name = path.match(/^\/settings\/([a-z]+)\/?$/)?.[1];
   return SECTIONS.find((s) => s === name) ?? null;
 }
 
 function pathOf(section: SettingsSection | null): string {
+  if (section === "agents") return "/settings/agents/actions";
   return section ? `/settings/${section}` : "/";
 }

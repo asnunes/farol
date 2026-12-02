@@ -3,7 +3,7 @@ import { api } from "@/api";
 import { useSettingsResource } from "@/hooks/useSettingsResource";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
-import { useEffect } from "react";
+import { Fragment, useEffect } from "react";
 import { Bot, BookOpen, ScanSearch, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn, unreachable } from "@/lib/utils";
@@ -46,7 +46,8 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
         return unreachable(draft);
     }
   });
-  const agents = useSettingsResource(["agent-settings"], api.agents, section === "agents");
+  const inAgents = section === "agents" || section === "agents/providers";
+  const agents = useSettingsResource(["agent-settings"], api.agents, inAgents);
   const client = useQueryClient();
   const agentDrafts = useDrafts<AgentDraft>(async draft => {
     const error = await agents.save(() => api.setAgentAction(draft.key, draft.target));
@@ -93,21 +94,27 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
         <nav aria-label="Settings sections" className="flex shrink-0 flex-wrap gap-1 border-b border-rule bg-surface px-2 py-2 md:w-52 md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:py-4">
           {SECTIONS.map((one) => {
             const { label, icon: Icon } = SECTION_ITEMS[one];
+            const selected = one === "agents" ? inAgents : one === section;
             return (
-              <Button
-                key={one}
-                variant="ghost"
-                size="sm"
-                aria-current={one === section ? "page" : undefined}
-                className={cn(
-                  "justify-start font-sans text-sm text-ink-muted hover:bg-sunken hover:text-ink",
-                  one === section && "bg-sunken text-ink",
+              <Fragment key={one}>
+                <Button variant="ghost" size="sm"
+                  aria-current={selected && one !== "agents" ? "page" : undefined}
+                  aria-expanded={one === "agents" ? inAgents : undefined}
+                  className={cn("justify-start font-sans text-sm text-ink-muted hover:bg-sunken hover:text-ink", selected && "bg-sunken text-ink")}
+                  onClick={() => onSection(one)}>
+                  <Icon className="size-4" aria-hidden="true" />{label}
+                </Button>
+                {one === "agents" && inAgents && (
+                  <div role="group" aria-label="Agents submenu" className="order-last flex w-full gap-1 border-t border-rule pt-1 md:order-none md:ml-4 md:w-auto md:flex-col md:border-l md:border-t-0 md:py-1 md:pl-2">
+                    {(["agents", "agents/providers"] as const).map(sub => (
+                      <Button key={sub} variant="ghost" size="sm"
+                        aria-current={section === sub ? "page" : undefined}
+                        className={cn("justify-start text-ink-muted", section === sub && "bg-highlight-dim text-highlight")}
+                        onClick={() => onSection(sub)}>{sub === "agents" ? "Actions" : "Providers"}</Button>
+                    ))}
+                  </div>
                 )}
-                onClick={() => onSection(one)}
-              >
-                <Icon className="size-4" aria-hidden="true" />
-                {label}
-              </Button>
+              </Fragment>
             );
           })}
         </nav>
@@ -115,8 +122,8 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
         <div className="settings-body relative flex min-h-0 flex-1 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">
             <div className="mx-auto flex max-w-3xl flex-col gap-6">
-              <h2 className="font-sans text-lg font-semibold text-ink">{SECTION_ITEMS[section].label}</h2>
-              {section === "agents" && <AgentsSection view={agents.data} drafts={agentDrafts} error={agents.error} busy={agents.saving}
+              <h2 className="font-sans text-lg font-semibold text-ink">{inAgents ? (section === "agents" ? "Actions" : "Providers") : SECTION_ITEMS[section].label}</h2>
+              {inAgents && <AgentsSection page={section === "agents" ? "actions" : "providers"} view={agents.data} drafts={agentDrafts} error={agents.error} busy={agents.saving}
                 refresh={id => void agents.save(() => api.refreshProvider(id)).then(error => { if (!error) void client.invalidateQueries({queryKey: queryKeys.comments.all}); })} />}
               {section === "general" && (
                 <GeneralSection

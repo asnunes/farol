@@ -136,9 +136,9 @@ it("configures a newly registered action directly with the efforts its model sup
   vi.spyOn(api, "agents").mockResolvedValue(view);
   const save = vi.spyOn(api, "setAgentAction").mockResolvedValue(view);
   show("agents");
-  const target = await screen.findByLabelText("Run in");
-  expect((screen.getByLabelText("Model") as HTMLSelectElement).disabled).toBe(true);
-  fireEvent.change(target, {target:{value:"work"}});
+  fireEvent.click(await screen.findByRole("button", { name: /Explain a block/ }));
+  expect(screen.queryByLabelText("Model")).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Work Claude" }));
   fireEvent.change(screen.getByLabelText("Model"), {target:{value:"model:first"}});
   fireEvent.change(screen.getByLabelText("Effort"), {target:{value:"high"}});
   fireEvent.click(screen.getByRole("button", {name:"Save"}));

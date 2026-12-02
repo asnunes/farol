@@ -130,14 +130,14 @@ known. With the original-session destination, Send is available once a session i
 
 ### Choose the agent for each action
 
-In **Settings → Agents**, choose where Farol should answer threads, generate pending
+In **Settings → Agents → Actions**, expand an action to choose where Farol should answer threads, generate pending
 comments and draft pull requests. **Original session** uses the conversation that
 opened the review, including its model and effort. An independent provider runs
 its own CLI in the review worktree, even when the review was opened from a plain
 terminal. Each action has its own provider, model and effort. Save changes with
 the settings bar.
 
-Expand a provider to refresh its models. **Provider default** leaves the option
+Open **Agents → Providers** to inspect an installation and refresh its models. **Provider default** leaves the option
 to the CLI; **Enter model ID** accepts an unlisted model. Farol offers effort
 levels reported for the selected model. A missing executable and a failed model
 lookup are shown separately.
