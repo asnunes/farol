@@ -130,7 +130,7 @@ impl AgentWork {
                     .resolve_target(&target)?
                     .ok_or_else(|| Error::msg("Independent provider required."))?;
                 Ok(Destination::Independent {
-                    runtime: self.settings.runtime(),
+                    runtime: self.settings.runtime(&provider).clone(),
                     options: options.clone(),
                     provider,
                     root: self.root.clone(),

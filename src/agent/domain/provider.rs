@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
@@ -14,6 +15,21 @@ pub trait ProviderRuntime: Send + Sync {
         root: &Path,
         prompt: &str,
     ) -> Result<String>;
+}
+
+#[derive(Clone)]
+pub struct ProviderRuntimes {
+    pub claude: Arc<dyn ProviderRuntime>,
+    pub codex: Arc<dyn ProviderRuntime>,
+}
+
+impl ProviderRuntimes {
+    pub fn for_harness(&self, harness: &Harness) -> &Arc<dyn ProviderRuntime> {
+        match harness {
+            Harness::ClaudeCode => &self.claude,
+            Harness::Codex => &self.codex,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

@@ -17,7 +17,7 @@ impl GetAgentSettings {
         let providers = providers
             .into_iter()
             .map(|(id, p)| {
-                let available = self.settings.runtime.available(&p);
+                let available = self.settings.runtime(&p).available(&p);
                 let mut catalog = self.settings.store.catalog(&id, &p)?;
                 if available && catalog.models.is_empty() && catalog.diagnostic.is_none() {
                     self.settings.refresh(&id)?;

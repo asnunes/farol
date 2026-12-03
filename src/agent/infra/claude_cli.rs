@@ -1,28 +1,49 @@
-use super::direct::output;
-use crate::agent::domain::{Model, ModelOptions};
+use super::direct::{command, executable, inspect_catalog, output};
+use crate::agent::domain::{Model, ModelOptions, Provider, ProviderRuntime};
 use crate::error::{Error, Result};
 use serde_json::{Value, json};
-use std::{process::Command, time::Duration};
+use std::{path::Path, process::Command, time::Duration};
 
-pub(super) fn run(cmd: &mut Command, options: &ModelOptions, prompt: &str) -> Result<String> {
-    cmd.args(["-p", "--no-session-persistence", "--output-format", "json"]);
-    if let Some(model) = &options.model {
-        cmd.args(["--model", model]);
+pub struct ClaudeCli;
+
+impl ProviderRuntime for ClaudeCli {
+    fn available(&self, provider: &Provider) -> bool {
+        executable(provider).is_some()
     }
-    if let Some(effort) = &options.effort {
-        cmd.args(["--effort", effort]);
+
+    fn inspect(&self, provider: &Provider) -> Result<Vec<Model>> {
+        inspect_catalog(provider, models)
     }
-    let raw = output(cmd, prompt, None)?;
-    let value: Value = serde_json::from_slice(&raw)?;
-    if value["is_error"] == true {
-        return Err(Error::msg("Claude Code reported an unsuccessful turn."));
+
+    fn run(
+        &self,
+        provider: &Provider,
+        options: &ModelOptions,
+        root: &Path,
+        prompt: &str,
+    ) -> Result<String> {
+        let mut cmd = command(provider)?;
+        cmd.current_dir(root);
+        cmd.args(["-p", "--no-session-persistence", "--output-format", "json"]);
+        if let Some(model) = &options.model {
+            cmd.args(["--model", model]);
+        }
+        if let Some(effort) = &options.effort {
+            cmd.args(["--effort", effort]);
+        }
+        let raw = output(&mut cmd, prompt, None)?;
+        let value: Value = serde_json::from_slice(&raw)?;
+        if value["is_error"] == true {
+            return Err(Error::msg("Claude Code reported an unsuccessful turn."));
+        }
+        value["result"]
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| Error::msg("Claude Code did not return a text result."))
     }
-    value["result"]
-        .as_str()
-        .map(str::to_owned)
-        .ok_or_else(|| Error::msg("Claude Code did not return a text result."))
 }
-pub(super) fn models(cmd: &mut Command) -> Result<Vec<Model>> {
+
+fn models(cmd: &mut Command) -> Result<Vec<Model>> {
     let input = ["initialize", "get_settings"]
         .map(|method| {
             json!({"type":"control_request","request_id":method,"request":{"subtype":method}})

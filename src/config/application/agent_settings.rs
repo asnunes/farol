@@ -1,4 +1,4 @@
-use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime};
+use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime, ProviderRuntimes};
 use crate::config::domain::agents::{AgentAction, AgentPreferences, Catalog};
 use crate::error::{Error, Result};
 use std::sync::Arc;
@@ -6,19 +6,19 @@ use std::sync::Arc;
 #[derive(Clone)]
 pub struct AgentSettings {
     pub(super) store: Arc<dyn AgentPreferences>,
-    pub(super) runtime: Arc<dyn ProviderRuntime>,
+    runtimes: ProviderRuntimes,
     pub(super) actions: &'static [AgentAction],
 }
 
 impl AgentSettings {
     pub fn new(
         store: Arc<dyn AgentPreferences>,
-        runtime: Arc<dyn ProviderRuntime>,
+        runtimes: ProviderRuntimes,
         actions: &'static [AgentAction],
     ) -> Self {
         Self {
             store,
-            runtime,
+            runtimes,
             actions,
         }
     }
@@ -27,7 +27,7 @@ impl AgentSettings {
         self.store
             .providers()?
             .into_iter()
-            .filter(|(_, provider)| self.runtime.available(provider))
+            .filter(|(_, provider)| self.runtime(provider).available(provider))
             .map(|(id, provider)| {
                 let catalog = self.store.catalog(&id, &provider)?;
                 Ok((id, provider, catalog))
@@ -40,7 +40,7 @@ impl AgentSettings {
     }
     pub fn refresh(&self, id: &str) -> Result<()> {
         let p = self.provider(id)?;
-        let catalog = match self.runtime.inspect(&p) {
+        let catalog = match self.runtime(&p).inspect(&p) {
             Ok(models) => Catalog {
                 models,
                 diagnostic: None,
@@ -75,7 +75,7 @@ impl AgentSettings {
 
     fn available_provider(&self, id: &str) -> Result<Provider> {
         let provider = self.provider(id)?;
-        if self.runtime.available(&provider) {
+        if self.runtime(&provider).available(&provider) {
             return Ok(provider);
         }
         Err(Error::msg(format!(
@@ -91,7 +91,7 @@ impl AgentSettings {
             ))
         })
     }
-    pub fn runtime(&self) -> Arc<dyn ProviderRuntime> {
-        self.runtime.clone()
+    pub fn runtime(&self, provider: &Provider) -> &Arc<dyn ProviderRuntime> {
+        self.runtimes.for_harness(&provider.harness)
     }
 }

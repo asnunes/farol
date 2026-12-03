@@ -554,7 +554,10 @@ fn agent_settings(dir: PathBuf) -> crate::config::application::AgentSettings {
     use crate::config::{application::AgentSettings, infra::FileAgentPreferences};
     AgentSettings::new(
         Arc::new(FileAgentPreferences::new(dir)),
-        Arc::new(crate::agent::infra::DirectProviders),
+        crate::agent::domain::ProviderRuntimes {
+            claude: Arc::new(crate::agent::infra::ClaudeCli),
+            codex: Arc::new(crate::agent::infra::CodexAppServer),
+        },
         &[
             SendComment::ACTION,
             GeneratePending::ACTION,

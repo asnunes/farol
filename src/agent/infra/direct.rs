@@ -1,4 +1,4 @@
-use crate::agent::domain::{Harness, Model, ModelOptions, Provider, ProviderRuntime};
+use crate::agent::domain::{Model, Provider};
 use crate::error::{Error, Result};
 use std::io::{Read, Seek, Write};
 use std::os::unix::fs::PermissionsExt;
@@ -6,46 +6,22 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-pub struct DirectProviders;
-
-impl ProviderRuntime for DirectProviders {
-    fn available(&self, p: &Provider) -> bool {
-        executable(p).is_some()
+pub(super) fn inspect_catalog(
+    provider: &Provider,
+    read_models: impl FnOnce(&mut Command) -> Result<Vec<Model>>,
+) -> Result<Vec<Model>> {
+    let mut cmd = command(provider)?;
+    let cwd = tempfile::tempdir()?;
+    let models = read_models(cmd.current_dir(cwd.path()))?;
+    if models.is_empty() {
+        return Err(Error::msg(
+            "The CLI did not report a model catalog. Use its default or enter a model ID.",
+        ));
     }
-
-    fn inspect(&self, p: &Provider) -> Result<Vec<Model>> {
-        let mut cmd = command(p)?;
-        let cwd = tempfile::tempdir()?;
-        cmd.current_dir(cwd.path());
-        let models = match p.harness {
-            Harness::Codex => super::codex_app_server::models(&mut cmd)?,
-            Harness::ClaudeCode => super::claude_cli::models(&mut cmd)?,
-        };
-        if models.is_empty() {
-            return Err(Error::msg(
-                "The CLI did not report a model catalog. Use its default or enter a model ID.",
-            ));
-        }
-        Ok(models)
-    }
-
-    fn run(
-        &self,
-        p: &Provider,
-        options: &ModelOptions,
-        root: &Path,
-        prompt: &str,
-    ) -> Result<String> {
-        let mut cmd = command(p)?;
-        cmd.current_dir(root);
-        match p.harness {
-            Harness::ClaudeCode => super::claude_cli::run(&mut cmd, options, prompt),
-            Harness::Codex => super::codex_app_server::run(&mut cmd, options, root, prompt),
-        }
-    }
+    Ok(models)
 }
 
-fn executable(p: &Provider) -> Option<PathBuf> {
+pub(super) fn executable(p: &Provider) -> Option<PathBuf> {
     let path = p
         .executable
         .as_deref()
@@ -71,7 +47,7 @@ fn executable(p: &Provider) -> Option<PathBuf> {
         .find(|p| usable(p))
 }
 
-fn command(p: &Provider) -> Result<Command> {
+pub(super) fn command(p: &Provider) -> Result<Command> {
     let mut cmd = Command::new(executable(p).ok_or_else(|| {
         Error::msg(format!(
             "Cannot find the executable for {}. Check the provider configuration.",

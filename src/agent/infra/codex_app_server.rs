@@ -1,5 +1,6 @@
+use super::direct::{command, executable, inspect_catalog};
 use super::rpc_process::{ClientRequests, RpcProcess};
-use crate::agent::domain::{Model, ModelOptions};
+use crate::agent::domain::{Model, ModelOptions, Provider, ProviderRuntime};
 use crate::error::{Error, Result};
 use serde_json::{Value, json};
 
@@ -7,75 +8,92 @@ use std::{collections::HashMap, path::Path, process::Command};
 
 /// Own a fresh thread inside this process. Only its accepted turn supplies text
 /// to the review, even if Codex streams work from child agents as well.
-pub(super) fn run(
-    cmd: &mut Command,
-    options: &ModelOptions,
-    root: &Path,
-    prompt: &str,
-) -> Result<String> {
-    let mut rpc = connect(cmd)?;
-    let mut start = json!({"cwd":root,"ephemeral":true});
-    if let Some(model) = &options.model {
-        start["model"] = json!(model);
+pub struct CodexAppServer;
+
+impl ProviderRuntime for CodexAppServer {
+    fn available(&self, provider: &Provider) -> bool {
+        executable(provider).is_some()
     }
-    rpc.request(2, "thread/start", start)?;
-    let session = rpc.result(2)?;
-    let thread = session
-        .pointer("/thread/id")
-        .and_then(Value::as_str)
-        .ok_or_else(|| Error::msg("Codex did not open a thread."))?;
-    let mut input = json!({"threadId":thread,"input":[{"type":"text","text":prompt}]});
-    if let Some(effort) = &options.effort {
-        input["effort"] = json!(effort);
+
+    fn inspect(&self, provider: &Provider) -> Result<Vec<Model>> {
+        inspect_catalog(provider, models)
     }
-    rpc.request(3, "turn/start", input)?;
-    rpc.begin_turn()?;
-    let mut accepted = None;
-    let mut text = HashMap::<String, String>::new();
-    let mut completed = HashMap::<String, bool>::new();
-    loop {
-        let frame = rpc.read()?;
-        if frame["id"] == 3 {
-            accepted = Some(
-                frame
-                    .pointer("/result/turn/id")
-                    .and_then(Value::as_str)
-                    .ok_or_else(|| {
-                        Error::msg("Codex refused the turn. Check the provider and selected model.")
-                    })?
-                    .to_owned(),
-            );
+
+    fn run(
+        &self,
+        provider: &Provider,
+        options: &ModelOptions,
+        root: &Path,
+        prompt: &str,
+    ) -> Result<String> {
+        let mut cmd = command(provider)?;
+        cmd.current_dir(root);
+        let mut rpc = connect(&mut cmd)?;
+        let mut start = json!({"cwd":root,"ephemeral":true});
+        if let Some(model) = &options.model {
+            start["model"] = json!(model);
         }
-        let params = &frame["params"];
-        if params["threadId"] == thread {
-            match frame["method"].as_str() {
-                Some("item/completed") if params["item"]["type"] == "agentMessage" => {
-                    if let (Some(id), Some(body)) =
-                        (params["turnId"].as_str(), params["item"]["text"].as_str())
-                    {
-                        text.insert(id.into(), body.into());
-                    }
-                }
-                Some("turn/completed") => {
-                    if let Some(id) = params["turn"]["id"].as_str() {
-                        completed.insert(id.into(), params["turn"]["status"] == "completed");
-                    }
-                }
-                _ => {}
-            }
+        rpc.request(2, "thread/start", start)?;
+        let session = rpc.result(2)?;
+        let thread = session
+            .pointer("/thread/id")
+            .and_then(Value::as_str)
+            .ok_or_else(|| Error::msg("Codex did not open a thread."))?;
+        let mut input = json!({"threadId":thread,"input":[{"type":"text","text":prompt}]});
+        if let Some(effort) = &options.effort {
+            input["effort"] = json!(effort);
         }
-        if let Some(id) = &accepted
-            && let Some(success) = completed.get(id)
-        {
-            if !success {
-                return Err(Error::msg("Codex ended the turn without completing it."));
+        rpc.request(3, "turn/start", input)?;
+        rpc.begin_turn()?;
+        let mut accepted = None;
+        let mut text = HashMap::<String, String>::new();
+        let mut completed = HashMap::<String, bool>::new();
+        loop {
+            let frame = rpc.read()?;
+            if frame["id"] == 3 {
+                accepted = Some(
+                    frame
+                        .pointer("/result/turn/id")
+                        .and_then(Value::as_str)
+                        .ok_or_else(|| {
+                            Error::msg(
+                                "Codex refused the turn. Check the provider and selected model.",
+                            )
+                        })?
+                        .to_owned(),
+                );
             }
-            return Ok(text.remove(id).unwrap_or_default());
+            let params = &frame["params"];
+            if params["threadId"] == thread {
+                match frame["method"].as_str() {
+                    Some("item/completed") if params["item"]["type"] == "agentMessage" => {
+                        if let (Some(id), Some(body)) =
+                            (params["turnId"].as_str(), params["item"]["text"].as_str())
+                        {
+                            text.insert(id.into(), body.into());
+                        }
+                    }
+                    Some("turn/completed") => {
+                        if let Some(id) = params["turn"]["id"].as_str() {
+                            completed.insert(id.into(), params["turn"]["status"] == "completed");
+                        }
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(id) = &accepted
+                && let Some(success) = completed.get(id)
+            {
+                if !success {
+                    return Err(Error::msg("Codex ended the turn without completing it."));
+                }
+                return Ok(text.remove(id).unwrap_or_default());
+            }
         }
     }
 }
 
-pub(super) fn models(cmd: &mut Command) -> Result<Vec<Model>> {
+fn models(cmd: &mut Command) -> Result<Vec<Model>> {
     let mut rpc = connect(cmd)?;
     rpc.request(2, "config/read", json!({}))?;
     let config = rpc.result(2)?;
