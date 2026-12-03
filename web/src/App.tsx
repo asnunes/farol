@@ -182,12 +182,10 @@ export default function App() {
             // From the mark, not the row: the reader stays where they are and
             // the item stays as open or as folded as it was.
             onCheckFile={(file) => {
-              files.keep(file);
-              void toggleViewed(file.path, !file.viewed);
+              void toggleViewed(file.path, !file.viewed, () => files.keep(file));
             }}
             onCheckLens={(lens) => {
-              lenses.keep(lens.key, lens.seen);
-              void toggleSeen(lens, !lens.seen);
+              void toggleSeen(lens, !lens.seen, () => lenses.keep(lens.key, lens.seen));
             }}
           />
         )}
