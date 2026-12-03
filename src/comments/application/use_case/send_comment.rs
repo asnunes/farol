@@ -14,70 +14,67 @@ pub struct SendComment {
 }
 
 impl SendComment {
+    pub const ACTION: crate::config::domain::agents::AgentAction =
+        crate::config::domain::agents::AgentAction {
+            id: "thread.answer",
+            label: "Answer a thread",
+        };
     pub fn new(dispatch: Dispatch) -> Self {
         Self { dispatch }
     }
 
     /// Which harness a press would reach, for the button to say so — or none,
     /// and then there is no button.
-    pub fn harness(&self) -> Option<&'static str> {
-        self.dispatch.harness()
+    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
+        self.dispatch.recipients()
+    }
+    pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
+        self.dispatch.choices()
+    }
+    pub fn harness(&self) -> Option<String> {
+        self.dispatch.available(&Self::ACTION)
     }
 
     /// The instruction is read when the thread goes, not when it is queued: a
     /// change made from the terminal counts on the next one that leaves. An
     /// unreadable configuration stops it instead of falling back to the
     /// default, which would put words the user replaced in front of the agent.
-    pub fn execute(&self, id: &str) -> Result<()> {
-        self.dispatch.submit(id, Purpose::Answer, None)
+    pub fn execute(
+        &self,
+        id: &str,
+        recipient: Option<crate::agent::domain::Recipient>,
+    ) -> Result<()> {
+        self.dispatch.submit(id, Purpose::Answer, None, recipient)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::comments::application::{Comments, Dispatch, ReviewModes};
+    use crate::comments::application::{Dispatch, ReviewModes};
     use crate::comments::domain::{Author, Comment};
     use crate::config::domain::{SettingKey, SettingValue};
     use crate::diff::domain::Side;
-    use crate::testing::{
-        BrokenConfigRepository, FakeDiffSource, InMemoryConfigRepository, InMemoryModeStore,
-        RecordingChannel,
-    };
+    use crate::testing::{BrokenConfigRepository, FakeDiffSource, InMemoryModeStore};
     use std::sync::Arc;
 
-    struct World {
-        _dir: tempfile::TempDir,
-        comments: Comments,
-        channel: Arc<RecordingChannel>,
-        config: Arc<InMemoryConfigRepository>,
-    }
+    use crate::comments::application::testing::World;
 
     impl World {
         fn new() -> Self {
-            let dir = tempfile::tempdir().unwrap();
-            let comments = crate::testing::comments_at(
-                dir.path(),
-                Arc::new(
-                    FakeDiffSource::with_paths(&["src/a.rs"]).with_line_count("src/a.rs", 200),
-                ),
-                Arc::new(crate::comments::infra::SystemClock),
-            );
-            Self {
-                _dir: dir,
-                comments,
-                channel: Arc::new(RecordingChannel::default()),
-                config: Arc::new(InMemoryConfigRepository::default()),
-            }
+            World::over(
+                crate::testing::FakePublisher::ready_at("head"),
+                FakeDiffSource::with_paths(&["src/a.rs"]).with_line_count("src/a.rs", 200),
+            )
         }
 
         fn send(&self) -> SendComment {
             SendComment::new(Dispatch::new(
                 self.comments.clone(),
-                Some(self.channel.clone()),
+                self.agents(Some(self.channel.clone())),
                 self.config.clone(),
                 modes(),
-                Arc::new(crate::testing::FakePublisher::ready_at("head")),
+                self.write_pending(),
             ))
         }
 
@@ -105,7 +102,7 @@ mod tests {
         let world = World::new();
         let comment = world.comment();
 
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         assert_eq!(
             world.channel.sent(),
@@ -122,9 +119,13 @@ mod tests {
         let comment = world.comment();
 
         world.instruct("Only answer. Leave it open.");
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
+        world
+            .comments
+            .reply(&comment.id, Author::Agent("Claude Code".into()), "Done.")
+            .unwrap();
         world.instruct("Fix it.");
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         let sent = world.channel.sent();
         assert!(
@@ -141,7 +142,7 @@ mod tests {
         let comment = world.comment();
         world.instruct("   ");
 
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         assert!(
             world.channel.sent()[0]
@@ -155,7 +156,7 @@ mod tests {
         let world = World::new();
         let comment = world.comment();
 
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
         let waiting = world.comments.all().unwrap().comments[0]
             .conversation
             .waiting
@@ -177,7 +178,7 @@ mod tests {
             .comments
             .reply(&comment.id, Author::Reviewer, "And Y?")
             .unwrap();
-        world.send().execute(&comment.id).unwrap();
+        world.send().execute(&comment.id, None).unwrap();
 
         let second = &world.channel.sent()[1];
         assert!(
@@ -192,13 +193,13 @@ mod tests {
         let comment = world.comment();
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            Some(Arc::new(crate::testing::RefusingChannel)),
+            world.agents(Some(Arc::new(crate::testing::RefusingChannel))),
             world.config.clone(),
             modes(),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
-        assert!(send.execute(&comment.id).is_err());
+        assert!(send.execute(&comment.id, None).is_err());
         assert_eq!(
             world.comments.all().unwrap().comments[0]
                 .conversation
@@ -213,13 +214,13 @@ mod tests {
         let comment = world.comment();
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            Some(world.channel.clone()),
+            world.agents(Some(world.channel.clone())),
             Arc::new(BrokenConfigRepository),
             modes(),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
-        assert!(send.execute(&comment.id).is_err());
+        assert!(send.execute(&comment.id, None).is_err());
         assert!(
             world.channel.sent().is_empty(),
             "the default must not go out in place of an instruction the user wrote"
@@ -230,7 +231,7 @@ mod tests {
     fn an_unknown_comment_sends_nothing_and_says_how_to_list_them() {
         let world = World::new();
 
-        let error = world.send().execute("nope").unwrap_err();
+        let error = world.send().execute("nope", None).unwrap_err();
 
         assert!(error.to_string().contains("farol thread list"), "{error}");
         assert!(world.channel.sent().is_empty());
@@ -242,14 +243,14 @@ mod tests {
         let comment = world.comment();
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            None,
+            world.agents(None),
             world.config.clone(),
             modes(),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
         assert_eq!(send.harness(), None);
-        let error = send.execute(&comment.id).unwrap_err();
+        let error = send.execute(&comment.id, None).unwrap_err();
         assert!(error.to_string().contains("copy the comment"), "{error}");
     }
 
@@ -269,13 +270,13 @@ mod tests {
         world.instruct("Fix it.");
         let send = SendComment::new(Dispatch::new(
             world.comments.clone(),
-            Some(world.channel.clone()),
+            world.agents(Some(world.channel.clone())),
             world.config.clone(),
             ReviewModes::new(store),
-            Arc::new(crate::testing::FakePublisher::ready_at("head")),
+            world.write_pending(),
         ));
 
-        send.execute(&comment.id).unwrap();
+        send.execute(&comment.id, None).unwrap();
 
         assert!(
             world.channel.sent()[0]

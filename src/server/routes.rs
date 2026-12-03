@@ -26,6 +26,12 @@ mod watch;
 use super::{AppState, assets, view};
 use crate::error::Error;
 
+#[derive(serde::Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct SendBody {
+    recipient: Option<crate::agent::domain::Recipient>,
+}
+
 pub(super) fn review_router(state: Arc<AppState>) -> Router {
     Router::new()
         .route("/review", get(review::review))
@@ -39,7 +45,6 @@ pub(super) fn review_router(state: Arc<AppState>) -> Router {
         )
         .route("/comments/{id}", delete(threads::close_comment))
         .route("/comments/{id}/send", post(threads::send_comment))
-        .route("/comments/{id}/send-anyway", post(threads::send_anyway))
         .route("/comments/{id}/replies", post(threads::reply_comment))
         .route("/comments/{id}/generate", post(github::generate_pending))
         .route(
@@ -71,6 +76,15 @@ pub(super) fn router(
         .route(
             "/api/config",
             get(config::get_config).put(config::set_config),
+        )
+        .route("/api/config/agents", get(config::agent_settings))
+        .route(
+            "/api/config/agents/actions/{id}",
+            put(config::save_agent_action),
+        )
+        .route(
+            "/api/config/agents/providers/{id}/refresh",
+            post(config::refresh_provider),
         )
         .route("/api/config/{key}", delete(config::reset_config))
         .route("/api/lenses", get(lenses::list).post(lenses::create))

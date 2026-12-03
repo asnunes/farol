@@ -105,4 +105,5 @@ pub enum Unread {
     /// A lens or a block that cannot be read back: an id farol would not
     /// write, or a lens with nothing saying what it is on.
     BadSubject,
+    BadDestination,
 }

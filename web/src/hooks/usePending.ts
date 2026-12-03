@@ -1,3 +1,4 @@
+import type { Recipient } from "@/wire/Recipient";
 import {
   api,
   type CommentView,
@@ -29,7 +30,7 @@ export function usePending(github: GitHubState | null, write: Write) {
     writePending: (id: string, body: string) => write(() => api.writePending(id, body)),
     editPending: (id: string, body: string) => write(() => api.editPending(id, body)),
     removePending: (id: string) => write(() => api.removePending(id)),
-    generate: (id: string, instruction = "") => write(() => api.generatePending(id, instruction)),
+    generate: (id: string, instruction = "", ...to:[Recipient?]) => write(() => api.generatePending(id, instruction,...to)),
     /** A thread whose first words go to the pull request as they are. */
     addAsPending: (about: NewAbout, body: string) =>
       write(() => api.addComment(about, body).then((comment) => api.writePending(comment.id, body))),

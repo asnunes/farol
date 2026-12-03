@@ -1,8 +1,16 @@
+import type { Recipient } from "@/wire/Recipient";
+import { RecipientMenu } from "@/review/RecipientMenu";
+import { RecipientItems } from "@/review/RecipientItems";
 import { useId, useState } from "react";
 import { ChevronDown, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 
 /** Ask the agent for the thread's pending comment — or for a new one.
@@ -11,15 +19,15 @@ import { Textarea } from "@/components/ui/textarea";
  * presses want. The arrow beside it has a single entry, for the press that
  * wants a word added just this once: the click already is the plain case, so
  * a menu offering it again would be a second way to do the same thing. */
-export function Generate({ label, onGenerate }: GenerateProps) {
+export function Generate({ label, onGenerate, agent }: GenerateProps) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const field = useId();
 
-  async function generate(instruction: string) {
+  async function generate(instruction: string, ...to: [Recipient?]) {
     setBusy(true);
-    const took = await onGenerate(instruction);
+    const took = await onGenerate(instruction, ...to);
     setBusy(false);
     if (took) {
       setAsking(false);
@@ -31,7 +39,9 @@ export function Generate({ label, onGenerate }: GenerateProps) {
     return (
       <div className="generate-with flex w-full flex-col gap-1.5 rounded-lg border border-rule-strong bg-surface px-3 py-2.5">
         <label htmlFor={field} className="font-sans text-xs text-ink-soft">
-          {label === "Regenerate" ? "Instructions for the new pending comment" : "Instructions for this pending comment"}
+          {label === "Regenerate"
+            ? "Instructions for the new pending comment"
+            : "Instructions for this pending comment"}
         </label>
         <Textarea
           id={field}
@@ -45,7 +55,7 @@ export function Generate({ label, onGenerate }: GenerateProps) {
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
               e.preventDefault();
-              if (note.trim()) void generate(note);
+              if (note.trim() && agent) void generate(note);
             }
             if (e.key === "Escape") {
               e.preventDefault();
@@ -54,20 +64,28 @@ export function Generate({ label, onGenerate }: GenerateProps) {
           }}
         />
         <span className="font-sans text-xs text-faint">
-          Added to your instruction from Settings · ⌘↵ generates
+          Added to your instruction from Settings{agent && " · ⌘↵ generates"}
         </span>
         <div className="flex gap-2">
-          <LoadingButton
-            size="xs"
-            className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-            loading={busy}
-            loadingLabel="Generating…"
-            disabled={!note.trim()}
-            onClick={() => void generate(note)}
-          >
-            {label === "Regenerate" ? "Regenerate" : "Generate"}
-          </LoadingButton>
-          <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setAsking(false)}>
+          <span className="agent-split agent-split-primary inline-flex items-center">{agent && (
+            <LoadingButton
+              size="xs"
+              className="bg-comment-ink text-surface hover:bg-comment-ink/90"
+              loading={busy}
+              loadingLabel="Generating…"
+              disabled={!note.trim()}
+              onClick={() => void generate(note)}
+            >
+              {label === "Regenerate" ? "Regenerate" : "Generate"}
+            </LoadingButton>
+          )}
+          <RecipientMenu action="thread.pending"
+            label="Generate"
+            standalone={!agent}
+            disabled={!note.trim() || busy}
+            onChoose={(to) => void generate(note, to)}
+          />
+          </span><Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setAsking(false)}>
             Cancel
           </Button>
         </div>
@@ -79,30 +97,34 @@ export function Generate({ label, onGenerate }: GenerateProps) {
   // arrow is the same action with a word added.
   return (
     <div className="generate inline-flex items-center">
-      <LoadingButton
-        variant="outline"
-        size="xs"
-        className="h-6 rounded-r-none px-2 font-sans"
-        loading={busy}
-        loadingLabel="Generating…"
-        onClick={() => void generate("")}
-      >
-        <Sparkles className="size-3.5" aria-hidden="true" />
-        {label}
-      </LoadingButton>
+      {agent && (
+        <LoadingButton
+          variant="outline"
+          size="xs"
+          className="h-6 rounded-r-none px-2 font-sans"
+          loading={busy}
+          loadingLabel="Generating…"
+          onClick={() => void generate("")}
+        >
+          <Sparkles className="size-3.5" aria-hidden="true" />
+          {label}
+        </LoadingButton>
+      )}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button
             variant="outline"
             size="xs"
-            className="h-6 rounded-l-none border-l-0 px-1.5"
-            aria-label={`${label} with instructions`}
+            className={agent ? "h-6 rounded-l-none border-l-0 px-1.5" : "h-6 px-2"}
+            aria-label={agent ? `${label}: destination or instructions` : `${label}: choose destination`}
             disabled={busy}
           >
+            {!agent && label}
             <ChevronDown className="size-3.5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-64">
+          <RecipientItems action="thread.pending" onChoose={(to) => void generate("", to)} />
           <DropdownMenuItem onSelect={() => setAsking(true)}>
             <span className="font-sans text-xs text-ink-soft">{label} with instructions…</span>
             <span className="font-sans text-xs text-faint">
@@ -121,5 +143,6 @@ type GenerateProps = {
   /** "Generate pending comment", or "Regenerate" once there is one. */
   label: string;
   /** True once the agent took the request. */
-  onGenerate: (instruction: string) => Promise<boolean>;
+  agent: string | null;
+  onGenerate: (instruction: string, recipient?: Recipient) => Promise<boolean>;
 };

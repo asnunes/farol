@@ -7,6 +7,8 @@ pub struct Waiting {
     pub on: String,
     pub since: String,
     pub stage: Stage,
+    pub target: crate::agent::domain::AgentTarget,
+    pub origin_key: Option<String>,
     pub purpose: Purpose,
     /// The reviewer's words for this one request, held while it is queued.
     pub note: Option<String>,

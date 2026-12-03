@@ -9,13 +9,13 @@ use std::sync::Arc;
 
 use crate::agent::domain::AgentAddress;
 use crate::agent::domain::AgentChannel;
-use crate::agent::infra::{ClaudeSocket, CodexQueue};
+use crate::agent::infra::{AcpChannel, ClaudeSocket, CodexQueue};
 use crate::comments::application::{
     AcknowledgeThread, AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread,
     CommentReach, Comments, Dispatch, EditPending, GeneratePending, GeneratePullDraft, ListThreads,
     OpenPullRequest, PublishReview, PullRequestGate, PushBranch, RemovePending, ReplyToThread,
-    ReviewModes, ReviewReadiness, SendAnyway, SendComment, ShowPullDraft, SyncReadMarks,
-    WritePending, WritePullDraft,
+    ReviewModes, ReviewReadiness, SendComment, ShowPullDraft, SyncReadMarks, WritePending,
+    WritePullDraft,
 };
 use crate::comments::domain::{
     BranchPusher, Clock, CommentStore, ModeStore, PendingReview, PullDraftStore, PullRequests,
@@ -112,7 +112,7 @@ pub struct Ctx {
 /// What a server adds to a context: the session it reports to, and where the
 /// user's preferences are read from.
 pub struct Serving {
-    pub agent: Option<AgentAddress>,
+    pub agents: crate::comments::application::AgentWork,
     pub config: Arc<dyn ConfigRepository>,
 }
 
@@ -315,14 +315,14 @@ impl Ports {
 /// bag as well and throw it away.
 pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
     let shared = Shared::over(ports);
-    let agent = serving.agent.as_ref().map(channel);
+    let agents = serving.agents;
     // One per request, over the threads as stored: the queue is the threads.
     let dispatch = Dispatch::new(
         shared.comments.clone(),
-        agent.clone(),
+        agents,
         serving.config.clone(),
         shared.modes.clone(),
-        ports.pending.clone(),
+        shared.write_pending.clone(),
     );
     ServerUseCases {
         reading: ReadingCases {
@@ -345,15 +345,15 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
             reply_to_thread: shared.reply_to_thread,
             close_thread: shared.close_thread,
             send_comment: SendComment::new(dispatch.clone()),
-            send_anyway: SendAnyway::new(shared.comments.clone(), dispatch.clone()),
             advance_queue: AdvanceQueue::new(dispatch.clone()),
         },
         github: GitHubCases {
             generate_pull_draft: GeneratePullDraft::new(
-                agent.clone(),
+                dispatch.clone(),
                 serving.config.clone(),
                 shared.modes.clone(),
                 shared.scope.clone(),
+                ports.drafts.clone(),
             ),
             generate_pending: GeneratePending::new(shared.comments.clone(), dispatch),
             push_branch: PushBranch::new(shared.gate.clone(), ports.pusher.clone()),
@@ -505,7 +505,11 @@ pub fn registry() -> Result<crate::server::Registry> {
 }
 
 pub fn config_cases() -> Result<ConfigUseCases> {
-    Ok(ConfigUseCases::new(config_repository()?, lens_catalog()?))
+    Ok(ConfigUseCases::new(
+        config_repository()?,
+        lens_catalog()?,
+        agent_settings(crate::shared::paths::config_dir()?),
+    ))
 }
 
 /// The session this process was started from, read off what its harness
@@ -516,17 +520,64 @@ pub fn agent_here() -> Option<AgentAddress> {
 
 /// Which harness this process was started from, by the name the screen uses.
 pub fn harness_here() -> Option<&'static str> {
-    agent_here().map(|address| channel(&address).harness())
+    agent_here().map(|address| match address {
+        AgentAddress::ClaudeCode { .. } => "Claude Code",
+        AgentAddress::Codex { .. } => "Codex",
+    })
 }
 
 /// The one place that knows which harness speaks through which transport.
-fn channel(address: &AgentAddress) -> Arc<dyn AgentChannel> {
-    match address {
-        AgentAddress::ClaudeCode { socket, token } => {
-            Arc::new(ClaudeSocket::new(socket.clone(), token.clone()))
-        }
-        AgentAddress::Codex { thread } => Arc::new(CodexQueue::new("codex", thread.clone())),
+fn channel(address: AgentAddress, root: &Path) -> Arc<dyn AgentChannel> {
+    let (fallback, executable, session): (Arc<dyn AgentChannel>, _, _) = match address {
+        AgentAddress::ClaudeCode {
+            socket,
+            token,
+            session,
+        } => (
+            Arc::new(ClaudeSocket::new(socket, token)),
+            "claude-agent-acp",
+            session,
+        ),
+        AgentAddress::Codex { thread } => (
+            Arc::new(CodexQueue::new("codex", thread.clone())),
+            "codex-acp",
+            Some(thread),
+        ),
+    };
+    match session {
+        Some(id) => Arc::new(AcpChannel::new(fallback, executable, id, root.to_owned())),
+        None => fallback,
     }
+}
+
+fn agent_settings(dir: PathBuf) -> crate::config::application::AgentSettings {
+    use crate::config::{application::AgentSettings, infra::FileAgentPreferences};
+    AgentSettings::new(
+        Arc::new(FileAgentPreferences::new(dir)),
+        crate::agent::domain::ProviderRuntimes {
+            claude: Arc::new(crate::agent::infra::ClaudeCli),
+            codex: Arc::new(crate::agent::infra::CodexAppServer),
+        },
+        &[
+            SendComment::ACTION,
+            GeneratePending::ACTION,
+            GeneratePullDraft::ACTION,
+        ],
+    )
+}
+#[cfg(test)]
+pub fn test_agent_work(
+    channel: Option<Arc<dyn AgentChannel>>,
+    root: &Path,
+    admission: crate::comments::application::Admission,
+) -> crate::comments::application::AgentWork {
+    crate::comments::application::AgentWork::new(
+        agent_settings(root.into()),
+        admission,
+        root.into(),
+        root.into(),
+        channel.map(|c| ("test-session".into(), c)),
+    )
 }
 
 fn lens_catalog() -> Result<Arc<dyn LensCatalogRepository>> {
@@ -545,8 +596,14 @@ impl ConfigUseCases {
     pub fn new(
         repo: Arc<dyn crate::config::domain::ConfigRepository>,
         lenses: Arc<dyn LensCatalogRepository>,
+        agents: crate::config::application::AgentSettings,
     ) -> Self {
+        use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentAction};
+        let get_agents = GetAgentSettings::new(agents);
         Self {
+            set_action: SetAgentAction(get_agents.clone()),
+            refresh_provider: RefreshProvider(get_agents.clone()),
+            get_agents,
             list_lenses: ListLenses::new(lenses.clone()),
             add_lens: AddLens::new(lenses.clone()),
             update_lens: UpdateLens::new(lenses.clone()),
@@ -583,11 +640,35 @@ impl ServerUseCaseFactory for WorkspaceUseCases {
                 "worktree unavailable. Open the review from its checkout.",
             ));
         }
+        let review = workspace.store().pull_draft_file();
         let ports = Ports::of_workspace(workspace, &request, self.logins.clone())?;
+        static ADMISSION: std::sync::OnceLock<crate::comments::application::Admission> =
+            std::sync::OnceLock::new();
+        let agents = crate::comments::application::AgentWork::new(
+            agent_settings(crate::shared::paths::config_dir()?),
+            ADMISSION.get_or_init(Default::default).clone(),
+            self.root.clone(),
+            review,
+            agent.map(|a| {
+                let key = match &a {
+                    AgentAddress::Codex { thread } => format!("codex:{thread}"),
+                    AgentAddress::ClaudeCode {
+                        socket, session, ..
+                    } => format!(
+                        "claude:{}",
+                        session
+                            .clone()
+                            .unwrap_or_else(|| socket.display().to_string())
+                    ),
+                };
+                (key, channel(a, &self.root))
+            }),
+        );
+        agents.observe_draft(ports.drafts.clone())?;
         Ok(server_use_cases(
             &ports,
             Serving {
-                agent,
+                agents,
                 config: self.config.clone(),
             },
         ))

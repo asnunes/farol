@@ -1,3 +1,7 @@
+mod admission;
+mod agent_work;
+pub use admission::*;
+pub use agent_work::*;
 mod dispatch;
 mod message;
 mod modes;
@@ -202,6 +206,10 @@ impl Comments {
         Ok(found.comments.into_iter().chain(found.drifted).collect())
     }
 
+    pub(super) fn prompt_context(&self, comment: &Comment) -> Result<String> {
+        self.reach.prompt_context(comment)
+    }
+
     /// The thread's comment for the pull request is now this one.
     pub fn record_pending(&self, id: &str, pending: PendingRef) -> Result<Comment> {
         self.edit(id, |comment| comment.pending_written(pending))
@@ -220,27 +228,52 @@ impl Comments {
         self.edit(id, |comment| comment.reply(from, body, &self.clock.now()))
     }
 
+    pub(super) fn delivery_notice(&self, id: &str, notice: &str) -> Result<()> {
+        self.edit(id, |comment| {
+            comment.conversation.waiting = None;
+            comment.conversation.answer_notice = Some(notice.lines().collect::<Vec<_>>().join(" "));
+        })
+        .map(|_| ())
+    }
+
     /// The agent says it has started on the comment.
     pub fn acknowledge(&self, id: &str, by: &str) -> Result<Comment> {
         self.edit(id, |comment| comment.acknowledged(by, &self.clock.now()))
     }
 
-    /// Hold the comment back for the agent, behind what it is on.
-    pub fn queued(
-        &self,
-        id: &str,
-        to: &str,
-        purpose: Purpose,
-        note: Option<String>,
-    ) -> Result<Comment> {
-        self.edit(id, |comment| {
-            comment.queued(to, &self.clock.now(), purpose, note)
-        })
-    }
-
     /// Record that the comment was handed to an agent, and what for.
+    #[cfg(test)]
     pub fn sent(&self, id: &str, to: &str, purpose: Purpose) -> Result<Comment> {
         self.edit(id, |comment| comment.sent(to, &self.clock.now(), purpose))
+    }
+
+    pub(super) fn record_delivery(
+        &self,
+        id: &str,
+        dest: &Destination,
+        purpose: Purpose,
+        queued: bool,
+        note: Option<String>,
+    ) -> Result<()> {
+        self.edit(id, |comment| {
+            if queued {
+                comment.queued(dest.name(), &self.clock.now(), purpose, note);
+            } else {
+                comment.sent(dest.name(), &self.clock.now(), purpose);
+            }
+            if let Some(waiting) = comment.conversation.waiting.as_mut() {
+                waiting.target = dest.target();
+                waiting.origin_key = dest.origin_key().map(str::to_owned);
+            }
+        })
+        .map(|_| ())
+    }
+
+    pub(super) fn still_waiting(&self, id: &str) -> bool {
+        self.store
+            .list()
+            .map(|found| found.comments.iter().any(|c| c.id == id && c.in_flight()))
+            .unwrap_or(true)
     }
 
     /// One comment the review still holds, changed and written back. Read

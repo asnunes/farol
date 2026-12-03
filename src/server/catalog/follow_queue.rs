@@ -25,7 +25,7 @@ pub(super) async fn follow_queue(
             tokio::select! {
                 _ = stopping.changed() => return,
                 event = changes.recv() => match event {
-                    Ok(kind) if kind == "comments" => break,
+                    Ok(kind) if matches!(kind.as_str(), "comments" | "pull-request") => break,
                     Ok(_) => {}
                     // A dropped notification may have been the agent's reply.
                     Err(broadcast::error::RecvError::Lagged(_)) => break,

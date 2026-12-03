@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use crate::comments::application::{
     AdvanceQueue, CheckReadMarks, CloseThread, Comments, Dispatch, EditPending, GeneratePending,
-    PublishReview, PullRequestGate, RemovePending, ReviewModes, SendAnyway, SendComment,
-    SyncReadMarks, WritePending,
+    PublishReview, PullRequestGate, RemovePending, ReviewModes, SendComment, SyncReadMarks,
+    WritePending,
 };
 use crate::comments::domain::Comment;
 use crate::diff::application::{CommitHistory, FileDiffs, ReviewScope};
@@ -19,6 +19,7 @@ use crate::testing::{
 
 pub struct World {
     _dir: tempfile::TempDir,
+    admission: super::Admission,
     pub comments: Comments,
     pub publisher: Arc<FakePublisher>,
     pub channel: Arc<RecordingChannel>,
@@ -50,6 +51,7 @@ impl World {
         );
         let world = Self {
             _dir: dir,
+            admission: Default::default(),
             comments,
             publisher: Arc::new(publisher),
             channel: Arc::new(RecordingChannel::default()),
@@ -112,21 +114,23 @@ impl World {
         SendComment::new(self.dispatch())
     }
 
-    pub fn send_anyway(&self) -> SendAnyway {
-        SendAnyway::new(self.comments.clone(), self.dispatch())
-    }
-
     pub fn advance_queue(&self) -> AdvanceQueue {
         AdvanceQueue::new(self.dispatch())
     }
 
-    fn dispatch(&self) -> Dispatch {
+    pub(super) fn agents(
+        &self,
+        channel: Option<Arc<dyn crate::agent::domain::AgentChannel>>,
+    ) -> super::AgentWork {
+        crate::cmd::test_agent_work(channel, self._dir.path(), self.admission.clone())
+    }
+    pub(super) fn dispatch(&self) -> Dispatch {
         Dispatch::new(
             self.comments.clone(),
-            Some(self.channel.clone()),
+            self.agents(Some(self.channel.clone())),
             self.config.clone(),
             self.modes.clone(),
-            self.publisher.clone(),
+            self.write_pending(),
         )
     }
 

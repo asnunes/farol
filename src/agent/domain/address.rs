@@ -11,8 +11,14 @@ use serde::{Deserialize, Serialize};
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "harness")]
 pub enum AgentAddress {
-    ClaudeCode { socket: PathBuf, token: String },
-    Codex { thread: String },
+    ClaudeCode {
+        socket: PathBuf,
+        token: String,
+        session: Option<String>,
+    },
+    Codex {
+        thread: String,
+    },
 }
 
 impl AgentAddress {
@@ -27,6 +33,7 @@ impl AgentAddress {
         ) {
             return Some(Self::ClaudeCode {
                 socket: socket.into(),
+                session: set("CLAUDE_CODE_SESSION_ID"),
                 token,
             });
         }
@@ -108,6 +115,7 @@ mod tests {
         let address = AgentAddress::ClaudeCode {
             socket: "/tmp/cc.sock".into(),
             token: "secret".into(),
+            session: None,
         };
         assert!(!format!("{address:?}").contains("secret"));
     }

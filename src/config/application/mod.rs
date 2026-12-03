@@ -5,3 +5,12 @@ mod set_setting;
 pub use get_config::GetConfig;
 pub use reset_setting::ResetSetting;
 pub use set_setting::SetSetting;
+
+mod agent_settings;
+mod get_agent_settings;
+mod refresh_provider;
+mod set_agent_action;
+pub use agent_settings::AgentSettings;
+pub use get_agent_settings::{AgentsView, GetAgentSettings};
+pub use refresh_provider::RefreshProvider;
+pub use set_agent_action::SetAgentAction;

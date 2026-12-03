@@ -113,21 +113,12 @@ closing asks for confirmation because local threads are not recoverable from Git
 
 ### Ask the agent
 
-When the review was opened by `farol open` from inside a Claude Code or Codex
-session, the **Ask** button shows the agent’s icon and saves and sends the thread
-in one press. The send button beside **Copy** sends an existing thread.
-`⌘↵` asks; `⇧⌘↵` only saves. Claude Code receives the message on its session
-socket between tool calls, and Codex queues it with `codex queue` until the
-current turn ends. Neither interrupts the agent. The tick means the harness took
-the message, not that the agent has read it.
+When you open a review from a Claude Code or Codex session, choose **Ask**
+(`⌘↵`) to save your question and send it to that session. Use `⇧⌘↵` to save
+it for later. You can send a saved question with the send button beside **Copy**.
 
-The message always says it comes from farol and carries the thread's id,
-location, text and the conversation so far, with the two commands the agent
-answers through: `farol thread ack ID` when it starts, which marks the thread as
-being worked on, and `farol thread reply ID --text '…'`, which puts the answer
-under it on the page. That part is fixed. After it comes the instruction set in
-`send-instruction`, and last the rule of the review mode, which no instruction
-overrides.
+The agent’s answer appears in the thread. If Farol receives no answer, the
+thread shows a notice and lets you send the question again.
 
 **Reply** writes back under a thread, and **Reply & send** hands the whole
 exchange to the agent again. The page marks a thread sent to an agent until the
@@ -135,7 +126,49 @@ agent answers, and says so when a reply of yours was saved but not sent.
 
 Running `farol open` again from another session points the open review at that
 session. A `farol open` run from a plain terminal keeps the session already
-known. Without a session there is no Send button, and **Copy** works as before.
+known. With the original-session destination, Send is available once a session is connected. An independent provider can answer from a plain terminal.
+
+### Choose the agent for each action
+
+In **Settings → Agents → Actions**, click the configuration button below an
+action to edit its provider, model and effort together. Save with the settings bar.
+**Original session** uses the conversation that opened the review. An independent
+provider runs its own CLI in the review worktree, even when the review was opened
+from a plain terminal.
+
+Click the main action to send using its saved default. The attached arrow lists
+other destinations for this request. Each provider shows the model and effort it
+reported, with a default label for any unknown value. Choosing an item sends once
+and leaves Settings unchanged.
+
+Open **Agents → Providers** to inspect an installation and refresh its models. **Provider default** leaves the option
+to the CLI; **Enter model ID** accepts an unlisted model. Farol offers effort
+levels reported for the selected model. A missing executable and a failed model
+lookup are shown separately.
+
+Farol captures the choices when it accepts a request. Changing Settings affects
+later requests. Requests for the same original session wait for each other.
+Independent requests on different threads can run together. A thread with an
+outstanding request cannot be submitted again. Drafts also take turns on the
+review's single draft.
+
+Claude Code and Codex use the server's PATH and existing CLI sign-in. To add a
+provider instance, create `agents/providers.json` under your Farol configuration
+directory (normally `~/.config/farol`). For example:
+
+```json
+{
+  "work-claude": {
+    "harness": "claude-code",
+    "label": "Work Claude",
+    "executable": "/opt/work/bin/claude",
+    "env": { "CLAUDE_CONFIG_DIR": "/home/me/.claude-work" }
+  }
+}
+```
+
+The supported harness IDs are `claude-code` and `codex`. Executable and environment
+overrides are optional and stay on the server. Each instance has its own catalog.
 
 ### Self review and peer review
 

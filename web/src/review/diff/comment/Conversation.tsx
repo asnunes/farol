@@ -1,3 +1,4 @@
+import { useHasRecipients } from "@/hooks/useRecipients";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { MessageSquareReply } from "lucide-react";
@@ -21,12 +22,14 @@ import type { CommentView, RemotePendingView } from "@/api";
  * its work. */
 export function Conversation({ comment, actions, remote, offerUse, under }: ConversationProps) {
   const [replying, setReplying] = useState(false);
+  const hasRecipients=useHasRecipients();
   const peer = actions.pendingOffered;
 
   return (
     // In under the question past its line label, so the turns read as answers
     // to it; with no label there is nothing to step past.
     <div className={cn("thread flex flex-col gap-2", under && "pl-6 md:pl-10")}>
+      {comment.answerNotice && <p role="status" className="text-xs text-comment-ink">{comment.answerNotice}</p>}
       {comment.replies.length > 0 && (
         <Replies
           replies={comment.replies}
@@ -39,7 +42,6 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
         <Unsent
           agent={actions.agent}
           reply={comment.replies.length > 0}
-          onSend={() => actions.send(comment.id)}
         />
       )}
       {comment.pending !== null && (
@@ -48,8 +50,8 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
       {replying ? (
         <ReplyBox
           agent={actions.agent}
-          onReply={async (body, andSend) => {
-            await actions.reply(comment.id, body, andSend);
+          onReply={async (body, andSend,...to) => {
+            await actions.reply(comment.id, body, andSend,...to);
             setReplying(false);
           }}
           onCancel={() => setReplying(false)}
@@ -67,10 +69,10 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
           </Button>
           {/* Once there is a pending comment, a new one is Regenerate, on the
               comment itself. */}
-          {peer && actions.agent && comment.pending === null && (
+          {peer && (actions.pendingAgent || hasRecipients) && comment.pending === null && (
             <Generate
-              label="Generate pending comment"
-              onGenerate={(note) => actions.generate(comment.id, note)}
+              label="Generate pending comment" agent={actions.pendingAgent}
+              onGenerate={(note,...to) => actions.generate(comment.id, note,...to)}
             />
           )}
         </div>
@@ -87,7 +89,7 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
  * A thread whose only purpose was the pull request — written straight as a
  * pending comment — was never meant for the agent, so it is not unsent. */
 function unsent(comment: CommentView): boolean {
-  if (comment.waiting) return false;
+  if (comment.waiting || comment.answerNotice) return false;
   const last = comment.replies[comment.replies.length - 1];
   if (last === undefined) return comment.pending === null;
   return last.from === "reviewer";

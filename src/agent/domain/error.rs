@@ -2,8 +2,10 @@
 
 #[derive(Debug, thiserror::Error)]
 pub enum AgentError {
+    #[error("This request is already queued or running.")]
+    Busy,
     #[error(
-        "no agent session is connected to this review\nAsk the agent in Claude Code or Codex to run `farol open`, or copy the comment instead."
+        "no agent session is connected to this review\nChoose an independent provider in Settings → Agents, ask the agent to run `farol open`, or copy the comment instead."
     )]
     NoSession,
 

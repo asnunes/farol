@@ -16,7 +16,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
   const lines = linesOf(comment);
 
   return (
-    <div className="flex items-start gap-2 md:gap-3">
+    <div className="flex flex-wrap items-start gap-2 md:gap-3">
       {/* Where on the code it is. A thread on a lens or a block's text sits
           right under that text, and a word standing in for a place only took
           room from the question. */}
@@ -24,7 +24,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
         <span className="lbl mt-0.5 shrink-0 font-mono text-xs text-comment-ink">{span(lines, "–")}</span>
       )}
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-[min(12rem,100%)] flex-1">
         {minimized ? (
           <p className="body truncate font-sans text-sm text-ink-muted">{comment.body}</p>
         ) : (
@@ -35,11 +35,11 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
         )}
       </div>
 
-      <div className="acts flex shrink-0 items-center gap-0.5">
+      <div className="acts ml-auto flex max-w-full flex-wrap items-center gap-0.5">
         {comment.waiting?.stage === "queued" ? (
-          <Queued waiting={comment.waiting} onSendAnyway={() => void actions.sendAnyway(comment.id)} />
+          <Queued waiting={comment.waiting} />
         ) : (
-          actions.agent && canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
+          canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
         )}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />
@@ -62,7 +62,8 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
 }
 
 function canSend(comment: CommentView): boolean {
-  return !comment.waiting && comment.replies.at(-1)?.from !== "agent";
+  if (comment.waiting) return false;
+  return Boolean(comment.answerNotice) || comment.replies.at(-1)?.from !== "agent";
 }
 
 type QuestionProps = {

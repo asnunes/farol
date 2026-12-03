@@ -1,3 +1,4 @@
+import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -78,26 +79,27 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     add: (about: NewAbout, body: string) => write(() => api.addComment(about, body)),
     close: (id: string) => write(() => api.closeComment(id)),
     /** Write back under a comment, and with `andSend` hand the conversation on. */
-    reply: (id: string, body: string, andSend: boolean) =>
+    reply: (id: string, body: string, andSend: boolean, ...to: [Recipient?]) =>
       write(
         () => api.replyComment(id, body).then((comment) =>
-          andSend ? api.sendComment(comment.id) : undefined,
+          andSend ? api.sendComment(comment.id,...to) : undefined,
         ),
       ),
     /** Write it and hand it to the agent in one go. A send that fails leaves
      * the comment saved, so nothing typed is lost and Send can be pressed again. */
-    addAndSend: (about: NewAbout, body: string, onSaved: () => void) =>
+    addAndSend: (about: NewAbout, body: string, onSaved: () => void, ...to: [Recipient?]) =>
       write(async () => {
         const comment = await api.addComment(about, body);
         onSaved();
-        await api.sendComment(comment.id);
+        await api.sendComment(comment.id,...to);
       }),
     /** Which harness a Send reaches, or null when no session is connected. */
+    recipients: found.recipients ?? [],
     agent: found.agent,
-    send: (id: string) => write(() => api.sendComment(id)),
-    /** A queued thread sent now, ahead of what the agent is still on. */
-    sendAnyway: (id: string) => write(() => api.sendAnyway(id)),
-    /** For the pending comments, which reload the same way after a write. */
+    pendingAgent: found.actionAgents?.["thread.pending"] ?? null,
+    draftAgent: found.actionAgents?.["pull.draft"] ?? null,
+    send: (id: string,...to:[Recipient?]) => write(() => api.sendComment(id,...to)),
+      /** For the pending comments, which reload the same way after a write. */
     write,
   };
 }
@@ -115,6 +117,7 @@ export type CommentActions = ThreadActions & ThreadFolds & PendingActions;
 export type DrawnThreadActions = Pick<
   CommentActions,
   | "agent"
+  | "pendingAgent"
   | "pendingOffered"
   | "pendingOf"
   | "isMinimized"
@@ -124,7 +127,6 @@ export type DrawnThreadActions = Pick<
   | "removePending"
   | "generate"
   | "send"
-  | "sendAnyway"
   | "reply"
   | "close"
 >;
@@ -153,4 +155,4 @@ export type CommentsOn = (path: string) => CommentView[];
  * handed a fresh one on each render. */
 const NONE: CommentView[] = [];
 
-const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], agent: null };
+const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null };

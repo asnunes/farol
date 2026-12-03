@@ -496,12 +496,13 @@ A reviewer can send a thread from the review page straight into your
 session. It arrives as a message that names Farol and carries the
 thread's id, its location and text, and any conversation so far.
 
-Acknowledge it before you start, so the page shows you are on it:
+When the message asks for a final answer in chat, reply there. Farol captures it automatically.
+
+When the message asks for CLI delivery, acknowledge it before you start:
 
     farol thread ack <id>
 
-Answer through Farol, not only in your own reply, because the reviewer
-reads the answer on the page:
+For CLI delivery, write the answer where the reviewer reads it:
 
     farol thread reply <id> --text '…'
 
@@ -512,8 +513,7 @@ the reviewer asks; the conversation stays open until they close it.
 ## Write a pending comment when asked
 
 In a peer review the reviewer can ask for a thread's comment for the pull
-request. The message says so and names the command. Acknowledge it the
-same way, then write the comment:
+request. If Farol requests the comment text in chat, return that text in your final message. When the message names the CLI command, acknowledge the thread and write the comment:
 
     farol pending write <id> --text '…'
 

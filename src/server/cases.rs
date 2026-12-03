@@ -9,8 +9,7 @@ use crate::agent::domain::AgentAddress;
 use crate::comments::application::{
     AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread, EditPending, GeneratePending,
     GeneratePullDraft, ListThreads, OpenPullRequest, PublishReview, PushBranch, RemovePending,
-    ReplyToThread, ReviewReadiness, SendAnyway, SendComment, ShowPullDraft, SyncReadMarks,
-    WritePending,
+    ReplyToThread, ReviewReadiness, SendComment, ShowPullDraft, SyncReadMarks, WritePending,
 };
 use crate::diff::domain::ScopeRequest;
 use crate::error::Result;
@@ -50,7 +49,6 @@ pub struct ThreadCases {
     pub reply_to_thread: ReplyToThread,
     pub close_thread: CloseThread,
     pub send_comment: SendComment,
-    pub send_anyway: SendAnyway,
     pub advance_queue: AdvanceQueue,
 }
 
@@ -80,6 +78,9 @@ pub trait ServerUseCaseFactory: Send + Sync {
 
 #[derive(Clone)]
 pub struct ConfigUseCases {
+    pub get_agents: crate::config::application::GetAgentSettings,
+    pub set_action: crate::config::application::SetAgentAction,
+    pub refresh_provider: crate::config::application::RefreshProvider,
     pub get: crate::config::application::GetConfig,
     pub set_setting: crate::config::application::SetSetting,
     pub reset_setting: crate::config::application::ResetSetting,

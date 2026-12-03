@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { lensAt, lensKeyOf, lensPlace, readingOrder, type CommentView, type LensView, type ReviewView } from "@/api";
 import { unreadAfter } from "@/hooks/useCurrentFile";
 import type { CommentActions } from "@/hooks/useComments";
@@ -59,21 +59,26 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
     if (next) goTo(next);
   };
 
-  // Marking a file read folds it away, and unmarking opens it again — both by
-  // the mark itself, without a choice being recorded here. Folding ahead of the
-  // server would be this side deciding a file is read before it is, and the tick
-  // box and the block counts already wait for the answer; a fold that did not
-  // would be the one thing on the row moving early.
+  const [markedPath, setMarkedPath] = useState<string | null>(null);
   const mark = useCallback(
-    (path: string, viewed: boolean) => {
-      // Marking one read folds it away, which leaves the reader looking at
-      // whatever was underneath. Take them to what is still to be read.
-      if (viewed) goToPlace(unreadAfter(path));
-      return toggleViewed(path, viewed);
+    async (path: string, viewed: boolean) => {
+      const confirmed = await toggleViewed(path, viewed);
+      if (confirmed && viewed) setMarkedPath(path);
+      return confirmed;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [toggleViewed],
   );
+
+  // The save can finish before React commits the folded diff to the page.
+  // Navigate from the rendered review so that fold cannot displace the target.
+  useEffect(() => {
+    if (!markedPath || !review) return;
+    const file = readingOrder(review).find((file) => file.path === markedPath);
+    if (file && !file.viewed) return;
+    setMarkedPath(null);
+    if (file) goToPlace(unreadAfter(markedPath));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markedPath, review]);
 
   // The same for a lens: seen folds it away, so the reader is taken to what
   // comes after it rather than left on it for the next press to unfold.

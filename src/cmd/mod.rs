@@ -28,6 +28,8 @@ use reviews::ReviewsArgs;
 use scope::ShowScope;
 use thread::ThreadAction;
 
+#[cfg(test)]
+pub use wiring::test_agent_work;
 pub use wiring::{Ctx, Ports, Serving, server_factory, server_use_cases};
 
 use crate::diff::domain::ScopeRequest;

@@ -31,9 +31,12 @@ impl Comment {
     /// Handed to an agent; it owes something from here on — an answer, or a
     /// pending comment, which `purpose` says.
     pub fn sent(&mut self, to: &str, at: &str, purpose: Purpose) {
+        self.conversation.answer_notice = None;
         self.conversation.waiting = Some(Waiting {
             on: to.to_string(),
             since: at.to_string(),
+            target: Default::default(),
+            origin_key: None,
             stage: Stage::Sent,
             purpose,
             note: None,
@@ -44,9 +47,12 @@ impl Comment {
     /// a second request does not land in the middle of the first. `note` is
     /// what the reviewer added for this one request, kept until it goes.
     pub fn queued(&mut self, to: &str, at: &str, purpose: Purpose, note: Option<String>) {
+        self.conversation.answer_notice = None;
         self.conversation.waiting = Some(Waiting {
             on: to.to_string(),
             since: at.to_string(),
+            target: Default::default(),
+            origin_key: None,
             stage: Stage::Queued,
             purpose,
             note,
@@ -66,15 +72,22 @@ impl Comment {
     /// send — the agent may have been handed the comment some other way, and
     /// the reviewer is better told it is being worked on than not.
     pub fn acknowledged(&mut self, by: &str, at: &str) {
-        let (on, purpose) = match &self.conversation.waiting {
-            Some(waiting) => (waiting.on.clone(), waiting.purpose),
-            None => (by.to_string(), Purpose::Answer),
-        };
+        if let Some(waiting) = self.conversation.waiting.as_mut() {
+            if waiting.stage == Stage::Queued {
+                return;
+            }
+            waiting.stage = Stage::Working;
+            waiting.since = at.into();
+            return;
+        }
+        self.conversation.answer_notice = None;
         self.conversation.waiting = Some(Waiting {
-            on,
+            on: by.into(),
             since: at.to_string(),
+            target: Default::default(),
+            origin_key: None,
             stage: Stage::Working,
-            purpose,
+            purpose: Purpose::Answer,
             note: None,
         });
     }
@@ -85,7 +98,8 @@ impl Comment {
     /// the comment is not writing it, and the badge would go away with nothing
     /// on the pull request.
     pub fn reply(&mut self, from: Author, body: &str, at: &str) {
-        if matches!(from, Author::Agent(_)) && self.owes(Purpose::Answer) {
+        self.conversation.answer_notice = None;
+        if matches!(from, Author::Agent(_)) && self.in_flight() && self.owes(Purpose::Answer) {
             self.conversation.waiting = None;
         }
         self.conversation.replies.push(Reply {
@@ -99,7 +113,7 @@ impl Comment {
     /// comment the agent owed, and nothing else: an answer still owed is still
     /// owed.
     pub fn pending_written(&mut self, pending: PendingRef) {
-        if self.owes(Purpose::Pending) {
+        if self.in_flight() && self.owes(Purpose::Pending) {
             self.conversation.waiting = None;
         }
         self.pending = Some(pending);
@@ -141,6 +155,7 @@ impl Comment {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Conversation {
     pub replies: Vec<Reply>,
+    pub answer_notice: Option<String>,
     /// Set while an agent owes an answer; gone once it gives one.
     pub waiting: Option<Waiting>,
 }

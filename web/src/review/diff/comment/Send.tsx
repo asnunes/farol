@@ -1,5 +1,9 @@
+import { useRecipientLabel } from "@/hooks/useRecipients";
+import { RecipientMenu } from "@/review/RecipientMenu";
+import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
-import { Check, Send as SendIcon } from "lucide-react";
+import { HarnessMark } from "@/components/HarnessMark";
+import { Check } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
@@ -14,42 +18,58 @@ const CONFIRM_FOR = 1500;
  * beside this for whoever would rather paste it. */
 export function Send({ comment, agent, actions }: SendProps) {
   const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState(false);
+  const [sent, setSent] = useState<string | null>(null);
+  const labelFor = useRecipientLabel();
   const clearing = useRef<number | undefined>(undefined);
 
   useEffect(() => () => window.clearTimeout(clearing.current), []);
 
-  async function press() {
+  async function press(...to: [Recipient?]) {
     setSending(true);
-    const took = await actions.send(comment.id);
+    const took = await actions.send(comment.id, ...to);
     setSending(false);
     if (!took) return;
-    setSent(true);
+    setSent(labelFor(to[0], agent));
     window.clearTimeout(clearing.current);
-    clearing.current = window.setTimeout(() => setSent(false), CONFIRM_FOR);
+    clearing.current = window.setTimeout(() => setSent(null), CONFIRM_FOR);
   }
 
   return (
-    <LoadingButton
-      variant="ghost"
-      size="icon-xs"
-      className="sender text-comment-faint hover:bg-sunken hover:text-comment-ink"
-      aria-label={sent ? `Sent to ${agent}` : `Send to ${agent}`}
-      title={`Send to ${agent}`}
-      loading={sending}
-      onClick={() => void press()}
-    >
-      {sent ? (
-        <Check className="size-3.5 text-add-ink" aria-hidden="true" />
-      ) : (
-        <SendIcon className="size-3.5" aria-hidden="true" />
+    <span className="agent-split agent-split-primary inline-flex items-center empty:hidden">
+      {agent && (
+        <LoadingButton
+          variant="default"
+          size="xs"
+          className="sender max-w-44 bg-comment-ink text-surface hover:bg-comment-ink/90"
+          aria-label={sent ? `Sent to ${sent}` : `Ask ${agent}`}
+          title={`Ask ${agent}`}
+          loading={sending}
+          onClick={() => void press()}
+        >
+          {sent ? (
+            <Check className="size-3.5 text-add-ink" aria-hidden="true" />
+          ) : (
+            <>
+              <span aria-hidden="true">
+                <HarnessMark harness={agent} className="text-current" />
+              </span>
+              <span className="truncate">Ask {agent}</span>
+            </>
+          )}
+        </LoadingButton>
       )}
-    </LoadingButton>
+      <RecipientMenu
+        label="Send"
+        disabled={sending || !!sent}
+        standalone={!agent}
+        onChoose={(to) => void press(to)}
+      />
+    </span>
   );
 }
 
 type SendProps = {
   comment: CommentView;
-  agent: string;
+  agent: string | null;
   actions: Pick<CommentActions, "send">;
 };

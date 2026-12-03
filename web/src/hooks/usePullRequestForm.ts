@@ -1,3 +1,4 @@
+import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
 import type { GitHubState } from "@/hooks/useGitHub";
 import type { OpenedPullView, PullDraftView } from "@/api";
@@ -40,9 +41,9 @@ export function usePullRequestForm(draft: PullDraftView | null, github: GitHubSt
         setBody(draft.body);
       }
     },
-    generate: async () => {
+    generate: async (...to:[Recipient?]) => {
       before.current = draft ? said(draft) : null;
-      setAsked(await github.generatePullDraft());
+      setAsked(await github.generatePullDraft(...to));
     },
     /** The pull request, once it is open, for the dialog to say where. */
     opened,
