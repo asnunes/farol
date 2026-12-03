@@ -83,6 +83,7 @@ pub(super) struct GenerateBody {
     /// a reply is.
     #[serde(default)]
     instruction: String,
+    recipient: Option<crate::agent::domain::Recipient>,
 }
 
 pub(super) async fn generate_pending(
@@ -90,8 +91,14 @@ pub(super) async fn generate_pending(
     Path(id): Path<String>,
     body: Option<Json<GenerateBody>>,
 ) -> impl IntoResponse {
-    let instruction = body.map(|Json(b)| b.instruction).unwrap_or_default();
-    match away(move || cases.generate_pending.execute(&id, &instruction)).await {
+    let body = body.map(|b| b.0).unwrap_or_default();
+    match away(move || {
+        cases
+            .generate_pending
+            .execute(&id, &body.instruction, body.recipient)
+    })
+    .await
+    {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => fail(e),
     }
@@ -203,8 +210,15 @@ pub(super) async fn open_pull(
 /// them back through the CLI, and the page reloads the draft when it lands.
 pub(super) async fn generate_pull_draft(
     Extension(cases): Extension<GitHubCases>,
+    body: Option<Json<super::SendBody>>,
 ) -> impl IntoResponse {
-    match away(move || cases.generate_pull_draft.execute()).await {
+    match away(move || {
+        cases
+            .generate_pull_draft
+            .execute(body.and_then(|b| b.0.recipient))
+    })
+    .await
+    {
         Ok(()) => StatusCode::ACCEPTED.into_response(),
         Err(e) => fail(e),
     }

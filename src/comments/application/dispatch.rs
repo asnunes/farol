@@ -1,24 +1,21 @@
-//! Handing threads to the agent one at a time.
+//! Agent requests reserve their review subject and, for an origin, the shared session.
 
 use std::sync::Arc;
 
-use crate::agent::domain::{AgentChannel, AgentError};
+use super::{AgentWork, Destination, GeneratePending, Lease, SendComment, Ticket};
+use crate::agent::domain::AgentError;
 use crate::comments::application::{Comments, ReviewModes, WritePending, message};
 use crate::comments::domain::{Author, Purpose};
 use crate::config::domain::ConfigRepository;
+use crate::config::domain::agents::AgentAction;
 use crate::error::Result;
 
-/// Dispatches requests about a review thread in order, so a second
-/// one never lands in the middle of the first.
-///
-/// While the agent owes something on a thread, a new request is queued on its
-/// own thread instead of sent; when that thread is answered, the queue moves
-/// on. The queue is the threads themselves, marked queued, so it outlives the
-/// server and the page draws it like any other state.
+/// Admission is shared across HTTP requests. A queued thread keeps its purpose,
+/// concrete recipient and selection beside the review so reopening can resume it.
 #[derive(Clone)]
 pub struct Dispatch {
     comments: Comments,
-    channel: Option<Arc<dyn AgentChannel>>,
+    agents: AgentWork,
     config: Arc<dyn ConfigRepository>,
     modes: ReviewModes,
     write_pending: WritePending,
@@ -27,104 +24,217 @@ pub struct Dispatch {
 impl Dispatch {
     pub fn new(
         comments: Comments,
-        channel: Option<Arc<dyn AgentChannel>>,
+        agents: AgentWork,
         config: Arc<dyn ConfigRepository>,
         modes: ReviewModes,
         write_pending: WritePending,
     ) -> Self {
         Self {
             comments,
-            channel,
+            agents,
             config,
             modes,
             write_pending,
         }
     }
 
-    /// Which harness a request would reach, or none.
-    pub fn harness(&self) -> Option<&'static str> {
-        self.channel.as_ref().map(|channel| channel.harness())
+    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
+        self.agents.recipients()
+    }
+    pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
+        self.agents.choices()
+    }
+    pub fn available(&self, action: &AgentAction) -> Option<String> {
+        self.agents.resolve(action).ok().map(|d| d.name().into())
     }
 
-    /// Sent now if the agent is free, queued behind what it is on otherwise.
-    /// Behind anything already queued too, so the order the reviewer pressed
-    /// in is the order the agent hears.
-    pub fn submit(&self, id: &str, purpose: Purpose, note: Option<String>) -> Result<()> {
-        let channel = self.channel()?;
-        let found = self.comments.all()?;
-        let others = |comment: &&crate::comments::domain::Comment| comment.id != id;
-        let busy = found
-            .comments
-            .iter()
-            .chain(&found.drifted)
-            .filter(others)
-            .any(|comment| comment.in_flight())
-            || found.queue().iter().any(others);
-        if busy {
-            self.comments.queued(id, channel.harness(), purpose, note)?;
-            return Ok(());
+    pub fn submit(
+        &self,
+        id: &str,
+        purpose: Purpose,
+        note: Option<String>,
+        recipient: Option<crate::agent::domain::Recipient>,
+    ) -> Result<()> {
+        let action = match purpose {
+            Purpose::Answer => &SendComment::ACTION,
+            Purpose::Pending => &GeneratePending::ACTION,
+        };
+        let thread = self.comments.get(id)?;
+        if thread.conversation.waiting.is_some() {
+            return Err(AgentError::Busy.into());
         }
-        self.deliver(id, purpose, note.as_deref())
+        let (dest, ticket) = self.admit(action, Some(id), recipient)?;
+        self.schedule(id, purpose, note, dest, ticket)
     }
 
-    /// Sent now, whatever is ahead of it.
-    pub fn deliver(&self, id: &str, purpose: Purpose, note: Option<&str>) -> Result<()> {
-        let channel = self.channel()?;
+    pub(super) fn admit(
+        &self,
+        action: &AgentAction,
+        thread: Option<&str>,
+        recipient: Option<crate::agent::domain::Recipient>,
+    ) -> Result<(Destination, Ticket)> {
+        let dest = self.agents.resolve_for_send(action, recipient)?;
+        self.advance()?;
+        let ticket = self.agents.reserve(thread, &dest)?;
+        Ok((dest, ticket))
+    }
+
+    fn schedule(
+        &self,
+        id: &str,
+        purpose: Purpose,
+        note: Option<String>,
+        dest: Destination,
+        ticket: Ticket,
+    ) -> Result<()> {
+        if !ticket.queued {
+            return self.deliver(id, purpose, note.as_deref(), dest, ticket.start()?);
+        }
+        self.comments
+            .record_delivery(id, &dest, purpose, true, note.clone())?;
+        let dispatch = self.clone();
+        let id = id.to_string();
+        std::thread::spawn(move || {
+            let result = ticket.start().and_then(|lease| {
+                let current = dispatch.comments.get(&id)?;
+                if current
+                    .conversation
+                    .waiting
+                    .is_some_and(|w| w.stage == crate::comments::domain::Stage::Queued)
+                {
+                    dispatch.deliver(&id, purpose, note.as_deref(), dest, lease)?;
+                }
+                Ok(())
+            });
+            if let Err(err) = result {
+                let _ = dispatch.comments.delivery_notice(&id, &err.to_string());
+            }
+        });
+        Ok(())
+    }
+
+    fn deliver(
+        &self,
+        id: &str,
+        purpose: Purpose,
+        note: Option<&str>,
+        dest: Destination,
+        lease: Lease,
+    ) -> Result<()> {
         let config = self.config.read()?;
         let mode = self.modes.current()?.mode;
         let thread = match purpose {
             Purpose::Answer => self.comments.get(id)?,
             Purpose::Pending => self.comments.live(id)?,
         };
-        let reply = channel.request(|via| match purpose {
-            Purpose::Answer => message::answer(&thread, mode, config.send_instruction(), via),
-            Purpose::Pending => message::pending(
-                &thread,
-                self.write_pending.replacing(&thread).as_deref(),
-                mode,
-                config.pending_instruction(),
-                note.unwrap_or_default(),
-                via,
-            ),
-        })?;
-        let harness = channel.harness();
-        self.comments.sent(id, harness, purpose)?;
-        if let Some(reply) = reply {
-            let dispatch = self.clone();
-            let id = id.to_owned();
-            std::thread::spawn(move || {
-                if let Err(error) = dispatch.finish(&id, harness, purpose, reply.receive()) {
-                    eprintln!("Could not record the result for thread {id}: {error}");
-                }
-            });
+        let context = if matches!(dest, Destination::Independent { .. }) {
+            Some(self.comments.prompt_context(&thread)?)
+        } else {
+            None
+        };
+        let name = dest.name().to_string();
+        self.comments
+            .record_delivery(id, &dest, purpose, false, None)?;
+        let reply = dest.request(|via| {
+            let message = match purpose {
+                Purpose::Answer => message::answer(&thread, mode, config.send_instruction(), via),
+                Purpose::Pending => message::pending(
+                    &thread,
+                    self.write_pending.replacing(&thread).as_deref(),
+                    mode,
+                    config.pending_instruction(),
+                    note.unwrap_or_default(),
+                    via,
+                ),
+            };
+            match &context {
+                Some(context) => format!("{context}\n\n{message}"),
+                None => message,
+            }
+        });
+        let id = id.to_string();
+        match reply {
+            Ok(Some(reply)) => {
+                let dispatch = self.clone();
+                std::thread::spawn(move || {
+                    let _lease = lease;
+                    if let Err(error) = dispatch.finish(&id, &name, purpose, reply.receive()) {
+                        eprintln!("Could not record the result for thread {id}: {error}");
+                    }
+                });
+            }
+            Ok(None) => {
+                let comments = self.comments.clone();
+                lease.until(move || !comments.still_waiting(&id));
+            }
+            Err(e) => {
+                self.comments.delivery_notice(&id, &e.to_string())?;
+                return Err(e);
+            }
         }
         Ok(())
     }
 
-    /// The next queued thread, sent once the agent owes nothing: the id that
-    /// went, or none.
+    /// Recover durable requests when reopening a review. Live requests already
+    /// have a reservation, including those waiting for their original session.
     pub fn advance(&self) -> Result<Option<String>> {
-        if self.channel.is_none() {
-            return Ok(None);
-        }
         let found = self.comments.all()?;
-        if found.in_flight() {
-            return Ok(None);
+        for comment in found
+            .comments
+            .iter()
+            .chain(&found.drifted)
+            .filter(|c| c.in_flight())
+        {
+            let w = comment
+                .conversation
+                .waiting
+                .as_ref()
+                .expect("in-flight thread");
+            self.agents
+                .observe_existing(&comment.id, w, self.comments.clone());
         }
-        let Some(next) = found.queue().into_iter().next() else {
-            return Ok(None);
-        };
-        let Some(waiting) = &next.conversation.waiting else {
-            return Ok(None);
-        };
-        self.deliver(&next.id, waiting.purpose, waiting.note.as_deref())?;
-        Ok(Some(next.id.clone()))
+        let mut first = None;
+        for comment in found.queue() {
+            let w = comment
+                .conversation
+                .waiting
+                .as_ref()
+                .expect("queued thread");
+            let Ok(dest) = self.agents.from_target(w.target.clone()) else {
+                continue;
+            };
+            if w.origin_key
+                .as_deref()
+                .is_some_and(|k| Some(k) != dest.origin_key())
+            {
+                continue;
+            }
+            match self.agents.reserve(Some(&comment.id), &dest) {
+                Err(crate::error::Error::Agent(AgentError::Busy)) => continue,
+                Err(e) => return Err(e),
+                Ok(ticket) => {
+                    // The previous worker may have finished between listing the
+                    // queue and acquiring this slot. Never replay that question.
+                    if self
+                        .comments
+                        .get(&comment.id)?
+                        .conversation
+                        .waiting
+                        .as_ref()
+                        != Some(w)
+                    {
+                        continue;
+                    }
+                    let ready = !ticket.queued;
+                    self.schedule(&comment.id, w.purpose, w.note.clone(), dest, ticket)?;
+                    if ready && first.is_none() {
+                        first = Some(comment.id.clone());
+                    }
+                }
+            }
+        }
+        Ok(first)
     }
-
-    fn channel(&self) -> Result<&Arc<dyn AgentChannel>> {
-        Ok(self.channel.as_ref().ok_or(AgentError::NoSession)?)
-    }
-
     fn finish(
         &self,
         id: &str,
@@ -192,6 +302,17 @@ mod tests {
         assert!(updated.conversation.waiting.is_none());
     }
 
+    fn wait_for_delivery(world: &World) {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(3);
+        while world.channel.sent().len() < 2 {
+            assert!(
+                std::time::Instant::now() < until,
+                "queued request was never delivered"
+            );
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+
     fn stage(world: &World, id: &str) -> Option<Stage> {
         world
             .comments
@@ -213,8 +334,8 @@ mod tests {
             .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
             .unwrap();
 
-        world.send_comment().execute(&first.id).unwrap();
-        world.send_comment().execute(&second.id).unwrap();
+        world.send_comment().execute(&first.id, None).unwrap();
+        world.send_comment().execute(&second.id, None).unwrap();
 
         assert_eq!(world.channel.sent().len(), 1, "the second is held back");
         assert_eq!(stage(&world, &second.id), Some(Stage::Queued));
@@ -228,30 +349,28 @@ mod tests {
             .comments
             .reply(&first.id, Author::Agent("Claude Code".into()), "Done.")
             .unwrap();
-        assert_eq!(
-            world.advance_queue().execute().unwrap(),
-            Some(second.id.clone())
-        );
+        wait_for_delivery(&world);
         assert_eq!(world.channel.sent().len(), 2);
         assert!(world.channel.sent()[1].contains(&second.id));
         assert_eq!(stage(&world, &second.id), Some(Stage::Sent));
     }
 
     #[test]
-    fn a_queued_thread_can_be_sent_anyway_while_the_first_is_still_owed() {
+    fn a_second_submission_cannot_bypass_a_queued_thread() {
         let world = World::ready();
         let first = world.thread();
         let second = world
             .comments
             .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
             .unwrap();
-        world.send_comment().execute(&first.id).unwrap();
-        world.send_comment().execute(&second.id).unwrap();
+        world.send_comment().execute(&first.id, None).unwrap();
+        world.send_comment().execute(&second.id, None).unwrap();
 
-        world.send_anyway().execute(&second.id).unwrap();
-
-        assert_eq!(world.channel.sent().len(), 2);
-        assert_eq!(stage(&world, &second.id), Some(Stage::Sent));
+        assert!(world.send_comment().execute(&second.id, None).is_err());
+        assert_eq!(world.channel.sent().len(), 1);
+        assert_eq!(stage(&world, &second.id), Some(Stage::Queued));
+        world.comments.close(&first.id).unwrap();
+        wait_for_delivery(&world);
     }
 
     #[test]
@@ -262,11 +381,11 @@ mod tests {
             .comments
             .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
             .unwrap();
-        world.send_comment().execute(&first.id).unwrap();
+        world.send_comment().execute(&first.id, None).unwrap();
 
         world
             .generate_pending()
-            .execute(&second.id, "shorter")
+            .execute(&second.id, "shorter", None)
             .unwrap();
         let waiting = world
             .comments
@@ -281,7 +400,7 @@ mod tests {
         );
 
         world.comments.close(&first.id).unwrap();
-        world.advance_queue().execute().unwrap();
+        wait_for_delivery(&world);
         let sent = &world.channel.sent()[1];
         assert!(sent.contains("For this one: shorter"), "{sent}");
     }

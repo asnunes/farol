@@ -1,5 +1,7 @@
 mod address;
 mod error;
+mod provider;
+pub use provider::*;
 
 pub use address::AgentAddress;
 pub use error::*;
@@ -32,10 +34,10 @@ impl dyn AgentChannel {
         prompt: impl FnOnce(ReplyVia) -> String,
     ) -> Result<Option<CapturedReply>, AgentError> {
         if let Some(turn) = self.resume_answer() {
-            return Ok(Some(CapturedReply {
-                turn,
-                text: prompt(ReplyVia::Chat),
-            }));
+            return Ok(Some(CapturedReply::direct({
+                let text = prompt(ReplyVia::Chat);
+                move || turn.answer(&text)
+            })));
         }
         self.send(&prompt(ReplyVia::Cli))?;
         Ok(None)
@@ -53,13 +55,12 @@ pub enum ReplyVia {
     Cli,
 }
 
-pub struct CapturedReply {
-    turn: Box<dyn AnswerTurn>,
-    text: String,
-}
-
+pub struct CapturedReply(Box<dyn FnOnce() -> std::io::Result<String> + Send>);
 impl CapturedReply {
+    pub fn direct(run: impl FnOnce() -> std::io::Result<String> + Send + 'static) -> Self {
+        Self(Box::new(run))
+    }
     pub fn receive(self) -> std::io::Result<String> {
-        self.turn.answer(&self.text)
+        (self.0)()
     }
 }

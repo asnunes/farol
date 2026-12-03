@@ -29,6 +29,34 @@ impl CommentReach {
         Self { scope, diffs }
     }
 
+    pub(super) fn prompt_context(&self, comment: &Comment) -> Result<String> {
+        use std::fmt::Write;
+        let scope = self.scope.get()?;
+        let mut text = format!(
+            "Review {} against {} ({}..{}).",
+            scope.branch, scope.base_ref, scope.base_sha, scope.head_sha
+        );
+        if let Some(span) = comment.about.lines() {
+            if !scope.contains(&span.path) {
+                text.push_str(" The file is no longer in this review.");
+                return Ok(text);
+            }
+            let diff = self.diffs.of(&span.path)?;
+            for line in diff.hunks.iter().flat_map(|h| &h.lines) {
+                let number = match span.side {
+                    Side::Old => line.old_number,
+                    Side::New => line.new_number,
+                };
+                if let Some(n) = number
+                    && (span.from..=span.to).contains(&n)
+                {
+                    let _ = write!(text, "\n{n} | {}", line.content);
+                }
+            }
+        }
+        Ok(text)
+    }
+
     /// Whether every line of a span appears in the diff, counted on the side it
     /// was written on.
     ///

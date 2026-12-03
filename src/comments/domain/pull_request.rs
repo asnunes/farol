@@ -36,6 +36,8 @@ pub struct PullDraft {
 /// Where the draft lives between the agent writing it and the page reading it.
 pub trait PullDraftStore: Send + Sync {
     fn read(&self) -> Result<Option<PullDraft>>;
+    fn waiting_origin(&self) -> Result<Option<String>>;
+    fn set_waiting_origin(&self, key: Option<&str>) -> Result<()>;
     fn write(&self, draft: &PullDraft) -> Result<()>;
     /// Once the pull request is open, the draft has nothing left to say.
     fn clear(&self) -> Result<()>;

@@ -56,3 +56,29 @@ pub(super) struct SettingBody {
     key: String,
     value: crate::config::domain::SettingValue,
 }
+
+pub(super) async fn agent_settings(State(state): State<Arc<ConfigUseCases>>) -> impl IntoResponse {
+    match super::away(move || state.get_agents.execute()).await {
+        Ok(view) => Json(view).into_response(),
+        Err(e) => fail(e),
+    }
+}
+pub(super) async fn save_agent_action(
+    State(state): State<Arc<ConfigUseCases>>,
+    Path(id): Path<String>,
+    Json(target): Json<crate::agent::domain::AgentTarget>,
+) -> impl IntoResponse {
+    match super::away(move || state.set_action.execute(&id, target)).await {
+        Ok(view) => Json(view).into_response(),
+        Err(e) => fail(e),
+    }
+}
+pub(super) async fn refresh_provider(
+    State(state): State<Arc<ConfigUseCases>>,
+    Path(id): Path<String>,
+) -> impl IntoResponse {
+    match super::away(move || state.refresh_provider.execute(&id)).await {
+        Ok(view) => Json(view).into_response(),
+        Err(e) => fail(e),
+    }
+}

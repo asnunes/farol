@@ -378,3 +378,22 @@
   30% { transform: translateY(-4px); }
   60% { transform: translateY(0); }
 }
+
+/* A split is one action with a separate override target. A lone primary
+   keeps its normal corners when the current provider is the only option. */
+.agent-split:has(> .agent-menu-trigger) > button:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.agent-split .agent-menu-trigger {
+  border-color: var(--farol-rule-strong);
+  color: var(--farol-muted);
+}
+.agent-split-primary .agent-menu-trigger {
+  color: var(--farol-surface);
+  background: var(--farol-comment-ink);
+  border-color: color-mix(in srgb, var(--farol-surface) 45%, var(--farol-comment-ink));
+}
+.agent-split-primary .agent-menu-trigger:hover {
+  background: color-mix(in srgb, var(--farol-comment-ink) 90%, var(--farol-ink));
+}

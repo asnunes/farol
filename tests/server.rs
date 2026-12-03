@@ -2088,7 +2088,7 @@ fn write_comment(s: &Serving) -> String {
 }
 
 #[test]
-fn the_shared_server_advances_the_review_queue_and_honors_send_anyway() {
+fn the_shared_server_advances_the_review_queue_without_bypassing_the_active_session() {
     let inbox = Inbox::new();
     let env = inbox.env();
     let s = Serving::from_session(
@@ -2098,8 +2098,7 @@ fn the_shared_server_advances_the_review_queue_and_honors_send_anyway() {
     );
     let first = write_comment(&s);
     let next = write_comment(&s);
-    let urgent = write_comment(&s);
-    for id in [&first, &next, &urgent] {
+    for id in [&first, &next] {
         assert_eq!(
             s.probe("POST", &format!("/api/comments/{id}/send"), None).0,
             204
@@ -2111,19 +2110,8 @@ fn the_shared_server_advances_the_review_queue_and_honors_send_anyway() {
             .unwrap()
             .contains(&first)
     );
-    assert_eq!(
-        s.probe("POST", &format!("/api/comments/{urgent}/send-anyway"), None)
-            .0,
-        204
-    );
-    assert!(
-        inbox.next()[1]["message"]["content"]
-            .as_str()
-            .unwrap()
-            .contains(&urgent)
-    );
-
-    for id in [&first, &urgent] {
+    {
+        let id = &first;
         let answered = s
             .repo
             .command(&["thread", "reply", id, "--text", "Done"])
@@ -2691,4 +2679,132 @@ fn acp_review(scenario: &str) -> (Serving, Inbox) {
         ),
         inbox,
     )
+}
+
+#[test]
+fn agents_settings_discover_models_and_apply_only_the_configured_action() {
+    let repo = mapped();
+    let dir = repo.path().join(".farol-config/farol/agents");
+    std::fs::create_dir_all(&dir).unwrap();
+    let fixtures = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    let program = fixtures.join("direct-provider.sh");
+    let codex = fixtures.join("independent-codex.sh");
+    std::fs::write(dir.join("providers.json"),serde_json::json!({
+        "claude":{"label":"Claude Code","harness":"claude-code","executable":program},
+        "codex":{"label":"Codex","harness":"codex","executable":codex},
+        "work":{"label":"Work Claude","harness":"claude-code","executable":program,"env":{"FAROL_TEST_ACCOUNT":"private-value"}}
+    }).to_string()).unwrap();
+    let server = Serving::over(repo, &["--no-watch"]);
+    let page = server.json("/api/config/agents");
+    assert_eq!(page["actions"].as_array().unwrap().len(), 3);
+    let provider = page["providers"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == "work")
+        .unwrap();
+    assert_eq!(
+        provider["catalog"]["models"][0]["efforts"],
+        serde_json::json!(["low", "high"])
+    );
+    assert!(!page.to_string().contains("private-value"));
+    let target = |effort: &str| {
+        serde_json::json!({"kind":"independent","provider":"work","options":{"model":"fixture-model","effort":effort,"manual":false}}).to_string()
+    };
+    let action = "/api/config/agents/actions/thread.answer";
+    assert_eq!(
+        server.probe("PUT", action, Some(&target("unavailable"))).0,
+        400
+    );
+    assert_eq!(server.probe("PUT", action, Some(&target("high"))).0, 200);
+    let view = server.json("/api/comments");
+    let recipients = view["recipients"].as_array().unwrap();
+    let alternative = recipients
+        .iter()
+        .find(|r| r["recipient"]["provider"] == "claude")
+        .unwrap();
+    assert_eq!(alternative["model"], "Fixture model");
+    assert_eq!(alternative["effort"], "medium");
+    assert_eq!(alternative["defaultFor"], serde_json::json!([]));
+    let primary = recipients
+        .iter()
+        .find(|r| r["recipient"]["provider"] == "work")
+        .unwrap();
+    assert_eq!(primary["defaultFor"], serde_json::json!(["thread.answer"]));
+    assert_eq!(view["actionAgents"]["thread.answer"], "Work Claude");
+    assert!(view["actionAgents"]["pull.draft"].is_null());
+    let thread = write_comment(&server);
+    assert_eq!(
+        server
+            .probe("POST", &format!("/api/comments/{thread}/send"), None)
+            .0,
+        204
+    );
+    let comment = settled_answer(&server);
+    assert_eq!(comment["replies"][0]["name"], "Work Claude");
+    assert_eq!(comment["replies"][0]["body"], "A fresh answer.");
+    assert_eq!(
+        server
+            .probe("POST", "/api/config/agents/providers/work/refresh", None)
+            .0,
+        200
+    );
+    let once =
+        serde_json::json!({"recipient":{"kind":"independent","provider":"claude"}}).to_string();
+    let send = format!("/api/comments/{thread}/send");
+    assert_eq!(
+        server
+            .probe("POST", &send, Some(r#"{"recipient":{"kind":"origin"}}"#))
+            .0,
+        400
+    );
+    assert_eq!(server.probe("POST", &send, Some(&once)).0, 204);
+    let changed = settled_answer(&server);
+    assert_eq!(changed["replies"][1]["name"], "Claude Code");
+    assert_eq!(changed["replies"][1]["body"], "One send only.");
+    assert_eq!(
+        server.json("/api/comments")["actionAgents"]["thread.answer"],
+        "Work Claude"
+    );
+    let (status, error) = server.probe("POST", "/api/github/pull/draft", Some(&once));
+    assert_eq!(status, 202, "{error}");
+    let (status, error) = server.probe(
+        "POST",
+        &format!("/api/comments/{thread}/generate"),
+        Some(&once),
+    );
+    assert_eq!(status, 204, "{error}");
+    let pending = settled_answer(&server);
+    assert!(
+        pending["answerNotice"]
+            .as_str()
+            .unwrap()
+            .contains("pending comment"),
+        "the captured comment reached the GitHub writer"
+    );
+    let draft = serde_json::json!({"kind":"independent","provider":"codex","options":{"model":"draft-model","effort":"low","manual":false}});
+    assert_eq!(
+        server
+            .probe(
+                "PUT",
+                "/api/config/agents/actions/pull.draft",
+                Some(&draft.to_string())
+            )
+            .0,
+        200
+    );
+    let (status, body) = server.probe("POST", "/api/github/pull/draft", None);
+    assert_eq!(status, 202, "{body}");
+    let saved: Value = serde_json::from_slice(
+        &std::fs::read(
+            server
+                .repo
+                .path()
+                .join(".git/farol/feature-x/pull-request/draft.json"),
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(saved["title"], "Independent title");
+    assert_eq!(saved["body"], "Review before opening");
 }

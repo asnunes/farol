@@ -28,7 +28,7 @@ it("saves a switch as it is flipped, with no bar to press", async () => {
 it("holds an edited instruction until the bar's Save, and Discard puts it back", async () => {
   const save = vi.spyOn(api, "setSetting").mockResolvedValue(config("Only answer."));
   show("instructions");
-  const field = await screen.findByRole("textbox", { name: "Instruction sent with each comment" });
+  const field = await screen.findByRole("textbox", { name: "Send or Ask" });
 
   fireEvent.change(field, { target: { value: "Only answer." } });
   expect(screen.getByText("1 unsaved change")).toBeTruthy();
@@ -118,7 +118,7 @@ function config(instruction: string, browser = true): Config {
   };
   const send: TextSetting = {
     key: "send_instruction",
-    title: "Instruction sent with each comment",
+    title: "Send or Ask",
     description: null,
     type: "text",
     default: "The default.",
@@ -126,3 +126,24 @@ function config(instruction: string, browser = true): Config {
   };
   return { settings: [open, send] };
 }
+
+it("configures a newly registered action directly with the efforts its model supports", async () => {
+  const view: import("@/wire/AgentsView").AgentsView = {
+    actions: [{ id: "block.explain", label: "Explain a block", target: {kind:"origin"}, diagnostic: null }],
+    providers: [{ id:"work", label:"Work Claude", harness:"Claude Code", available:true,
+      catalog:{diagnostic:null,models:[{providerDefault:false,id:"first",label:"First model",efforts:["high","low"]}]} }],
+  };
+  vi.spyOn(api, "agents").mockResolvedValue(view);
+  const save = vi.spyOn(api, "setAgentAction").mockResolvedValue(view);
+  show("agents");
+  fireEvent.click(await screen.findByRole("button", {name:/Configure Explain a block/}));
+  const destination = await screen.findByLabelText("Default destination");
+  expect(screen.queryByLabelText("Model")).toBeNull();
+  fireEvent.change(destination, { target: { value: "work" } });
+  fireEvent.change(screen.getByLabelText("Model"), {target:{value:"model:first"}});
+  fireEvent.change(screen.getByLabelText("Effort"), {target:{value:"high"}});
+  fireEvent.click(screen.getByRole("button", {name:"Save"}));
+  await waitFor(() => expect(save).toHaveBeenCalledWith("block.explain", {
+    kind:"independent", provider:"work", options:{model:"first",effort:"high",manual:false},
+  }));
+});
