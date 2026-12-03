@@ -3,7 +3,7 @@ import { act, renderHook, waitFor } from "@/testing/queries";
 import { useReview } from "./useReview";
 import { api } from "@/api";
 import { useGitHub } from "./useGitHub";
-import { pull, review as reviewOf } from "@/review/diff/testing";
+import { block, file, lens, pull, review as reviewOf } from "@/review/diff/testing";
 
 beforeEach(() => {
   vi.stubGlobal(
@@ -86,3 +86,63 @@ it("keeps the current review and reports a failed refresh", async () => {
   expect(result.current.generation).toBe(0);
   expect(result.current.error).toBeNull();
 });
+
+it("shows both marks immediately, ignores repeat gestures and only rolls back the refused file", async () => {
+  const a = file({ path: "a.rs" });
+  const b = file({ path: "b.rs" });
+  const snapshot = reviewOf([block("code", [a, b])]);
+  vi.spyOn(api, "review").mockResolvedValueOnce(snapshot)
+    .mockResolvedValue(reviewOf([block("code", [a, { ...b, viewed: true }])]));
+  const first = deferredSave();
+  const second = deferredSave();
+  const save = vi.spyOn(api, "setViewed").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const onError = vi.fn();
+  const { result } = renderHook(() => useReview(onError));
+  await waitFor(() => expect(result.current.review).toEqual(snapshot));
+
+  let repeat!: Promise<boolean>;
+  act(() => {
+    void result.current.toggleViewed(a.path, true);
+    repeat = result.current.toggleViewed(a.path, false);
+    void result.current.toggleViewed(b.path, true);
+  });
+  expect(await repeat).toBe(false);
+  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(2));
+  expect(result.current.review?.blocks[0].viewedFiles).toBe(2);
+  expect(result.current.review?.firstUnread).toBeNull();
+  expect(save.mock.calls).toEqual([[a.path, true]]);
+
+  await act(async () => first.reject(new Error("save refused")));
+  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
+  expect(result.current.review?.firstUnread).toBe(a.path);
+  expect(result.current.review?.blocks[0].files.map(f => f.viewed)).toEqual([false, true]);
+  expect(save.mock.calls).toEqual([[a.path, true], [b.path, true]]);
+  expect(onError).toHaveBeenCalledWith("save refused");
+  await act(async () => second.resolve());
+});
+
+it("shows a lens change while saving and restores its previous mark after a refusal", async () => {
+  const summary = lens({ seen: true });
+  const snapshot = reviewOf([], { lenses: [summary] });
+  vi.spyOn(api, "review").mockResolvedValue(snapshot);
+  const pending = deferredSave();
+  const save = vi.spyOn(api, "seeLens").mockReturnValue(pending.promise);
+  const { result } = renderHook(() => useReview());
+  await waitFor(() => expect(result.current.review).toEqual(snapshot));
+  act(() => { void result.current.toggleSeen(summary, false); });
+  await waitFor(() => expect(result.current.review?.lenses[0].seen).toBe(false));
+  expect(await result.current.toggleSeen(summary, true)).toBe(false);
+  expect(save).toHaveBeenCalledTimes(1);
+  await act(async () => pending.reject(new Error("save refused")));
+  await waitFor(() => expect(result.current.review?.lenses[0].seen).toBe(true));
+});
+
+function deferredSave() {
+  let resolve!: () => void;
+  let reject!: (reason: Error) => void;
+  const promise = new Promise<void>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
