@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@/testing/queries";
+import { act, fireEvent, render, screen, waitFor, within } from "@/testing/queries";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { file, noComments } from "./testing";
 import type { CommentView, FileDiff } from "@/api";
@@ -49,6 +49,27 @@ describe("opening what the diff did not print", () => {
 
     pull(container, label);
     expect(await screen.findByText("line 11")).toBeTruthy();
+  });
+
+  it.each([
+    { action: "waits", scrollAfterClick: 100, expected: 180 },
+    { action: "scrolls away", scrollAfterClick: 160, expected: 160 },
+  ])("preserves the reading position when the reader $action for hidden lines", async ({ scrollAfterClick, expected }) => {
+    let deliver!: (value: string[]) => void;
+    lines.mockImplementationOnce(() => new Promise(resolve => { deliver = resolve; }));
+    const { container } = render(<div className="pane"><Diff {...props(twoHunks(100))} /></div>);
+    const pane = container.querySelector<HTMLElement>(".pane")!;
+    pane.scrollTop = 100;
+    const band = gapAt(container, 1);
+    vi.spyOn(band, "getBoundingClientRect").mockImplementation(() =>
+      new DOMRect(0, 300 + (screen.queryByText("line 11") ? 80 : 0) - pane.scrollTop, 100, 20));
+
+    pull(container, "Open lines 11–30, down from the hunk above");
+    pane.scrollTop = scrollAfterClick;
+    await act(async () => deliver(Array.from({ length: 20 }, (_, i) => `line ${11 + i}`)));
+    expect(await screen.findByText("line 11")).toBeTruthy();
+    await new Promise(requestAnimationFrame);
+    expect(pane.scrollTop).toBe(expected);
   });
 
   it("walks down out of the hunk above, taking the lines it runs into", async () => {
