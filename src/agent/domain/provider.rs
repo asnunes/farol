@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::error::Result;
+use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 pub trait ProviderRuntime: Send + Sync {
@@ -58,6 +58,24 @@ pub struct ModelOptions {
     pub effort: Option<String>,
     #[serde(default)]
     pub manual: bool,
+}
+
+impl ModelOptions {
+    pub fn validate_model_id(&self) -> Result<()> {
+        match self.model.as_deref() {
+            Some(id) if !Self::valid_model_id(id) => Err(Error::msg("Enter a valid model ID.")),
+            None if self.manual => Err(Error::msg("Enter a manual model ID.")),
+            _ => Ok(()),
+        }
+    }
+
+    pub fn requires_catalog(&self) -> bool {
+        self.model.is_some() || self.effort.is_some()
+    }
+
+    fn valid_model_id(id: &str) -> bool {
+        !id.is_empty() && id.trim() == id && !id.starts_with('-') && !id.contains(char::is_control)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -56,52 +56,34 @@ impl AgentSettings {
         self.store.target(action)
     }
     pub fn resolve_target(&self, target: &AgentTarget) -> Result<Option<Provider>> {
-        let AgentTarget::Independent { provider, options } = target else {
+        let AgentTarget::Independent {
+            provider: provider_id,
+            options,
+        } = target
+        else {
             return Ok(None);
         };
-        let p = self.provider(provider)?;
-        if !self.runtime.available(&p) {
-            return Err(Error::msg(format!(
-                "{} is unavailable. Check its executable in Agents settings.",
-                p.label
-            )));
+        let provider = self.available_provider(provider_id)?;
+        options.validate_model_id()?;
+        if options.requires_catalog() {
+            self.store
+                .catalog(provider_id, &provider)?
+                .validate_selection(options)?;
         }
-        if options.model.as_ref().is_some_and(|m| {
-            m.trim().is_empty()
-                || m.trim() != m
-                || m.starts_with('-')
-                || m.contains(char::is_control)
-        }) {
-            return Err(Error::msg("Enter a valid model ID."));
-        }
-        if options.manual && options.model.is_none() {
-            return Err(Error::msg("Enter a manual model ID."));
-        }
-        if options.model.is_some() || options.effort.is_some() {
-            let catalog = self.store.catalog(provider, &p)?;
-            let known = catalog.models.iter().find(|m| match &options.model {
-                Some(id) => m.id == *id,
-                None => m.provider_default,
-            });
-            if let Some(model) = &options.model
-                && !options.manual
-                && known.is_none()
-            {
-                return Err(Error::msg(format!(
-                    "Model {model} is no longer listed. Refresh the catalog or enter a manual model ID."
-                )));
-            }
-            if let Some(effort) = &options.effort
-                && !known.is_some_and(|m| m.efforts.contains(effort))
-            {
-                let model = options.model.as_deref().unwrap_or("the default model");
-                return Err(Error::msg(format!(
-                    "Effort {effort} is not available for {model}."
-                )));
-            }
-        }
-        Ok(Some(p))
+        Ok(Some(provider))
     }
+
+    fn available_provider(&self, id: &str) -> Result<Provider> {
+        let provider = self.provider(id)?;
+        if self.runtime.available(&provider) {
+            return Ok(provider);
+        }
+        Err(Error::msg(format!(
+            "{} is unavailable. Check its executable in Agents settings.",
+            provider.label
+        )))
+    }
+
     fn provider(&self, id: &str) -> Result<Provider> {
         self.store.providers()?.remove(id).ok_or_else(|| {
             Error::msg(format!(
