@@ -3,6 +3,7 @@ import { bindSession } from "./lib/session";
 import { act, fireEvent, render, screen, waitFor, within } from "@/testing/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import { ReviewDirectory } from "./review/ReviewDirectory";
 import { block, comment, file as fileView, lens, pull, review as reviewOf } from "./review/diff/testing";
 import { api, type FileDiff, type FileView, type ReviewView } from "./api";
 
@@ -523,6 +524,69 @@ describe("a map behind the branch", () => {
     await waitFor(() => expect(screen.getByText(/2 commits behind/)).toBeTruthy());
     expect(screen.getByText("src/arrived_later.rs")).toBeTruthy();
   });
+});
+
+it("recovers the open review after the tunnel returns and offers a changed map in place", async () => {
+  const previousPath = location.pathname;
+  history.replaceState(null, "", "/r/repo/test");
+  const stream = new EventTarget() as EventSource;
+  vi.stubGlobal("SharedWorker", undefined);
+  vi.stubGlobal("EventSource", class {
+    constructor() { return stream; }
+  });
+  stream.close = vi.fn();
+  const row = { id: "fixture", repo: "repo", key: "tree", alias: "test", root: "/repo", branch: "main", base: "main", available: true };
+  const catalog = () => act(() => {
+    stream.dispatchEvent(new MessageEvent("catalog", { data: JSON.stringify([row]) }));
+  });
+  try {
+    const state = { review: review() };
+    serve(state);
+    const readReview = vi.spyOn(api, "review");
+    const comments = vi.spyOn(api, "comments");
+    const github = vi.spyOn(api, "github");
+    let refuseConfirmation!: (error: Error) => void;
+    vi.spyOn(api, "setViewed").mockImplementation(() => new Promise((_, reject) => { refuseConfirmation = reject; }));
+    render(<ReviewDirectory />);
+    catalog();
+    await waitForReading("a.rs");
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    await waitFor(() => expect(refuseConfirmation).toBeTypeOf("function"));
+    fireEvent.keyDown(window, { key: "j" });
+    await waitForScrollTo("b.rs");
+    const pane = document.querySelector<HTMLElement>(".pane")!;
+    pane.scrollTop = 135;
+    act(() => { stream.onerror?.call(stream, new Event("error")); });
+    expect(screen.getByText(/Connection to Farol interrupted/)).toBeTruthy();
+    await act(async () => { refuseConfirmation(new Error("Connection lost")); });
+    await screen.findByRole("button", { name: "Mark as read: src/a.rs" });
+
+    markViewed(state.review, "src/a.rs", true);
+    markViewed(state.review, "src/b.rs", true);
+    state.review.blocks.reverse();
+    state.review.blocks[0].title = "Updated map title";
+    const saved = comment({ about: { kind: "block", slug: "first" }, body: "Answer received during the outage" });
+    comments.mockResolvedValue({ files: {}, lenses: {}, blocks: { first: [saved] }, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null });
+    const looks = [readReview.mock.calls.length, comments.mock.calls.length, github.mock.calls.length];
+    catalog();
+    await screen.findByRole("button", { name: "Mark as unread: src/a.rs" });
+    await screen.findByText(saved.body);
+    expect(github.mock.calls.length).toBe(looks[2] + 1);
+    expect(screen.queryByText(/Connection to Farol interrupted/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Updated map title" })).toBeNull();
+    expect(document.querySelector(".pane")).toBe(pane);
+    expect(pane.scrollTop).toBe(135);
+    expect(section("src/b.rs").querySelector(".diff")).toBeTruthy();
+    expect(reading()).toBe("src/b.rs");
+    catalog();
+    expect([readReview.mock.calls.length, comments.mock.calls.length, github.mock.calls.length])
+      .toEqual(looks.map(count => count + 1));
+
+    fireEvent.click(screen.getByRole("button", { name: "review updated" }));
+    await screen.findByRole("heading", { name: "Updated map title" });
+  } finally {
+    history.replaceState(null, "", previousPath);
+  }
 });
 
 describe("refreshing an open review", () => {

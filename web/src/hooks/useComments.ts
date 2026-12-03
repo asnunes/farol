@@ -35,7 +35,11 @@ export function useThreads(onError: (message: string) => void, generation: numbe
   useEffect(() => {
     if (error) onError(said(error));
   }, [error, onError]);
-  useEffect(() => onNudge("comments", () => void revalidate(client, queryKeys.comments.all)), [client]);
+  useEffect(() => {
+    const reload = () => void revalidate(client, queryKeys.comments.all);
+    const off = [onNudge("comments", reload), onNudge("reconnected", reload)];
+    return () => off.forEach(stop => stop());
+  }, [client]);
 
   const { mutateAsync } = useMutation({
     mutationFn: (job: () => Promise<unknown>) => job(),

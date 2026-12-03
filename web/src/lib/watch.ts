@@ -8,6 +8,6 @@ export function receiveNudge(kind: string) {
   events.dispatchEvent(new Event(kind));
 }
 
-export type Nudge = "map" | "head" | "comments" | "lenses" | "pull-request";
+export type Nudge = "reconnected" | "progress" | "map" | "head" | "comments" | "lenses" | "pull-request";
 
 const events = new EventTarget();

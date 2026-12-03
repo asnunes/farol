@@ -22,12 +22,14 @@ export function Refresh({ reason, onRefresh }: RefreshProps) {
 }
 
 const LABELS: Record<RefreshReason, string> = {
+  updated: "review updated",
   map: "new map available",
   head: "branch changed",
   lenses: "new lenses written",
 };
 
 const TITLES: Record<RefreshReason, string> = {
+  updated: "Review content changed. Click to load the updated review.",
   map: "A newer map was written. Click to read it.",
   head: "The current branch changed. Click to refresh the review.",
   lenses: "The session wrote lenses. Click to read them.",

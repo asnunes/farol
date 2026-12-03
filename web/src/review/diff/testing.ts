@@ -97,6 +97,8 @@ export function review(blocks: BlockView[], over: Partial<ReviewView> = {}): Rev
   return {
     branch: "feature/x",
     base: "main",
+    baseSha: "abc0000",
+    headSha: "abc1234",
     generatedAt: "abc1234",
     commitsBehind: 0,
     blocks,
