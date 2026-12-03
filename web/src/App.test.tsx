@@ -490,6 +490,7 @@ describe("marking read", () => {
     expect(reading()).toBe("src/a.rs");
 
     confirm();
+    await waitForReading("b.rs");
     await waitForScrollTo("b.rs");
     expect(section("src/a.rs").dataset.done).toBe("true");
     expect(reading()).toBe("src/b.rs");

@@ -1,4 +1,4 @@
-import { useCallback, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { lensAt, lensKeyOf, lensPlace, readingOrder, type CommentView, type LensView, type ReviewView } from "@/api";
 import { unreadAfter } from "@/hooks/useCurrentFile";
 import type { CommentActions } from "@/hooks/useComments";
@@ -59,17 +59,26 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
     if (next) goTo(next);
   };
 
+  const [markedPath, setMarkedPath] = useState<string | null>(null);
   const mark = useCallback(
     async (path: string, viewed: boolean) => {
       const confirmed = await toggleViewed(path, viewed);
-      // The confirmed mark folds the previous diff. Scrolling before that fold
-      // can leave the next file above the viewport when the response is slow.
-      if (viewed && confirmed) requestAnimationFrame(() => goToPlace(unreadAfter(path)));
+      if (confirmed && viewed) setMarkedPath(path);
       return confirmed;
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [toggleViewed],
   );
+
+  // The save can finish before React commits the folded diff to the page.
+  // Navigate from the rendered review so that fold cannot displace the target.
+  useEffect(() => {
+    if (!markedPath || !review) return;
+    const file = readingOrder(review).find((file) => file.path === markedPath);
+    if (file && !file.viewed) return;
+    setMarkedPath(null);
+    if (file) goToPlace(unreadAfter(markedPath));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [markedPath, review]);
 
   // The same for a lens: seen folds it away, so the reader is taken to what
   // comes after it rather than left on it for the next press to unfold.
