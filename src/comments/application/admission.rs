@@ -1,7 +1,7 @@
 use crate::error::{Error, Result};
-use std::collections::{HashMap, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::PathBuf;
-use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::time::Duration;
 
 /// One owner compares the two resources and reserves them together. Delivery
@@ -12,7 +12,7 @@ pub struct Admission(Sender<Event>);
 impl Default for Admission {
     fn default() -> Self {
         let (tx, rx) = mpsc::channel();
-        std::thread::spawn(move || run(rx));
+        std::thread::spawn(move || Queue::default().run(rx));
         Self(tx)
     }
 }
@@ -103,80 +103,139 @@ enum Event {
 fn stopped() -> Error {
     Error::msg("The review queue stopped. Reopen the review.")
 }
-fn run(events: Receiver<Event>) {
-    let mut active = HashMap::<u64, (SubjectKey, Option<String>, Option<Done>)>::new();
-    let mut waiting = VecDeque::<(u64, Request)>::new();
-    let mut sequence = 0;
-    loop {
-        let event = if waiting.is_empty() {
-            match events.recv() {
-                Ok(e) => Some(e),
-                Err(_) => break,
+
+#[derive(Default)]
+struct Queue {
+    active: HashMap<u64, ActiveRequest>,
+    waiting: VecDeque<(u64, Request)>,
+    sequence: u64,
+}
+
+struct ActiveRequest {
+    subject: SubjectKey,
+    origin: Option<String>,
+    done: Option<Done>,
+}
+
+impl Queue {
+    fn run(mut self, events: Receiver<Event>) {
+        loop {
+            let event = self.next_event(&events);
+            if matches!(event, Err(RecvTimeoutError::Disconnected)) {
+                break;
             }
-        } else {
-            match events.recv_timeout(Duration::from_millis(200)) {
-                Ok(e) => Some(e),
-                Err(mpsc::RecvTimeoutError::Timeout) => None,
-                Err(_) => break,
+            self.release_completed();
+            if let Ok(event) = event {
+                self.handle(event);
             }
-        };
-        active.retain(|_, (_, _, done)| !done.as_ref().is_some_and(|check| check()));
+            self.start_ready_requests();
+        }
+    }
+
+    fn next_event(&self, events: &Receiver<Event>) -> std::result::Result<Event, RecvTimeoutError> {
+        if self.waiting.is_empty() {
+            return events.recv().map_err(|_| RecvTimeoutError::Disconnected);
+        }
+        events.recv_timeout(Duration::from_millis(200))
+    }
+
+    fn release_completed(&mut self) {
+        self.active
+            .retain(|_, active| !active.done.as_ref().is_some_and(|done| done()));
+    }
+
+    fn handle(&mut self, event: Event) {
         match event {
-            Some(Event::Reserve { request, answer }) => {
-                let same_subject = active.values().any(|(s, _, _)| s == &request.subject)
-                    || waiting.iter().any(|(_, r)| r.subject == request.subject);
-                // A thread exposes one outstanding request in the review. The
-                // draft form can await its own turn without overwriting it.
-                if same_subject && request.subject.1.is_some() {
-                    let _ = answer.send(Err(crate::agent::domain::AgentError::Busy.into()));
-                } else {
-                    let queued = same_subject
-                        || request.origin.as_ref().is_some_and(|key| {
-                            active.values().any(|(_, o, _)| o.as_ref() == Some(key))
-                                || waiting.iter().any(|(_, r)| r.origin.as_ref() == Some(key))
-                        });
-                    sequence += 1;
-                    if answer.send(Ok((queued, sequence))).is_ok() {
-                        waiting.push_back((sequence, request));
-                    }
+            Event::Reserve { request, answer } => self.reserve(request, answer),
+            Event::Recover(subject, origin, done) => self.recover(subject, origin, done),
+            Event::Release(serial) => {
+                self.active.remove(&serial);
+                self.waiting.retain(|(id, _)| *id != serial);
+            }
+            Event::Observe(serial, done) => {
+                if let Some(active) = self.active.get_mut(&serial) {
+                    active.done = Some(done);
                 }
             }
-            Some(Event::Recover(key, origin, done)) => {
-                if !active.values().any(|(s, _, _)| s == &key)
-                    && !waiting.iter().any(|(_, r)| r.subject == key)
-                    && !done()
-                {
-                    sequence += 1;
-                    active.insert(sequence, (key, origin, Some(done)));
-                }
-            }
-            Some(Event::Release(serial)) => {
-                active.remove(&serial);
-                waiting.retain(|(i, _)| *i != serial);
-            }
-            Some(Event::Observe(serial, done)) => {
-                if let Some(slot) = active.get_mut(&serial) {
-                    slot.2 = Some(done);
-                }
-            }
-            None => {}
         }
-        let mut held_subjects = std::collections::HashSet::new();
-        let mut held_origins = std::collections::HashSet::new();
-        for (s, o, _) in active.values() {
-            held_subjects.insert(s.clone());
-            held_origins.extend(o.iter().cloned());
+    }
+
+    fn reserve(&mut self, request: Request, answer: Sender<Result<(bool, u64)>>) {
+        let same_subject = self.has_subject(&request.subject);
+        // A thread exposes one outstanding request. Drafts can wait in order.
+        if same_subject && request.subject.1.is_some() {
+            let _ = answer.send(Err(crate::agent::domain::AgentError::Busy.into()));
+            return;
         }
-        waiting.retain(|(serial, r)| {
-            let blocked = held_subjects.contains(&r.subject)
-                || r.origin.as_ref().is_some_and(|o| held_origins.contains(o));
-            held_subjects.insert(r.subject.clone());
-            held_origins.extend(r.origin.iter().cloned());
+        let queued = same_subject
+            || request
+                .origin
+                .as_deref()
+                .is_some_and(|origin| self.has_origin(origin));
+        self.sequence += 1;
+        if answer.send(Ok((queued, self.sequence))).is_ok() {
+            self.waiting.push_back((self.sequence, request));
+        }
+    }
+
+    fn recover(&mut self, subject: SubjectKey, origin: Option<String>, done: Done) {
+        if self.has_subject(&subject) || done() {
+            return;
+        }
+        self.sequence += 1;
+        self.active.insert(
+            self.sequence,
+            ActiveRequest {
+                subject,
+                origin,
+                done: Some(done),
+            },
+        );
+    }
+
+    fn has_subject(&self, subject: &SubjectKey) -> bool {
+        self.active.values().any(|r| &r.subject == subject)
+            || self.waiting.iter().any(|(_, r)| &r.subject == subject)
+    }
+
+    fn has_origin(&self, origin: &str) -> bool {
+        self.active
+            .values()
+            .any(|r| r.origin.as_deref() == Some(origin))
+            || self
+                .waiting
+                .iter()
+                .any(|(_, r)| r.origin.as_deref() == Some(origin))
+    }
+
+    fn start_ready_requests(&mut self) {
+        let mut subjects = HashSet::new();
+        let mut origins = HashSet::new();
+        for active in self.active.values() {
+            subjects.insert(active.subject.clone());
+            origins.extend(active.origin.iter().cloned());
+        }
+        self.waiting.retain(|(serial, request)| {
+            let blocked = subjects.contains(&request.subject)
+                || request
+                    .origin
+                    .as_ref()
+                    .is_some_and(|origin| origins.contains(origin));
+            // Even a waiting request has priority over later ones that need either resource.
+            subjects.insert(request.subject.clone());
+            origins.extend(request.origin.iter().cloned());
             if blocked {
                 return true;
             }
-            if r.grant.send(()).is_ok() {
-                active.insert(*serial, (r.subject.clone(), r.origin.clone(), None));
+            if request.grant.send(()).is_ok() {
+                self.active.insert(
+                    *serial,
+                    ActiveRequest {
+                        subject: request.subject.clone(),
+                        origin: request.origin.clone(),
+                        done: None,
+                    },
+                );
             }
             false
         });
