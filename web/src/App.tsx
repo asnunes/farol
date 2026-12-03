@@ -35,6 +35,8 @@ export default function App() {
   // a review the host turned down. Apart from the load failure, because
   // the review is still on the screen and still worth reading, and blanking it
   // would take away the very thing the message is about.
+  const files = useOpenFiles();
+  const lenses = useOpenLenses();
   const [failed, setFailed] = useState<string | null>(null);
   const {
     review,
@@ -46,7 +48,7 @@ export default function App() {
     stale,
     refresh,
     generation,
-  } = useReview(setFailed);
+  } = useReview(setFailed, { file: files.keep, lens: lens => lenses.keep(lens.key, lens.seen) });
   const [helpOpen, setHelpOpen] = useState(false);
   const stop = useStop();
   const { open: sidebarOpen, toggle, dismiss } = useSidebar();
@@ -55,8 +57,6 @@ export default function App() {
   const [told, setTold] = useState<string | null>(null);
   const forget = useCallback(() => setTold(null), []);
   const [view, setView] = useDiffView();
-  const files = useOpenFiles();
-  const lenses = useOpenLenses();
   const [theme, setTheme] = useTheme();
   const github = useGitHub(setFailed, generation);
   const comments = useComments(setFailed, generation, github);

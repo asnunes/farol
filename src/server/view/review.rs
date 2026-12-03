@@ -37,6 +37,9 @@ pub struct ReviewView {
     pub first_unread: Option<String>,
     /// The pull request's lenses, in order, before the first block.
     pub lenses: Vec<LensView>,
+    // Diffs cached for one comparison need a reader-approved refresh when either tree moves.
+    pub base_sha: String,
+    pub head_sha: String,
 }
 
 impl ReviewView {
@@ -117,6 +120,8 @@ impl ReviewView {
         ReviewView {
             branch: scope.branch.clone(),
             base: scope.base_ref.clone(),
+            base_sha: scope.base_sha.clone(),
+            head_sha: scope.head_sha.clone(),
             generated_at: map.generated_at.clone(),
             commits_behind,
             blocks,

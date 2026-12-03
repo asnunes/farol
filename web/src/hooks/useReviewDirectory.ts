@@ -11,8 +11,13 @@ export function useReviewDirectory() {
   const identity = useRef<string | null>(null);
   const initialPath = useRef(location.pathname);
   useEffect(() => {
+    let interrupted = false;
     return connectReviews((message) => {
-      if (message.type === "error") { setError("Connection to Farol interrupted."); return; }
+      if (message.type === "error") {
+        interrupted = true;
+        setError("Connection to Farol interrupted. Reconnecting…");
+        return;
+      }
       if (message.type === "nudge") {
         const [id, kind] = JSON.parse(message.data);
         if (id === identity.current) receiveNudge(kind);
@@ -29,6 +34,8 @@ export function useReviewDirectory() {
       if (current && location.pathname.startsWith("/r/") && location.pathname !== reviewPath(current)) {
         history.replaceState(history.state, "", reviewPath(current));
       }
+      if (interrupted && current?.available) receiveNudge("reconnected");
+      interrupted = false;
       setError("");
       setRows(reviews);
     });

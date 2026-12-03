@@ -35,7 +35,7 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     if (error) onError(said(error));
   }, [error, onError]);
   useEffect(() => {
-    const off = (["comments", "head", "pull-request"] as const).map(kind => onNudge(kind, () => void invalidate()));
+    const off = (["comments", "head", "pull-request", "reconnected"] as const).map(kind => onNudge(kind, () => void invalidate()));
     return () => off.forEach(stop => stop());
   }, [invalidate]);
 

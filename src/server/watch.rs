@@ -89,7 +89,7 @@ pub(super) fn spawn(
             }
             // Map and comment writes may produce several filesystem events.
             // Keep their quiet windows separate so neither silences the other.
-            if last.get(kind).is_some_and(|t| t.elapsed() < QUIET) {
+            if kind != "progress" && last.get(kind).is_some_and(|t| t.elapsed() < QUIET) {
                 continue;
             }
             last.insert(kind, std::time::Instant::now());
@@ -168,10 +168,10 @@ fn nudge_for(
         return Some("lenses");
     }
 
-    // Only the maps folder is the map. The store also holds `state.json`, which
-    // is what the reader has marked as read, and that is written by the page on
-    // every checkbox: reported as news it would raise the reload banner over
-    // the reader's own click and then take it away again.
+    // Other tabs also need the final mark when several saves arrive in one quiet window.
+    if paths.iter().any(|p| under(p, "state.json")) {
+        return Some("progress");
+    }
     if paths.iter().any(|p| under(p, "maps")) {
         return Some("map");
     }
@@ -266,13 +266,10 @@ mod tests {
     }
 
     #[test]
-    fn what_the_reader_has_read_is_not_news_to_them() {
-        // `state.json` is written by the page itself on every checkbox. Called
-        // a map change, it raised the reload banner over the reader's own click
-        // and dropped it a moment later, which read as a flicker.
+    fn saving_progress_notifies_other_readers_without_announcing_a_map_change() {
         assert_eq!(
             nudge_for(&paths(&["/repo/.git/farol/feature-x/state.json"])),
-            None
+            Some("progress")
         );
     }
 

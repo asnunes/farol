@@ -52,7 +52,7 @@ export const api = {
   /** Gone for good, a lens farol ships included. */
   deleteLens: (id: string) =>
     fetch(`/api/lenses/${encodeURIComponent(id)}`, { method: "DELETE" }).then(json<LensCatalogView>),
-  review: () => fetch(sessionPath("/review")).then(json<ReviewView>),
+  review: (signal?: AbortSignal) => fetch(sessionPath("/review"), { signal }).then(json<ReviewView>),
   file: (path: string, signal?: AbortSignal) =>
     fetch(sessionPath(`/file?path=${encodeURIComponent(path)}`), { signal }).then(json<FileDiff>),
   setViewed: (path: string, viewed: boolean) =>
