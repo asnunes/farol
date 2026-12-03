@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
@@ -50,8 +50,8 @@ describe("the box a comment is written in", () => {
     render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={vi.fn()} />);
 
     const ask = screen.getByRole("button", { name: "Ask Claude Code" });
-    expect(ask.textContent).toContain("Ask Claude Code");
-    expect(ask.querySelector("svg")).toBeTruthy();
+    expect(screen.getByText("Ask", { selector: "button" })).toBe(ask);
+    expect(within(ask).getByRole("img", { name: "Claude Code" })).toBeTruthy();
     expect(screen.getByRole("button", {name:"Comment"})).toBeTruthy();
   });
 

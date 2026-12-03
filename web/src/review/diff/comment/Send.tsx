@@ -50,10 +50,7 @@ export function Send({ comment, agent, actions }: SendProps) {
             <Check className="size-3.5 text-add-ink" aria-hidden="true" />
           ) : (
             <>
-              <span aria-hidden="true">
-                <HarnessMark harness={agent} className="text-current" />
-              </span>
-              <span className="truncate">Ask {agent}</span>
+              Ask <HarnessMark harness={agent} className="text-current" />
             </>
           )}
         </LoadingButton>

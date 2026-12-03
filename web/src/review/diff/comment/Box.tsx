@@ -142,10 +142,7 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
               disabled={!text.trim() || saving}
               onClick={() => void save("send")}
             >
-              <span aria-hidden="true">
-                <HarnessMark harness={agent} className="text-current" />
-              </span>{" "}
-              Ask {agent}
+              Ask <HarnessMark harness={agent} className="text-current" />
             </LoadingButton>
           )}
           <RecipientMenu
