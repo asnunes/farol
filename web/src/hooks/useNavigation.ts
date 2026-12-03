@@ -59,17 +59,13 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
     if (next) goTo(next);
   };
 
-  // Marking a file read folds it away, and unmarking opens it again — both by
-  // the mark itself, without a choice being recorded here. Folding ahead of the
-  // server would be this side deciding a file is read before it is, and the tick
-  // box and the block counts already wait for the answer; a fold that did not
-  // would be the one thing on the row moving early.
   const mark = useCallback(
-    (path: string, viewed: boolean) => {
-      // Marking one read folds it away, which leaves the reader looking at
-      // whatever was underneath. Take them to what is still to be read.
-      if (viewed) goToPlace(unreadAfter(path));
-      return toggleViewed(path, viewed);
+    async (path: string, viewed: boolean) => {
+      const confirmed = await toggleViewed(path, viewed);
+      // The confirmed mark folds the previous diff. Scrolling before that fold
+      // can leave the next file above the viewport when the response is slow.
+      if (viewed && confirmed) requestAnimationFrame(() => goToPlace(unreadAfter(path)));
+      return confirmed;
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [toggleViewed],

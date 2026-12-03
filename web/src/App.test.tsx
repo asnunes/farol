@@ -474,6 +474,27 @@ describe("marking read", () => {
     expect(calls[0]).toEqual({ path: "src/a.rs", viewed: true });
   });
 
+  it("waits for the read mark before moving to the next unread file in the same block", async () => {
+    serve({ review: review() });
+    let confirm!: () => void;
+    const pending = new Promise<void>((resolve) => { confirm = resolve; });
+    const save = api.setViewed;
+    const mark = vi.spyOn(api, "setViewed").mockImplementation(async (path, viewed) => {
+      await pending;
+      return save(path, viewed);
+    });
+    render(<App />);
+    await waitForReading("a.rs");
+    fireEvent.click(section("src/a.rs").querySelector(".markbox")!);
+    await waitFor(() => expect(mark).toHaveBeenCalled());
+    expect(reading()).toBe("src/a.rs");
+
+    confirm();
+    await waitForScrollTo("b.rs");
+    expect(section("src/a.rs").dataset.done).toBe("true");
+    expect(reading()).toBe("src/b.rs");
+  });
+
   it("the checkbox toggles back off for a file already read", async () => {
     // Everything read, so the page lands on a file that is already ticked —
     // otherwise it would resume at the first unread one and the click would
