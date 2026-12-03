@@ -45,6 +45,7 @@ export function Gap({ gap, onOpen, children }: GapProps) {
    * press ended the reading rather than continuing it. */
   async function pull(range: Range) {
     const pane = band.current?.closest(".pane");
+    const scrollTop = pane?.scrollTop;
     const before = band.current?.getBoundingClientRect().top;
     setError(null);
     try {
@@ -54,10 +55,9 @@ export function Gap({ gap, onOpen, children }: GapProps) {
       return;
     }
     requestAnimationFrame(() => {
-      const after = band.current?.getBoundingClientRect().top;
-      if (pane && before !== undefined && after !== undefined) {
-        pane.scrollTop += after - before;
-      }
+      // A scroll while the lines loaded supersedes the position held at the click.
+      if (!pane || pane.scrollTop !== scrollTop || before === undefined || !band.current) return;
+      pane.scrollTop += band.current.getBoundingClientRect().top - before;
     });
   }
 
