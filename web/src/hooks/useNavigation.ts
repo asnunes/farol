@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useRef } from "react";
 import { lensAt, lensKeyOf, lensPlace, readingOrder, type CommentView, type LensView, type ReviewView } from "@/api";
 import { unreadAfter } from "@/hooks/useCurrentFile";
 import type { CommentActions } from "@/hooks/useComments";
@@ -59,47 +59,20 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
     if (next) goTo(next);
   };
 
-  const [markedPath, setMarkedPath] = useState<string | null>(null);
-  const mark = useCallback(
-    async (path: string, viewed: boolean) => {
-      const confirmed = await toggleViewed(path, viewed);
-      if (confirmed && viewed) setMarkedPath(path);
-      return confirmed;
-    },
-    [toggleViewed],
-  );
+  // An accepted gesture owns the move. A late save can change the mark, but
+  // the reader may already have chosen another place by the time it settles.
+  function mark(path: string, viewed: boolean) {
+    return toggleViewed(path, viewed, () => {
+      if (viewed) goToPlace(unreadAfter(path));
+    });
+  }
 
-  // The save can finish before React commits the folded diff to the page.
-  // Navigate from the rendered review so that fold cannot displace the target.
-  useEffect(() => {
-    if (!markedPath || !review) return;
-    const file = readingOrder(review).find((file) => file.path === markedPath);
-    if (file && !file.viewed) return;
-    setMarkedPath(null);
-    if (file) goToPlace(unreadAfter(markedPath));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [markedPath, review]);
-
-  // The same for a lens: seen folds it away, so the reader is taken to what
-  // comes after it rather than left on it for the next press to unfold.
-  const markLens = useCallback(
-    (lens: LensView, seen: boolean) => {
-      // After the server answers, not before: seeing a block's lenses can
-      // make its files read, and the next unread place is only known then.
-      //
-      // From the lens that was marked, which is not always where the reader
-      // is: a tick can be clicked on a lens that has not reached the line yet.
-      // A lens that is a place of its own; a file's lens sits inside its file,
-      // and the reader's place stands for it.
-      const at = lensPlace(lens.key);
-      const from = review && lensAt(review, at) ? at : current;
-      return toggleSeen(lens, seen).then((took) => {
-        if (seen && took) requestAnimationFrame(() => goToPlace(unreadAfter(from)));
-      });
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [current, review, toggleSeen],
-  );
+  function markLens(lens: LensView, seen: boolean) {
+    return toggleSeen(lens, seen, () => {
+      const from = lens.target?.kind === "file" ? lens.target.path : lensPlace(lens.key);
+      if (seen) goToPlace(unreadAfter(from));
+    });
+  }
 
   // A place is a file path or `lens:<key>`; going to a lens names it and
   // scrolls, going to a file goes the way the keys do.
@@ -148,8 +121,8 @@ type NavigationInputs = {
   current: string | null;
   setCurrent: (place: string) => void;
   /** True once the server took the mark. */
-  toggleViewed: (path: string, viewed: boolean) => Promise<boolean>;
-  toggleSeen: (lens: LensView, seen: boolean) => Promise<boolean>;
+  toggleViewed: (path: string, viewed: boolean, onStart: () => void) => Promise<boolean>;
+  toggleSeen: (lens: LensView, seen: boolean, onStart: () => void) => Promise<boolean>;
   files: OpenFiles;
   comments: Pick<CommentActions, "expand" | "drifted">;
 };

@@ -3,7 +3,7 @@ import { bindSession } from "./lib/session";
 import { act, fireEvent, render, screen, waitFor, within } from "@/testing/queries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import { block, comment, file as fileView, pull, review as reviewOf } from "./review/diff/testing";
+import { block, comment, file as fileView, lens, pull, review as reviewOf } from "./review/diff/testing";
 import { api, type FileDiff, type FileView, type ReviewView } from "./api";
 
 bindSession({
@@ -474,7 +474,7 @@ describe("marking read", () => {
     expect(calls[0]).toEqual({ path: "src/a.rs", viewed: true });
   });
 
-  it("waits for the read mark before moving to the next unread file in the same block", async () => {
+  it("moves to the next unread file when the reader clicks the checkbox", async () => {
     serve({ review: review() });
     let confirm!: () => void;
     const pending = new Promise<void>((resolve) => { confirm = resolve; });
@@ -487,11 +487,9 @@ describe("marking read", () => {
     await waitForReading("a.rs");
     fireEvent.click(section("src/a.rs").querySelector(".markbox")!);
     await waitFor(() => expect(mark).toHaveBeenCalled());
-    expect(reading()).toBe("src/a.rs");
-
-    confirm();
     await waitForReading("b.rs");
     await waitForScrollTo("b.rs");
+    await act(async () => { confirm(); });
     expect(section("src/a.rs").dataset.done).toBe("true");
     expect(reading()).toBe("src/b.rs");
   });
@@ -833,15 +831,47 @@ describe("open and closed", () => {
     expect(document.querySelector(".pane")?.getAttribute("data-current")).toBe("src/a.rs");
   });
 
-  it("moves on to the next file after one is marked read", async () => {
-    // Folding the file away leaves the reader looking at whatever was under it.
-    serve({ review: review() });
+  it.each(["saved", "refused"])("advances before a read mark is %s and keeps later navigation", async (outcome) => {
+    const state = review();
+    serve({ review: state });
+    let finish!: () => void;
+    vi.spyOn(api, "setViewed").mockImplementation((path, viewed) => new Promise<void>((resolve, reject) => {
+      finish = () => {
+        if (outcome === "refused") return reject(new Error("Could not save the mark"));
+        markViewed(state, path, viewed);
+        resolve();
+      };
+    }));
     render(<App />);
     await waitForReading("a.rs");
 
-    fireEvent.keyDown(window, { key: " " });
-
+    fireEvent.keyDown(window, { key: ";" });
     await waitForScrollTo("b.rs");
+    fireEvent.keyDown(window, { key: "j" });
+    await waitForScrollTo("second");
+
+    await act(async () => { finish(); });
+    expect(reading()).toContain("c.rs");
+    expect(scrolls.at(-1)).toContain("second");
+  });
+
+  it("scrolls past a lens as soon as its check is clicked", async () => {
+    const overview = lens();
+    serve({ review: review({ lenses: [overview] }) });
+    let finish!: () => void;
+    vi.spyOn(api, "seeLens").mockImplementation(() => new Promise<void>(resolve => {
+      finish = () => { overview.seen = true; resolve(); };
+    }));
+    render(<App />);
+    const check = await screen.findByRole("checkbox", { name: "Mark overview as seen" });
+    fireEvent.click(check);
+    await waitForScrollTo("first");
+    expect(reading()).toBe("src/a.rs");
+    fireEvent.keyDown(window, { key: "j" });
+    await waitForScrollTo("b.rs");
+
+    await act(async () => { finish(); });
+    expect(reading()).toBe("src/b.rs");
   });
 
   it("folds a file the moment it is marked read", async () => {
