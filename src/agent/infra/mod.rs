@@ -3,7 +3,7 @@ mod claude_cli;
 mod claude_socket;
 mod codex_app_server;
 mod codex_queue;
-mod direct;
+mod provider_command;
 mod rpc_process;
 
 pub use acp::AcpChannel;

@@ -1,4 +1,3 @@
-use super::direct::{command, executable, inspect_catalog};
 use super::rpc_process::{ClientRequests, RpcProcess};
 use crate::agent::domain::{Model, ModelOptions, Provider, ProviderRuntime};
 use crate::error::{Error, Result};
@@ -11,12 +10,66 @@ use std::{collections::HashMap, path::Path, process::Command};
 pub struct CodexAppServer;
 
 impl ProviderRuntime for CodexAppServer {
-    fn available(&self, provider: &Provider) -> bool {
-        executable(provider).is_some()
+    fn cli_available(&self, provider: &Provider) -> bool {
+        provider.cli_executable().is_some()
     }
 
-    fn inspect(&self, provider: &Provider) -> Result<Vec<Model>> {
-        inspect_catalog(provider, models)
+    fn discover_models(&self, provider: &Provider) -> Result<Vec<Model>> {
+        let cwd = tempfile::tempdir()?;
+        let mut cmd = provider.cli_command(cwd.path())?;
+        let mut rpc = Self::connect(&mut cmd)?;
+        rpc.request(2, "config/read", json!({}))?;
+        let config = rpc.result(2)?;
+        let config = &config["config"];
+        let mut cursor = Value::Null;
+        let mut models = Vec::new();
+        let mut default = None;
+        loop {
+            rpc.request(3, "model/list", json!({"cursor":cursor}))?;
+            let page = rpc.result(3)?;
+            for row in page["data"].as_array().into_iter().flatten() {
+                let Some(id) = row["model"].as_str() else {
+                    continue;
+                };
+                let label = row["displayName"].as_str().unwrap_or(id);
+                let efforts: Vec<String> = row["supportedReasoningEfforts"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|e| e["reasoningEffort"].as_str().map(str::to_owned))
+                    .collect();
+                if config["model"]
+                    .as_str()
+                    .map_or_else(|| row["isDefault"] == true, |chosen| chosen == id)
+                {
+                    default = Some(Model {
+                        provider_default: true,
+                        id: "default".into(),
+                        label: "Provider default".into(),
+                        resolved_label: Some(label.into()),
+                        default_effort: config["model_reasoning_effort"]
+                            .as_str()
+                            .or_else(|| row["defaultReasoningEffort"].as_str())
+                            .map(str::to_owned),
+                        efforts: efforts.clone(),
+                    });
+                }
+                models.push(Model {
+                    provider_default: false,
+                    id: id.into(),
+                    label: label.into(),
+                    resolved_label: None,
+                    default_effort: None,
+                    efforts,
+                });
+            }
+            cursor = page["nextCursor"].clone();
+            if cursor.as_str().is_none_or(str::is_empty) {
+                break;
+            }
+        }
+        models.extend(default);
+        Ok(models)
     }
 
     fn run(
@@ -26,9 +79,8 @@ impl ProviderRuntime for CodexAppServer {
         root: &Path,
         prompt: &str,
     ) -> Result<String> {
-        let mut cmd = command(provider)?;
-        cmd.current_dir(root);
-        let mut rpc = connect(&mut cmd)?;
+        let mut cmd = provider.cli_command(root)?;
+        let mut rpc = Self::connect(&mut cmd)?;
         let mut start = json!({"cwd":root,"ephemeral":true});
         if let Some(model) = &options.model {
             start["model"] = json!(model);
@@ -93,69 +145,15 @@ impl ProviderRuntime for CodexAppServer {
     }
 }
 
-fn models(cmd: &mut Command) -> Result<Vec<Model>> {
-    let mut rpc = connect(cmd)?;
-    rpc.request(2, "config/read", json!({}))?;
-    let config = rpc.result(2)?;
-    let config = &config["config"];
-    let mut cursor = Value::Null;
-    let mut models = Vec::new();
-    let mut default = None;
-    loop {
-        rpc.request(3, "model/list", json!({"cursor":cursor}))?;
-        let page = rpc.result(3)?;
-        for row in page["data"].as_array().into_iter().flatten() {
-            let Some(id) = row["model"].as_str() else {
-                continue;
-            };
-            let label = row["displayName"].as_str().unwrap_or(id);
-            let efforts: Vec<String> = row["supportedReasoningEfforts"]
-                .as_array()
-                .into_iter()
-                .flatten()
-                .filter_map(|e| e["reasoningEffort"].as_str().map(str::to_owned))
-                .collect();
-            if config["model"]
-                .as_str()
-                .map_or_else(|| row["isDefault"] == true, |chosen| chosen == id)
-            {
-                default = Some(Model {
-                    provider_default: true,
-                    id: "default".into(),
-                    label: "Provider default".into(),
-                    resolved_label: Some(label.into()),
-                    default_effort: config["model_reasoning_effort"]
-                        .as_str()
-                        .or_else(|| row["defaultReasoningEffort"].as_str())
-                        .map(str::to_owned),
-                    efforts: efforts.clone(),
-                });
-            }
-            models.push(Model {
-                provider_default: false,
-                id: id.into(),
-                label: label.into(),
-                resolved_label: None,
-                default_effort: None,
-                efforts,
-            });
-        }
-        cursor = page["nextCursor"].clone();
-        if cursor.as_str().is_none_or(str::is_empty) {
-            break;
-        }
+impl CodexAppServer {
+    fn connect(cmd: &mut Command) -> Result<RpcProcess> {
+        let mut rpc = RpcProcess::start(
+            cmd.args(["app-server", "--listen", "stdio://"]),
+            ClientRequests::Codex,
+        )?;
+        rpc.request(1,"initialize",json!({"clientInfo":{"name":"farol","version":env!("CARGO_PKG_VERSION")},"capabilities":{"experimentalApi":true}}))?;
+        rpc.result(1)?;
+        rpc.write(json!({"jsonrpc":"2.0","method":"initialized"}))?;
+        Ok(rpc)
     }
-    models.extend(default);
-    Ok(models)
-}
-
-fn connect(cmd: &mut Command) -> Result<RpcProcess> {
-    let mut rpc = RpcProcess::start(
-        cmd.args(["app-server", "--listen", "stdio://"]),
-        ClientRequests::Codex,
-    )?;
-    rpc.request(1,"initialize",json!({"clientInfo":{"name":"farol","version":env!("CARGO_PKG_VERSION")},"capabilities":{"experimentalApi":true}}))?;
-    rpc.result(1)?;
-    rpc.write(json!({"jsonrpc":"2.0","method":"initialized"}))?;
-    Ok(rpc)
 }

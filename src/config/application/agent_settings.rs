@@ -27,7 +27,7 @@ impl AgentSettings {
         self.store
             .providers()?
             .into_iter()
-            .filter(|(_, provider)| self.runtime(provider).available(provider))
+            .filter(|(_, provider)| self.runtime(provider).cli_available(provider))
             .map(|(id, provider)| {
                 let catalog = self.store.catalog(&id, &provider)?;
                 Ok((id, provider, catalog))
@@ -40,7 +40,14 @@ impl AgentSettings {
     }
     pub fn refresh(&self, id: &str) -> Result<()> {
         let p = self.provider(id)?;
-        let catalog = match self.runtime(&p).inspect(&p) {
+        let catalog = match self.runtime(&p).discover_models(&p) {
+            Ok(models) if models.is_empty() => Catalog {
+                models,
+                diagnostic: Some(
+                    "The CLI did not report a model catalog. Use its default or enter a model ID."
+                        .into(),
+                ),
+            },
             Ok(models) => Catalog {
                 models,
                 diagnostic: None,
@@ -75,7 +82,7 @@ impl AgentSettings {
 
     fn available_provider(&self, id: &str) -> Result<Provider> {
         let provider = self.provider(id)?;
-        if self.runtime(&provider).available(&provider) {
+        if self.runtime(&provider).cli_available(&provider) {
             return Ok(provider);
         }
         Err(Error::msg(format!(

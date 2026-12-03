@@ -6,8 +6,8 @@ use crate::error::{Error, Result};
 use serde::{Deserialize, Serialize};
 
 pub trait ProviderRuntime: Send + Sync {
-    fn available(&self, provider: &Provider) -> bool;
-    fn inspect(&self, provider: &Provider) -> Result<Vec<Model>>;
+    fn cli_available(&self, provider: &Provider) -> bool;
+    fn discover_models(&self, provider: &Provider) -> Result<Vec<Model>>;
     fn run(
         &self,
         provider: &Provider,
