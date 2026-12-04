@@ -138,7 +138,7 @@ export function TopBar({
               right depends on the answer, and a placeholder there would
               promise a button that may not arrive. */}
           {pull ? (
-            <ReviewMode pull={pull} onChoose={github.chooseMode} />
+            <ReviewMode switching={github.switchingMode} pull={pull} onChoose={github.chooseMode} />
           ) : (
             <span
               className="review-mode-loading block h-3.5 w-32 animate-pulse rounded-sm bg-sunken"
@@ -218,7 +218,7 @@ type TopBarProps = {
   view: DiffView;
   onView: (view: DiffView) => void;
   stale: RefreshReason | null;
-  onRefresh: () => void;
+  onRefresh: () => Promise<void>;
   /** Comment files that could not be parsed, in the reviewer's terms. */
   unreadable: UnreadableView[];
   sidebarOpen: boolean;

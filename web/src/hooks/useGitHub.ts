@@ -81,6 +81,7 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     requestingDraft: draft.isPending,
     pushing: push.isPending,
     creating: open.isPending,
+    switchingMode: mode.isPending,
     chooseMode: async (value: ReviewMode) => { await report(mode.mutateAsync(value)); },
     openPull: (title: string, body: string) => report(open.mutateAsync({ title, body })),
     generatePullDraft: async (recipient?:Recipient) => (await report(draft.mutateAsync(recipient))) !== null,

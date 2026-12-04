@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { AgentTargetPicker } from "./AgentTargetPicker";
 import type { Drafts } from "@/hooks/useDrafts";
-import type { AgentDraft } from "./AgentsSection";
+import type { AgentDraft } from "@/api";
 import type { ActionView } from "@/wire/ActionView";
 import type { AgentTarget } from "@/wire/AgentTarget";
 import type { ProviderView } from "@/wire/ProviderView";

@@ -9,6 +9,7 @@ use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
 use super::super::ConfigUseCases;
+use super::batch::{Draft, batch};
 use super::{away, fail};
 use crate::error::Result;
 use crate::lenses::domain::{LensCatalog, LensGroup, LensId, LensTarget};
@@ -56,6 +57,29 @@ pub(super) async fn delete(
         Ok(id) => answer(state.delete_lens.execute(&id)),
         Err(e) => fail(e.into()),
     }
+}
+
+pub(super) async fn save_drafts(
+    State(state): State<Arc<ConfigUseCases>>,
+    Json(drafts): Json<Vec<Draft>>,
+) -> impl IntoResponse {
+    batch(drafts, move |_, change| {
+        let saved = match change {
+            LensChange::Add {
+                group,
+                title,
+                prompt,
+            } => state.add_lens.execute(&title, group, &prompt),
+            LensChange::Remove { id } => state.delete_lens.execute(&LensId::parse(&id)?),
+            LensChange::Edit { id, title, prompt } => {
+                state
+                    .update_lens
+                    .execute(&LensId::parse(&id)?, Some(&title), Some(&prompt), None)
+            }
+        }?;
+        Ok(CatalogView::from(&saved))
+    })
+    .await
 }
 
 /// The reader marking a lens as seen, or taking the mark back.
@@ -137,4 +161,22 @@ struct LensRow {
     group: LensGroup,
     prompt: String,
     enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+enum LensChange {
+    Add {
+        group: LensGroup,
+        title: String,
+        prompt: String,
+    },
+    Remove {
+        id: String,
+    },
+    Edit {
+        id: String,
+        title: String,
+        prompt: String,
+    },
 }

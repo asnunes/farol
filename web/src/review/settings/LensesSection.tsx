@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 import { Unsaved } from "./Unsaved";
 import type { Drafts } from "@/hooks/useDrafts";
 import type { useLenses } from "@/hooks/useLenses";
-import type { LensGroup, LensRow } from "@/api";
+import type { LensDraft, LensGroup, LensRow } from "@/api";
 
 /** The lens catalog in its three groups. A lens's switch saves as it is
  * flipped; its words, a new lens and a deletion wait for the section's Save. */
@@ -136,13 +136,6 @@ const GROUPS: { group: LensGroup; name: string }[] = [
   { group: "block", name: "Block" },
   { group: "file", name: "File" },
 ];
-
-/** What is pending on the catalog: new words for a lens, a new lens, or a
- * lens deleted. */
-export type LensDraft =
-  | ({ key: string; kind: "edit"; id: string } & Words)
-  | { key: string; kind: "remove"; id: string }
-  | ({ key: string; kind: "add"; group: LensGroup } & Words);
 
 type Words = { title: string; prompt: string };
 

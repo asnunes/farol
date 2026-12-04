@@ -15,6 +15,7 @@ use axum::middleware::{self, Next};
 use axum::response::IntoResponse;
 use axum::routing::{any, delete, get, post, put};
 
+mod batch;
 mod catalog;
 mod config;
 mod github;
@@ -77,6 +78,11 @@ pub(super) fn router(
             "/api/config",
             get(config::get_config).put(config::set_config),
         )
+        .route("/api/config/instructions", put(config::save_instructions))
+        .route(
+            "/api/config/agents/actions",
+            put(config::save_agent_actions),
+        )
         .route("/api/config/agents", get(config::agent_settings))
         .route(
             "/api/config/agents/actions/{id}",
@@ -87,7 +93,12 @@ pub(super) fn router(
             post(config::refresh_provider),
         )
         .route("/api/config/{key}", delete(config::reset_config))
-        .route("/api/lenses", get(lenses::list).post(lenses::create))
+        .route(
+            "/api/lenses",
+            get(lenses::list)
+                .post(lenses::create)
+                .put(lenses::save_drafts),
+        )
         .route("/api/lenses/{id}", put(lenses::save).delete(lenses::delete))
         .with_state(Arc::new(preferences));
     Router::new()
@@ -101,7 +112,9 @@ pub(super) fn router(
         .with_state(catalog)
         .layer(axum::Extension(stopping))
         .merge(global)
-        .fallback(assets::handler)
+        .fallback_service(
+            get(assets::handler).layer(tower_http::compression::CompressionLayer::new()),
+        )
         .layer(middleware::from_fn_with_state(
             port,
             super::local_request::local_request,

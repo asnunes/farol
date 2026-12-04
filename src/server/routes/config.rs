@@ -8,6 +8,7 @@ use axum::response::IntoResponse;
 use serde::Deserialize;
 
 use super::super::ConfigUseCases;
+use super::batch::{Draft, batch};
 use super::fail;
 use crate::config::presentation::ConfigView;
 
@@ -30,6 +31,32 @@ pub(super) async fn set_config(
         Ok(config) => Json(ConfigView::from(config)).into_response(),
         Err(error) => fail(error),
     }
+}
+
+pub(super) async fn save_instructions(
+    State(state): State<Arc<ConfigUseCases>>,
+    Json(drafts): Json<Vec<Draft>>,
+) -> impl IntoResponse {
+    use crate::config::domain::{SettingKey, SettingValue};
+    batch(drafts, move |key, change: Instruction| {
+        let key = SettingKey::parse(key)?;
+        let saved = match change.value {
+            Some(text) => state.set_setting.execute(key, SettingValue::Text(text)),
+            None => state.reset_setting.execute(key),
+        }?;
+        Ok(ConfigView::from(saved))
+    })
+    .await
+}
+
+pub(super) async fn save_agent_actions(
+    State(state): State<Arc<ConfigUseCases>>,
+    Json(drafts): Json<Vec<Draft>>,
+) -> impl IntoResponse {
+    batch(drafts, move |id, change: ActionChange| {
+        state.set_action.execute(id, change.target)
+    })
+    .await
 }
 
 /// Back to the default, answering with the configuration as it now stands so
@@ -81,4 +108,16 @@ pub(super) async fn refresh_provider(
         Ok(view) => Json(view).into_response(),
         Err(e) => fail(e),
     }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Instruction {
+    value: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ActionChange {
+    target: crate::agent::domain::AgentTarget,
 }

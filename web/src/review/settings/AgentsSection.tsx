@@ -4,7 +4,7 @@ import { HarnessMark } from "@/components/HarnessMark";
 import { AgentActionRow } from "./AgentActionRow";
 import type { Drafts } from "@/hooks/useDrafts";
 import type { AgentsView } from "@/wire/AgentsView";
-import type { AgentTarget } from "@/wire/AgentTarget";
+import type { AgentDraft } from "@/api";
 
 export function AgentsSection({ page, view, drafts, refresh, busy, error }: AgentsSectionProps) {
   return (
@@ -75,7 +75,6 @@ export function AgentsSection({ page, view, drafts, refresh, busy, error }: Agen
   );
 }
 
-export type AgentDraft = { key: string; target: AgentTarget };
 type AgentsSectionProps = {
   page: "actions" | "providers";
   view?: AgentsView;

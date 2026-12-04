@@ -1,23 +1,36 @@
 import { RefreshCw } from "lucide-react";
 import type { RefreshReason } from "@/hooks/useReview";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { LoadingButton } from "@/components/ui/loading-button";
 
 /** Announces a changed branch or map, and takes it when clicked.
  *
  * Announced rather than applied on its own: a map that changes while somebody
  * is halfway through moves the blocks and the file they are reading. */
 export function Refresh({ reason, onRefresh }: RefreshProps) {
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
   return (
-    <Button
+    <LoadingButton
+      loading={refreshing}
+      loadingLabel="Refreshing…"
       variant="ghost"
       size="xs"
       className="refresh rounded-full bg-highlight-dim font-mono text-highlight hover:bg-highlight-dim hover:opacity-80"
-      onClick={onRefresh}
+      onClick={() => void refresh()}
       title={TITLES[reason]}
     >
       <RefreshCw className="size-3" aria-hidden="true" />
       {LABELS[reason]}
-    </Button>
+    </LoadingButton>
   );
 }
 

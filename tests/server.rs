@@ -1941,6 +1941,40 @@ fn the_health_route_says_which_server_is_answering() {
 }
 
 #[test]
+fn a_section_save_reports_each_refusal_and_returns_the_last_successful_state() {
+    let s = Serving::new();
+    let (status, body) = s.probe(
+        "PUT",
+        "/api/config/instructions",
+        Some(
+            r#"[
+        {"key":"send_instruction","value":"First"},
+        {"key":"unknown","value":"Invalid key"},
+        {"key":"pending_instruction","value":12},
+        {"key":"pull_request_instruction","value":"Last"}
+    ]"#,
+        ),
+    );
+    assert_eq!(status, 200);
+    let batch: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(batch["errors"].as_object().unwrap().len(), 2);
+    assert!(batch["errors"]["unknown"].is_string());
+    assert!(batch["errors"]["pending_instruction"].is_string());
+    assert_eq!(batch["resource"], s.json("/api/config"));
+    let fields = batch["resource"]["settings"].as_array().unwrap();
+    assert!(
+        fields
+            .iter()
+            .any(|row| row["key"] == "send_instruction" && row["value"] == "First")
+    );
+    assert!(
+        fields
+            .iter()
+            .any(|row| row["key"] == "pull_request_instruction" && row["value"] == "Last")
+    );
+}
+
+#[test]
 fn browser_and_cli_share_preferences_without_restarting_the_server() {
     let s = Serving::new();
     let response = s.json("/api/config");

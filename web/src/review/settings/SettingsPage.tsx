@@ -1,19 +1,19 @@
-import { AgentsSection, type AgentDraft } from "./AgentsSection";
-import { api } from "@/api";
+import { AgentsSection } from "./AgentsSection";
+import { api, type AgentDraft, type LensDraft } from "@/api";
 import { useSettingsResource } from "@/hooks/useSettingsResource";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { Fragment, useEffect } from "react";
 import { Bot, BookOpen, ScanSearch, SlidersHorizontal, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { cn, unreachable } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useConfig } from "@/hooks/useConfig";
 import { useDrafts } from "@/hooks/useDrafts";
 import { useLenses } from "@/hooks/useLenses";
 import { SECTIONS, type SettingsSection } from "@/hooks/useSettingsRoute";
 import { GeneralSection } from "./GeneralSection";
 import { InstructionsSection, type InstructionDraft } from "./InstructionsSection";
-import { LensesSection, type LensDraft } from "./LensesSection";
+import { LensesSection } from "./LensesSection";
 import { SaveBar } from "./SaveBar";
 import type { BooleanSetting, Setting, TextSetting } from "@/api";
 
@@ -28,31 +28,20 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
   const lenses = useLenses(section === "lenses");
   const settings = config.config?.settings ?? [];
   const texts = settings.filter(isText);
-  const instructions = useDrafts<InstructionDraft>((draft) =>
-    // Back to the default is a reset, so the file stops carrying it.
-    draft.value === texts.find((s) => s.key === draft.key)?.default
-      ? config.resetSetting(draft.key)
-      : config.setSetting(draft.key, draft.value),
-  );
-  const lensDrafts = useDrafts<LensDraft>((draft) => {
-    switch (draft.kind) {
-      case "edit":
-        return lenses.change(draft.id, { title: draft.title, prompt: draft.prompt });
-      case "remove":
-        return lenses.remove(draft.id);
-      case "add":
-        return lenses.add({ group: draft.group, title: draft.title, prompt: draft.prompt });
-      default:
-        return unreachable(draft);
-    }
-  });
+  const instructions = useDrafts<InstructionDraft>(changes => config.saveInstructions(changes.map(draft => ({
+    key: draft.key,
+    value: draft.value === texts.find(setting => setting.key === draft.key)?.default ? null : draft.value,
+  }))));
+  const lensDrafts = useDrafts<LensDraft>(lenses.saveDrafts);
   const inAgents = section === "agents" || section === "agents/providers";
   const agents = useSettingsResource(["agent-settings"], api.agents, inAgents);
   const client = useQueryClient();
-  const agentDrafts = useDrafts<AgentDraft>(async draft => {
-    const error = await agents.save(() => api.setAgentAction(draft.key, draft.target));
-    if (!error) await client.invalidateQueries({queryKey: queryKeys.comments.all});
-    return error;
+  const agentDrafts = useDrafts<AgentDraft>(async changes => {
+    const errors = await agents.saveBatch(() => api.saveAgentActions(changes));
+    if (changes.some(change => !(change.key in errors))) {
+      void client.invalidateQueries({ queryKey: queryKeys.comments.all });
+    }
+    return errors;
   });
   const unsaved = instructions.count + lensDrafts.count + agentDrafts.count;
   const saving = config.saving || lenses.saving || agents.saving;

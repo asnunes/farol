@@ -13,6 +13,7 @@ function github(): GitHubState {
   return {
     pull: null,
     reload: vi.fn(),
+    switchingMode: false,
     chooseMode: vi.fn(),
     submit: vi.fn(),
     openPull: vi.fn().mockResolvedValue({ number: 13, url: "https://example.test/pull/13" }),

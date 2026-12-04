@@ -7,15 +7,17 @@ use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use serde::Deserialize;
 
-use super::{fail, view};
+use super::{away, fail, view};
 use crate::server::ReadingCases;
 
 /// Everything the screen needs to draw itself, in one call.
 pub(super) async fn review(Extension(cases): Extension<ReadingCases>) -> impl IntoResponse {
-    match cases.review.execute() {
-        Ok((snapshot, lenses)) => Json(view::ReviewView::build(&snapshot, &lenses)).into_response(),
-        Err(e) => fail(e),
-    }
+    away(move || {
+        let (snapshot, lenses) = cases.review.execute()?;
+        Ok(Json(view::ReviewView::build(&snapshot, &lenses)).into_response())
+    })
+    .await
+    .unwrap_or_else(fail)
 }
 
 #[derive(Deserialize)]
@@ -27,10 +29,12 @@ pub(super) async fn file(
     Extension(cases): Extension<ReadingCases>,
     Query(q): Query<PathQuery>,
 ) -> impl IntoResponse {
-    match cases.file_diff.execute(&q.path) {
-        Ok(diff) => Json(view::FileDiffView::of(&diff)).into_response(),
-        Err(e) => fail(e),
-    }
+    away(move || {
+        let diff = cases.file_diff.execute(&q.path)?;
+        Ok(Json(view::FileDiffView::of(&diff)).into_response())
+    })
+    .await
+    .unwrap_or_else(fail)
 }
 
 #[derive(Deserialize)]
@@ -48,10 +52,12 @@ pub(super) async fn lines(
     Extension(cases): Extension<ReadingCases>,
     Query(q): Query<RangeQuery>,
 ) -> impl IntoResponse {
-    match cases.file_lines.execute(&q.path, q.from, q.to) {
-        Ok(lines) => Json(view::LinesView { lines }).into_response(),
-        Err(e) => fail(e),
-    }
+    away(move || {
+        let lines = cases.file_lines.execute(&q.path, q.from, q.to)?;
+        Ok(Json(view::LinesView { lines }).into_response())
+    })
+    .await
+    .unwrap_or_else(fail)
 }
 
 #[derive(Deserialize)]

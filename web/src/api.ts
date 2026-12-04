@@ -21,9 +21,9 @@ import type { ReviewMode } from "./wire/ReviewMode";
 /** Everything the browser asks the server for. */
 export const api = {
   agents: () => fetch("/api/config/agents").then(json<AgentsView>),
-  setAgentAction: (id: string, target: AgentTarget) => fetch(`/api/config/agents/actions/${encodeURIComponent(id)}`, {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(target),
-  }).then(json<AgentsView>),
+  saveAgentActions: (changes: AgentDraft[]) => batch<AgentsView>("/api/config/agents/actions", changes),
+  saveInstructions: (changes: InstructionChange[]) => batch<Config>("/api/config/instructions", changes),
+  saveLensDrafts: (changes: LensDraft[]) => batch<LensCatalogView>("/api/lenses", changes),
   refreshProvider: (id: string) => fetch(`/api/config/agents/providers/${encodeURIComponent(id)}/refresh`, { method: "POST" }).then(json<AgentsView>),
   config: () => fetch("/api/config").then(json<Config>),
   setSetting: (key: string, value: SettingValue) =>
@@ -32,16 +32,7 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ key, value }),
     }).then(json<Config>),
-  /** Back to the default, answered with the configuration as it now stands. */
-  resetSetting: (key: string) =>
-    fetch(`/api/config/${encodeURIComponent(key)}`, { method: "DELETE" }).then(json<Config>),
   lenses: () => fetch("/api/lenses").then(json<LensCatalogView>),
-  addLens: (lens: NewLens) =>
-    fetch("/api/lenses", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(lens),
-    }).then(json<LensCatalogView>),
   /** Only what is sent changes: the words, the switch, or both. */
   saveLens: (id: string, change: LensChange) =>
     fetch(`/api/lenses/${encodeURIComponent(id)}`, {
@@ -49,9 +40,6 @@ export const api = {
       headers: { "content-type": "application/json" },
       body: JSON.stringify(change),
     }).then(json<LensCatalogView>),
-  /** Gone for good, a lens farol ships included. */
-  deleteLens: (id: string) =>
-    fetch(`/api/lenses/${encodeURIComponent(id)}`, { method: "DELETE" }).then(json<LensCatalogView>),
   review: (signal?: AbortSignal) => fetch(sessionPath("/review"), { signal }).then(json<ReviewView>),
   file: (path: string, signal?: AbortSignal) =>
     fetch(sessionPath(`/file?path=${encodeURIComponent(path)}`), { signal }).then(json<FileDiff>),
@@ -252,7 +240,13 @@ export type LensCatalogView = { lenses: LensRow[] };
 /** A lens as Settings lists it. */
 export type LensRow = { id: string; title: string; group: LensGroup; prompt: string; enabled: boolean };
 
-export type NewLens = { title: string; group: LensGroup; prompt: string };
+export type AgentDraft = { key: string; target: AgentTarget };
+export type InstructionChange = { key: string; value: string | null };
+export type LensDraft =
+  | { key: string; kind: "edit"; id: string; title: string; prompt: string }
+  | { key: string; kind: "remove"; id: string }
+  | { key: string; kind: "add"; group: LensGroup; title: string; prompt: string };
+export type BatchResult<T> = { resource: T | null; errors: Record<string, string> };
 
 export type LensChange = { title?: string; prompt?: string; enabled?: boolean };
 
@@ -281,6 +275,14 @@ export type TextSetting = {
   default: string;
   value: string;
 };
+
+function batch<T>(url: string, changes: unknown[]) {
+  return fetch(url, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(changes),
+  }).then(json<BatchResult<T>>);
+}
 
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(await res.text());

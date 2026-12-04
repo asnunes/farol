@@ -620,6 +620,40 @@ describe("refreshing an open review", () => {
     expect(reads.mock.calls.length).toBeGreaterThan(before);
   });
 
+  it("keeps refresh pending through a slow read and offers it again after a failure", async () => {
+    serve({ review: review() });
+    render(<App />);
+    await waitForReading("a.rs");
+    const announce = notifications();
+    announce();
+    let reject!: (error: Error) => void;
+    const read = vi.spyOn(api, "review").mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    const refresh = screen.getByRole("button", { name: /new map available/ });
+    fireEvent.click(refresh);
+    const pending = await screen.findByRole("button", { name: "Refreshing…", busy: true });
+    fireEvent.click(pending);
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => reject(new Error("Cannot read the map")));
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: /new map available/ })).disabled).toBe(false);
+  });
+
+  it("holds the mode control until the selected mode is confirmed", async () => {
+    serve({ review: review() });
+    let finish!: () => void;
+    const change = vi.spyOn(api, "chooseMode").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    vi.spyOn(api, "github").mockResolvedValueOnce(pull()).mockResolvedValue(pull({ mode: { mode: "peer", reason: "chosen" } }));
+    render(<App />);
+    const mode = await screen.findByRole("button", { name: /Mode: Self review/ });
+    fireEvent.keyDown(mode, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Peer review/ }));
+    const pending = await screen.findByRole<HTMLButtonElement>("button", { name: "Switching mode…", busy: true });
+    expect(pending.disabled).toBe(true);
+    fireEvent.click(pending);
+    expect(change).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: /Mode: Peer review/ })).disabled).toBe(false);
+  });
+
   it("refreshes already loaded diffs and comments while keeping the selected file", async () => {
     const announce = notifications();
     serve({ review: review() });
