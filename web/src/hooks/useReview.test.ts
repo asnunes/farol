@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@/testing/queries";
+import { receiveNudge } from "@/lib/watch";
 import { useReview } from "./useReview";
 import { api } from "@/api";
 import { useGitHub } from "./useGitHub";
@@ -41,7 +42,7 @@ it("says a mark that did not take, and answers false instead of throwing", async
 
 it("refreshes the GitHub read indicator when a local mark changes during the initial lookup", async () => {
   vi.spyOn(api, "review").mockResolvedValue(reviewOf([]));
-  vi.spyOn(api, "setViewed").mockResolvedValue(undefined);
+  vi.spyOn(api, "setViewed").mockResolvedValue(reviewOf([]));
   let finish!: (value: ReturnType<typeof pull>) => void;
   const github = vi.spyOn(api, "github")
     .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
@@ -61,7 +62,7 @@ it("refreshes the GitHub read indicator when a local mark changes during the ini
 
 it("keeps local read marks local when there is no remote", async () => {
   vi.spyOn(api, "review").mockResolvedValue(reviewOf([]));
-  vi.spyOn(api, "setViewed").mockResolvedValue(undefined);
+  vi.spyOn(api, "setViewed").mockResolvedValue(reviewOf([]));
   const github = vi.spyOn(api, "github").mockResolvedValue(pull({ connection: "no-remote" }));
   const onError = vi.fn();
   const { result } = renderHook(() => ({ review: useReview(onError), github: useGitHub(onError) }));
@@ -95,7 +96,7 @@ it("shows both marks immediately, ignores repeat gestures and only rolls back th
     .mockResolvedValue(reviewOf([block("code", [a, { ...b, viewed: true }])]));
   const first = deferredSave();
   const second = deferredSave();
-  const save = vi.spyOn(api, "setViewed").mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+  const save = vi.spyOn(api, "setViewed").mockReturnValueOnce(first.promise.then(() => snapshot)).mockReturnValueOnce(second.promise.then(() => reviewOf([block("code", [a, { ...b, viewed: true }])])));
   const onError = vi.fn();
   const { result } = renderHook(() => useReview(onError));
   await waitFor(() => expect(result.current.review).toEqual(snapshot));
@@ -126,7 +127,7 @@ it("shows a lens change while saving and restores its previous mark after a refu
   const snapshot = reviewOf([], { lenses: [summary] });
   vi.spyOn(api, "review").mockResolvedValue(snapshot);
   const pending = deferredSave();
-  const save = vi.spyOn(api, "seeLens").mockReturnValue(pending.promise);
+  const save = vi.spyOn(api, "seeLens").mockReturnValue(pending.promise.then(() => snapshot));
   const { result } = renderHook(() => useReview());
   await waitFor(() => expect(result.current.review).toEqual(snapshot));
   act(() => { void result.current.toggleSeen(summary, false); });
@@ -135,6 +136,31 @@ it("shows a lens change while saving and restores its previous mark after a refu
   expect(save).toHaveBeenCalledTimes(1);
   await act(async () => pending.reject(new Error("save refused")));
   await waitFor(() => expect(result.current.review?.lenses[0].seen).toBe(true));
+});
+
+it("applies lens coverage from the write and reconciles a competing progress event", async () => {
+  const summary = lens({ target: { kind: "block", slug: "core" }, key: "block:core:summary" });
+  const initial = reviewOf([block("core", ["a.rs"], { lenses: [summary] })]);
+  const confirmed = reviewOf([block("core", [file({ path: "a.rs", viewed: true, covered: true })],
+    { lenses: [{ ...summary, seen: true }] })], { progressRevision: "seen" });
+  const read = vi.spyOn(api, "review").mockResolvedValue(initial);
+  let finish!: () => void;
+  vi.spyOn(api, "seeLens").mockImplementation(() => new Promise(resolve => { finish = () => resolve(confirmed); }));
+  const { result } = renderHook(() => useReview());
+  await waitFor(() => expect(result.current.review).toEqual(initial));
+  act(() => { void result.current.toggleSeen(summary, true); });
+  await waitFor(() => expect(finish).toBeTypeOf("function"));
+  act(() => receiveNudge("progress", { key: "progress", value: "seen" }));
+  await act(async () => finish());
+  await waitFor(() => expect(result.current.review).toEqual(confirmed));
+  expect(read).toHaveBeenCalledTimes(1);
+
+  act(() => { void result.current.toggleSeen(summary, false); });
+  await waitFor(() => expect(api.seeLens).toHaveBeenCalledTimes(2));
+  act(() => receiveNudge("progress", { key: "progress", value: "from-another-tab" }));
+  await act(async () => finish());
+  await waitFor(() => expect(result.current.review).toEqual(initial));
+  expect(read).toHaveBeenCalledTimes(2);
 });
 
 function deferredSave() {

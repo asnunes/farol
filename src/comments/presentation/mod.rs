@@ -1,4 +1,5 @@
 mod comment_list;
+pub(crate) mod markdown;
 mod read_list;
 mod standing;
 

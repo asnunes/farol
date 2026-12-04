@@ -127,11 +127,15 @@ pub struct CommentView {
     pub answer_notice: Option<String>,
     /// Set while an agent owes an answer, for the mark on the comment.
     pub waiting: Option<WaitingView>,
+    pub revision: String,
 }
 
 impl CommentView {
     pub fn of(comment: &Comment) -> Self {
         Self {
+            revision: crate::server::revision::fingerprint(
+                crate::comments::presentation::markdown::render(comment).as_bytes(),
+            ),
             id: comment.id.clone(),
             about: match &comment.about {
                 Subject::Lines(lines) => AboutView::Lines {

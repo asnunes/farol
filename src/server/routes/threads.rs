@@ -16,24 +16,21 @@ use crate::server::ThreadCases;
 /// What the reviewer wrote back, which is everything still waiting for an
 /// answer: closing a comment removes it, so there is nothing here to filter.
 pub(super) async fn comments(Extension(cases): Extension<ThreadCases>) -> impl IntoResponse {
-    let result = away(move || {
-        let found = cases.list_threads.execute()?;
-        let choices = cases.send_comment.choices();
-        let mut view = view::CommentsView::of(
-            &found,
-            choices
-                .get(crate::comments::application::SendComment::ACTION.id)
-                .and_then(Option::as_deref),
-        );
-        view.action_agents = choices;
-        view.recipients = cases.send_comment.recipients();
-        Ok(view)
-    })
-    .await;
-    match result {
-        Ok(view) => Json(view).into_response(),
-        Err(e) => fail(e),
-    }
+    away(move || snapshot(&cases)).await.unwrap_or_else(fail)
+}
+
+pub(super) fn snapshot(cases: &ThreadCases) -> crate::error::Result<axum::response::Response> {
+    let found = cases.list_threads.execute()?;
+    let choices = cases.send_comment.choices();
+    let mut view = view::CommentsView::of(
+        &found,
+        choices
+            .get(crate::comments::application::SendComment::ACTION.id)
+            .and_then(Option::as_deref),
+    );
+    view.action_agents = choices;
+    view.recipients = cases.send_comment.recipients();
+    Ok(Json(view).into_response())
 }
 
 #[derive(Deserialize)]
@@ -143,14 +140,12 @@ pub(super) async fn send_comment(
     Path(id): Path<String>,
     body: Option<Json<super::SendBody>>,
 ) -> impl IntoResponse {
-    match away(move || {
+    away(move || {
         cases
             .send_comment
-            .execute(&id, body.and_then(|b| b.0.recipient))
+            .execute(&id, body.and_then(|b| b.0.recipient))?;
+        snapshot(&cases)
     })
     .await
-    {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => fail(e),
-    }
+    .unwrap_or_else(fail)
 }

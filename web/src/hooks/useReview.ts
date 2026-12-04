@@ -33,7 +33,7 @@ export function useReview(onError: (message: string) => void = () => {}, keepOpe
   useEffect(() => {
     if (!reconciled.updated && snapshot) setDisplayed(snapshot);
   }, [snapshot, reconciled.updated]);
-  const { review, toggleViewed, toggleSeen } = useReadMarks(reconciled.review, generation, onError);
+  const { review, toggleViewed, toggleSeen } = useReadMarks(reconciled.review, generation, onError, next => beforeSnapshot.current(next));
   const current = useMemo(() => {
     if (!review) return null;
     const files = readingOrder(review);
@@ -80,7 +80,10 @@ export function useReview(onError: (message: string) => void = () => {}, keepOpe
     const reload = () => { void revalidate(client, queryKeys.review); };
     const off = [
       onNudge("reconnected", reload),
-      onNudge("progress", reload),
+      onNudge("progress", changes => {
+        const current = client.getQueryData<ReviewView>(queryKeys.review);
+        if (!current || !changes.length || changes.some(change => change.value !== current.progressRevision)) reload();
+      }),
       onNudge("map", () => setStale("map")),
       onNudge("head", () => setStale((previous) => previous ?? "head")),
       // New answers are offered like a new map, for the same reason: they

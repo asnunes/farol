@@ -150,7 +150,7 @@ describe("a file's comments", () => {
     vi.spyOn(api, "comments").mockResolvedValue(empty);
     let finish!: () => void;
     const pending = new Promise<void>(resolve => { finish = resolve; });
-    const send = vi.spyOn(api, "sendComment").mockReturnValue(pending);
+    const send = vi.spyOn(api, "sendComment").mockReturnValue(pending.then(() => empty));
     const { result } = renderHook(() => useComments(vi.fn()));
     await waitFor(() => expect(result.current.loaded).toBe(true));
 
@@ -201,7 +201,7 @@ describe("a file's comments", () => {
     let saved!: (value: CommentView) => void;
     const reply = vi.spyOn(api, "replyComment").mockImplementation(() => new Promise(resolve => { saved = resolve; }));
     let delivered!: () => void;
-    const send = vi.spyOn(api, "sendComment").mockImplementation(() => new Promise(resolve => { delivered = resolve; }));
+    const send = vi.spyOn(api, "sendComment").mockImplementation(() => new Promise(resolve => { delivered = () => resolve({ files: { "src/a.rs": [thread] }, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: "Codex" }); }));
     const { result } = renderHook(() => useComments(vi.fn()));
     await waitFor(() => expect(result.current.loaded).toBe(true));
     await act(async () => {
@@ -223,8 +223,8 @@ describe("a file's comments", () => {
     const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
     vi.spyOn(api, "comments").mockResolvedValue(empty);
     let finish!: () => void;
-    const use = vi.spyOn(api, "writePending").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-    const generate = vi.spyOn(api, "generatePending").mockResolvedValue(undefined);
+    const use = vi.spyOn(api, "writePending").mockImplementation(() => new Promise(resolve => { finish = () => resolve(comment("first")); }));
+    const generate = vi.spyOn(api, "generatePending").mockResolvedValue(empty);
     const { result } = renderHook(() => useComments(vi.fn()));
     await waitFor(() => expect(result.current.loaded).toBe(true));
     await act(async () => {
@@ -240,6 +240,31 @@ describe("a file's comments", () => {
     await waitFor(() => expect(result.current.pendingFor("first")).toBeUndefined());
   });
 
+  it("applies the pending link from the POST and only rereads the list for another version", async () => {
+    const saved = { ...comment("1"), revision: "attached", pending: { id: "gh-1", by: "reviewer" as const, name: "you" } };
+    const original = { files: { "src/a.rs": [comment("1")] }, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
+    const list = vi.spyOn(api, "comments").mockResolvedValue(original);
+    let confirm!: () => void;
+    vi.spyOn(api, "writePending").mockImplementation(() => new Promise(resolve => { confirm = () => resolve(saved); }));
+    const { result } = renderHook(() => useComments(vi.fn()));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    let written!: Promise<boolean>;
+    act(() => { written = result.current.writePending("1", "Hello"); });
+    await waitFor(() => expect(confirm).toBeTypeOf("function"));
+    const echo = { key: "1", value: "attached" };
+    act(() => receiveNudge("comments", echo));
+    await act(async () => { confirm(); expect(await written).toBe(true); });
+    await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([saved]));
+    act(() => receiveNudge("comments", echo));
+    expect(list).toHaveBeenCalledTimes(1);
+
+    const external = { ...saved, revision: "reply", body: "Changed elsewhere" };
+    list.mockResolvedValue({ ...original, files: { "src/a.rs": [external] } });
+    act(() => receiveNudge("comments", { key: "1", value: external.revision }));
+    await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([external]));
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
   async function loaded(files: Record<string, CommentView[]>) {
     vi.spyOn(api, "comments").mockResolvedValue({ files, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null });
     const onError = vi.fn();
@@ -250,6 +275,6 @@ describe("a file's comments", () => {
   }
 
   function comment(id: string): CommentView {
-    return { id, about: { kind: "lines", path: "src/a.rs", side: "new", from: 1, to: 1 }, at: "src/a.rs:1", body: "why?", pending: null, replies: [], waiting: null };
+    return { id, revision: id, about: { kind: "lines", path: "src/a.rs", side: "new", from: 1, to: 1 }, at: "src/a.rs:1", body: "why?", pending: null, replies: [], waiting: null };
   }
 });

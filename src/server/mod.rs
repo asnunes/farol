@@ -16,6 +16,7 @@ mod local_request;
 mod registry;
 mod routes;
 
+mod revision;
 mod session;
 pub mod view;
 mod watch;

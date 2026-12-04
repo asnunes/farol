@@ -142,7 +142,7 @@ function serve(state: { review: ReviewView }) {
         // page folds and counts from, so a stub that took the mark and forgot
         // it would leave the page answering to nothing.
         markViewed(state.review, body.path, body.viewed);
-        return new Response(null, { status: 204 });
+        return Response.json({ ...state.review, firstUnread: firstUnread(state.review) });
       }
       throw new Error(`unexpected request to ${url}`);
     }),
@@ -641,8 +641,8 @@ describe("refreshing an open review", () => {
   it("holds the mode control until the selected mode is confirmed", async () => {
     serve({ review: review() });
     let finish!: () => void;
-    const change = vi.spyOn(api, "chooseMode").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-    vi.spyOn(api, "github").mockResolvedValueOnce(pull()).mockResolvedValue(pull({ mode: { mode: "peer", reason: "chosen" } }));
+    const change = vi.spyOn(api, "chooseMode").mockImplementation(() => new Promise(resolve => { finish = () => resolve({ mode: "peer", reason: "chosen", allowsPending: true, revision: "peer-v1" }); }));
+    const github = vi.spyOn(api, "github").mockResolvedValue(pull());
     render(<App />);
     const mode = await screen.findByRole("button", { name: /Mode: Self review/ });
     fireEvent.keyDown(mode, { key: "Enter" });
@@ -653,6 +653,7 @@ describe("refreshing an open review", () => {
     expect(change).toHaveBeenCalledTimes(1);
     await act(async () => finish());
     expect((await screen.findByRole<HTMLButtonElement>("button", { name: /Mode: Peer review/ })).disabled).toBe(false);
+    expect(github).toHaveBeenCalledTimes(1);
   });
 
   it("refreshes already loaded diffs and comments while keeping the selected file", async () => {
@@ -934,11 +935,11 @@ describe("open and closed", () => {
     const state = review();
     serve({ review: state });
     let finish!: () => void;
-    vi.spyOn(api, "setViewed").mockImplementation((path, viewed) => new Promise<void>((resolve, reject) => {
+    vi.spyOn(api, "setViewed").mockImplementation((path, viewed) => new Promise<ReviewView>((resolve, reject) => {
       finish = () => {
         if (outcome === "refused") return reject(new Error("Could not save the mark"));
         markViewed(state, path, viewed);
-        resolve();
+        resolve({ ...state, firstUnread: firstUnread(state) });
       };
     }));
     render(<App />);
@@ -958,8 +959,8 @@ describe("open and closed", () => {
     const overview = lens();
     serve({ review: review({ lenses: [overview] }) });
     let finish!: () => void;
-    vi.spyOn(api, "seeLens").mockImplementation(() => new Promise<void>(resolve => {
-      finish = () => { overview.seen = true; resolve(); };
+    vi.spyOn(api, "seeLens").mockImplementation(() => new Promise<ReviewView>(resolve => {
+      finish = () => { resolve(review({ lenses: [{ ...overview, seen: true }] })); };
     }));
     render(<App />);
     const check = await screen.findByRole("checkbox", { name: "Mark overview as seen" });
@@ -1144,7 +1145,7 @@ it("shows a saved question while delivery is pending and resends the same thread
   const create = vi.spyOn(api, "addComment").mockImplementation(() => new Promise(resolve => { confirm = () => resolve(saved); }));
   let fail!: (reason: Error) => void;
   const send = vi.spyOn(api, "sendComment").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
-    .mockResolvedValue(undefined);
+    .mockResolvedValue({ ...empty, blocks: { first: [saved] } });
   render(<App />);
   await waitForReading("a.rs");
   const block = within(document.querySelector<HTMLElement>('[data-block="first"]')!);

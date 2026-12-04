@@ -23,4 +23,4 @@ firstUnread: string | null,
 /**
  * The pull request's lenses, in order, before the first block.
  */
-lenses: Array<LensView>, baseSha: string, headSha: string, };
+lenses: Array<LensView>, baseSha: string, headSha: string, progressRevision: string, };

@@ -2,7 +2,7 @@ import { useCommentMutation } from "./useCommentMutation";
 import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
-import { withSavedComment } from "@/lib/withSavedComment";
+import { allComments, commentCache, emptyComments } from "@/lib/commentCache";
 import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api, type CommentsView, type CommentView, type NewAbout } from "@/api";
@@ -17,29 +17,31 @@ export function useComments(
   generation = 0,
   github: GitHubState | null = null,
 ): CommentActions {
-  const { create, ...threads } = useThreads(onError, generation);
-  return { ...threads, ...useThreadFolds(), ...usePending(github, create, onError) };
+  const { create, cache, ...threads } = useThreads(onError, generation);
+  return { ...threads, ...useThreadFolds(), ...usePending(github, create, cache, onError) };
 }
 
 export function useThreads(onError: (message: string) => void, generation: number) {
   const client = useQueryClient();
   const { data, error } = useQuery({ queryKey: queryKeys.comments.at(generation), queryFn: ({ signal }) => api.comments(signal) });
-  const found = data ?? EMPTY;
+  const found = data ?? emptyComments;
+  const cache = commentCache(client, generation);
   useEffect(() => {
     if (error) onError(said(error));
   }, [error, onError]);
   useEffect(() => {
     const reload = () => void revalidate(client, queryKeys.comments.all);
-    const off = [onNudge("comments", reload), onNudge("reconnected", reload)];
+    const changed = onNudge("comments", changes => {
+      const view = client.getQueryData<CommentsView>(queryKeys.comments.at(generation));
+      if (!view || !changes.length || view.unreadable.length) return reload();
+      const versions = new Map(allComments(view).map(thread => [thread.id, thread.revision]));
+      if (changes.some(change => (versions.get(change.key) ?? null) !== change.value)) reload();
+    });
+    const off = [changed, onNudge("reconnected", reload)];
     return () => off.forEach(stop => stop());
-  }, [client]);
+  }, [client, generation]);
 
-  const all = useMemo(() => [
-    ...Object.values(found.files).flat(),
-    ...Object.values(found.lenses).flat(),
-    ...Object.values(found.blocks).flat(),
-    ...found.drifted,
-  ], [found]);
+  const all = useMemo(() => allComments(found), [found]);
 
   // A CLI or agent can attach a GitHub comment while this tab is open.
   // Ordinary conversation turns never change that association.
@@ -64,30 +66,17 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     }
   }
 
-  async function save(job: Promise<CommentView>) {
-    const comment = await job;
-    const queryKey = queryKeys.comments.at(generation);
-    const list = client.getQueryCache().find({ queryKey });
-    const needsList = !list?.isActive() || !list.state.data || list.state.fetchStatus === "fetching";
-    // An older list response must not erase a POST that just succeeded.
-    await client.cancelQueries({ queryKey });
-    client.setQueryData<CommentsView>(queryKey, view => withSavedComment(view ?? EMPTY, comment));
-    if (needsList) void revalidate(client, queryKeys.comments.all);
-    return comment;
-  }
-
   const creation = useCommentMutation("create", (draft: Draft) => hashKey([draft.about]),
-    draft => save(api.addComment(draft.about, draft.body)), onError);
+    draft => cache.save(api.addComment(draft.about, draft.body)), onError);
   const replies = useCommentMutation("reply", (reply: Reply) => reply.id,
-    reply => save(api.replyComment(reply.id, reply.body)), onError);
+    reply => cache.save(api.replyComment(reply.id, reply.body)), onError);
   const delivery = useCommentMutation("send", (request: Delivery) => request.id, async ({ id, to }) => {
     try {
-      await api.sendComment(id, ...to);
+      await cache.snapshot(api.sendComment(id, ...to));
     } catch (error) {
       void revalidate(client, queryKeys.comments.all);
       throw error;
     }
-    await revalidate(client, queryKeys.comments.all);
     return true;
   }, onError);
 
@@ -118,10 +107,7 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     composing: (about: NewAbout) => creation.pendingFor(hashKey([about]))?.action ?? null,
     replying: (id: string) => replies.pendingFor(id)?.action ?? null,
     add: async (about: NewAbout, body: string) => Boolean(await create(about, body, "comment")),
-    close: (id: string) => write(async () => {
-      await api.closeComment(id);
-      await revalidate(client, queryKeys.comments.all);
-    }),
+    close: (id: string) => write(() => cache.remove(id, api.closeComment(id))),
     reply: async (id: string, body: string, andSend: boolean, ...to: [Recipient?]) => {
       const saved = await replies.run({ id, body, action: andSend ? "send" : "reply" });
       if (!saved) return false;
@@ -142,10 +128,11 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     send,
     isSending: (id: string) => Boolean(delivery.pendingFor(id)),
     create,
+    cache,
   };
 }
 
-export type ThreadActions = Omit<ReturnType<typeof useThreads>, "create">;
+export type ThreadActions = Omit<ReturnType<typeof useThreads>, "create" | "cache">;
 
 /** Everything the screen can do to a comment, handed down to the diff: the
  * threads, which of them are folded, and their comments for the pull request.
@@ -202,7 +189,6 @@ export type ReplyAction = "reply" | "send";
  * handed a fresh one on each render. */
 const NONE: CommentView[] = [];
 
-const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null };
 
 type Draft = { about: NewAbout; body: string; action: CommentAction };
 type Reply = { id: string; body: string; action: ReplyAction };

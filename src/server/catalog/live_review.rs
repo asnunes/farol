@@ -1,3 +1,4 @@
+use super::Notice;
 use crate::review_sessions::{domain::Names, presentation::ReviewInfo};
 use crate::server::{
     AppState, Prepared, SessionConfig, routes,
@@ -23,7 +24,7 @@ impl LiveReview {
         config: SessionConfig,
         scope: ReviewScopeInfo,
         prepared: Prepared,
-        notices: broadcast::Sender<(String, String)>,
+        notices: broadcast::Sender<Notice>,
         runtime: &tokio::runtime::Handle,
     ) -> (Self, ReviewHandle) {
         let session = Arc::new(Session::new(prepared.factory, config, scope));
@@ -39,9 +40,9 @@ impl LiveReview {
         let watcher = watch::spawn(
             prepared.git_dir,
             prepared.common_dir,
-            move |kind| {
+            move |kind, revision| {
                 let _ = local.send(kind.to_string());
-                let _ = notices.send((source.clone(), kind.to_string()));
+                let _ = notices.send((source.clone(), kind.to_string(), revision));
             },
             session.changes(),
             prepared.check_head,
@@ -67,13 +68,13 @@ impl LiveReview {
         config: SessionConfig,
         scope: ReviewScopeInfo,
         names: Names,
-        notices: &broadcast::Sender<(String, String)>,
+        notices: &broadcast::Sender<Notice>,
     ) -> Self {
         self.state.session.configure(config, scope);
         self.names = names;
         for kind in ["map", "comments", "pull-request"] {
             let _ = self.state.changes.send(kind.into());
-            let _ = notices.send((self.id.clone(), kind.into()));
+            let _ = notices.send((self.id.clone(), kind.into(), None));
         }
         self
     }

@@ -423,7 +423,7 @@ fn the_local_page_and_cli_can_still_read_and_update_the_review() {
                 &headers
             )
             .0,
-            204
+            200
         );
     }
     assert_eq!(s.json("/api/review")["viewedFiles"], 1);
@@ -647,14 +647,19 @@ fn marking_a_file_read_survives_a_reload() {
     let s = Serving::new();
     assert_eq!(s.json("/api/review")["viewedFiles"], 0);
 
-    let (status, _) = s.probe(
+    let (status, body) = s.probe(
         "POST",
         "/api/viewed",
         Some(r#"{"path":"src/a.rs","viewed":true}"#),
     );
-    assert_eq!(status, 204);
+    assert_eq!(status, 200);
 
     let review = s.json("/api/review");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        review,
+        "the write confirms the same progress as reopening the page"
+    );
     assert_eq!(review["viewedFiles"], 1);
     assert_eq!(review["blocks"][0]["files"][0]["viewed"], true);
 }
@@ -1019,8 +1024,12 @@ fn the_mode_chosen_on_the_page_is_the_mode_the_review_is_in() {
 
     let (status, body) = s.probe("PUT", "/api/mode", Some(r#"{"mode":"peer"}"#));
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     let github = s.json("/api/github");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap(),
+        github["mode"]
+    );
     assert_eq!(github["mode"]["mode"], "peer");
     assert_eq!(github["mode"]["reason"], "chosen by you");
     let (status, _) = s.probe("PUT", "/api/mode", Some(r#"{"mode":"sideways"}"#));
@@ -1408,7 +1417,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
             Some(r#"{"path":"src/a.rs","viewed":true}"#)
         )
         .0,
-        204
+        200
     );
     assert_eq!(s.json(&format!("{uri}/review"))["viewedFiles"], 0);
     let thread = write_comment(&s);
@@ -1416,7 +1425,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     assert_eq!(
         s.probe("PUT", &format!("{uri}/mode"), Some(r#"{"mode":"peer"}"#))
             .0,
-        204
+        200
     );
     assert_eq!(s.json("/api/github")["mode"]["mode"], "self");
     let inbox = Inbox::new();
@@ -1438,7 +1447,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     assert_eq!(status, 200, "{linked_thread}");
     let comment: Value = serde_json::from_str(&linked_thread).unwrap();
     let send = format!("{uri}/comments/{}/send", comment["id"].as_str().unwrap());
-    assert_eq!(s.probe("POST", &send, None).0, 204);
+    assert_eq!(s.probe("POST", &send, None).0, 200);
     assert!(
         inbox.next()[1]["message"]["content"]
             .as_str()
@@ -2132,11 +2141,16 @@ fn the_shared_server_advances_the_review_queue_without_bypassing_the_active_sess
     );
     let first = write_comment(&s);
     let next = write_comment(&s);
-    for id in [&first, &next] {
-        assert_eq!(
-            s.probe("POST", &format!("/api/comments/{id}/send"), None).0,
-            204
-        );
+    for (id, stage) in [(&first, "sent"), (&next, "queued")] {
+        let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
+        assert_eq!(status, 200);
+        let snapshot: Value = serde_json::from_str(&body).unwrap();
+        let threads = snapshot["files"]["src/a.rs"].as_array().unwrap();
+        let thread = threads.iter().find(|thread| &thread["id"] == id).unwrap();
+        assert_eq!(thread["waiting"]["stage"], stage);
+        if stage == "queued" {
+            assert_eq!(thread["waiting"]["position"], 1);
+        }
     }
     assert!(
         inbox.next()[1]["message"]["content"]
@@ -2183,7 +2197,7 @@ fn a_sent_comment_arrives_on_the_socket_of_the_session_that_served() {
 
     let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     let lines = inbox.next();
     assert_eq!(
         lines[0],
@@ -2236,7 +2250,7 @@ fn generate_asks_the_session_for_a_pending_comment_and_the_thread_says_so() {
         Some(r#"{"instruction":"shorter"}"#),
     );
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     let content = inbox.next()[1]["message"]["content"]
         .as_str()
         .unwrap()
@@ -2271,7 +2285,7 @@ fn a_send_carries_the_instruction_saved_from_the_cli_without_a_restart() {
 
     let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
 
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     let content = inbox.next()[1]["message"]["content"]
         .as_str()
         .unwrap()
@@ -2313,7 +2327,7 @@ fn a_second_serve_from_another_session_redirects_where_comments_go() {
     assert_eq!(s.json("/api/comments")["agent"], "Claude Code");
     let id = write_comment(&s);
     let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     assert_eq!(inbox.next()[0]["type"], "auth");
 
     // A plain terminal knows no session, which is not the same as there being
@@ -2351,7 +2365,7 @@ fn the_agent_acknowledges_and_answers_from_its_shell_and_the_page_reads_the_conv
     );
     let id = write_comment(&s);
     let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     inbox.next();
     assert_eq!(s.comments_on("src/a.rs")[0]["waiting"]["stage"], "sent");
 
@@ -2400,7 +2414,7 @@ fn the_agent_acknowledges_and_answers_from_its_shell_and_the_page_reads_the_conv
     );
     assert_eq!(status, 200, "{body}");
     let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     let follow_up = inbox.next()[1]["message"]["content"]
         .as_str()
         .unwrap()
@@ -2490,8 +2504,11 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
         "/api/lenses/seen",
         Some(r#"{"lens":"overview","target":{"kind":"pr"},"seen":true}"#),
     );
-    assert_eq!(status, 204, "{body}");
-    assert_eq!(s.json("/api/review")["lenses"][0]["seen"], true);
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["lenses"][0]["seen"],
+        true
+    );
     s.repo
         .ok(&["lens", "write", "overview", "--text", "Rewritten."]);
     assert_eq!(
@@ -2519,7 +2536,7 @@ fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
             "/api/lenses/seen",
             Some(r#"{"lens":"summary","target":{"kind":"block","slug":"wiring"},"seen":true}"#),
         );
-        assert_eq!(status, 204, "{body}");
+        assert_eq!(status, 200, "{body}");
     };
     let assert_read = |expected: bool| {
         let review = s.json("/api/review");
@@ -2583,7 +2600,7 @@ fn resumed_sessions_return_their_final_answer_without_cli_instructions() {
         let (server, inbox) = acp_review(version);
         let thread = write_comment(&server);
         let path = format!("/api/comments/{thread}/send");
-        assert_eq!(server.probe("POST", &path, None).0, 204);
+        assert_eq!(server.probe("POST", &path, None).0, 200);
         let result = settled_answer(&server);
         assert_eq!(result["replies"].as_array().unwrap().len(), 1);
         assert_eq!(result["replies"][0]["body"], "Answer.");
@@ -2604,7 +2621,7 @@ fn an_unanswered_acp_turn_explains_the_outcome_and_releases_the_thread() {
             server
                 .probe("POST", &format!("/api/comments/{thread}/send"), None)
                 .0,
-            204
+            200
         );
         let result = settled_answer(&server);
         assert!(result["replies"].as_array().unwrap().is_empty());
@@ -2621,7 +2638,7 @@ fn a_refused_resume_uses_the_native_inbox_with_reply_instructions() {
         server
             .probe("POST", &format!("/api/comments/{thread}/send"), None)
             .0,
-        204
+        200
     );
     assert!(
         inbox.next()[1]["message"]["content"]
@@ -2667,7 +2684,7 @@ fn a_captured_pending_comment_reports_a_refused_github_write_on_the_thread() {
     let (server, inbox) = acp_review("2");
     let id = write_comment(&server);
     let (status, body) = server.probe("POST", &format!("/api/comments/{id}/generate"), Some("{}"));
-    assert_eq!(status, 204, "{body}");
+    assert_eq!(status, 200, "{body}");
     let thread = settled_answer(&server);
     assert!(
         thread["answerNotice"]
@@ -2772,7 +2789,7 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
         server
             .probe("POST", &format!("/api/comments/{thread}/send"), None)
             .0,
-        204
+        200
     );
     let comment = settled_answer(&server);
     assert_eq!(comment["replies"][0]["name"], "Work Claude");
@@ -2792,7 +2809,7 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
             .0,
         400
     );
-    assert_eq!(server.probe("POST", &send, Some(&once)).0, 204);
+    assert_eq!(server.probe("POST", &send, Some(&once)).0, 200);
     let changed = settled_answer(&server);
     assert_eq!(changed["replies"][1]["name"], "Claude Code");
     assert_eq!(changed["replies"][1]["body"], "One send only.");
@@ -2807,7 +2824,7 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
         &format!("/api/comments/{thread}/generate"),
         Some(&once),
     );
-    assert_eq!(status, 204, "{error}");
+    assert_eq!(status, 200, "{error}");
     let pending = settled_answer(&server);
     assert!(
         pending["answerNotice"]

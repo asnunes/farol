@@ -23,6 +23,7 @@ import type { useThreads } from "@/hooks/useComments";
 export function usePending(
   github: GitHubState | null,
   create: ReturnType<typeof useThreads>["create"],
+  cache: ReturnType<typeof useThreads>["cache"],
   onError: (message: string) => void,
 ) {
   const client = useQueryClient();
@@ -30,15 +31,13 @@ export function usePending(
 
   const pending = useCommentMutation("pending", (request: PendingRequest) => request.id, async request => {
     try {
-      if (request.kind === "use") await api.writePending(request.id, request.body);
-      else await api.generatePending(request.id, request.instruction, ...request.to);
+      if (request.kind === "use") await cache.save(api.writePending(request.id, request.body));
+      else await cache.snapshot(api.generatePending(request.id, request.instruction, ...request.to));
     } catch (error) {
       void revalidate(client, queryKeys.github.all);
       void revalidate(client, queryKeys.comments.all);
       throw error;
     }
-    // Keep the controls busy until the thread shows its new pending link or agent request.
-    await revalidate(client, queryKeys.comments.all);
     return true;
   }, onError);
 
@@ -48,11 +47,10 @@ export function usePending(
       await job;
       return true;
     } catch (error) {
+      void revalidate(client, queryKeys.comments.all);
+      void revalidate(client, queryKeys.github.all);
       onError(said(error));
       return false;
-    } finally {
-      void revalidate(client, queryKeys.github.all);
-      void revalidate(client, queryKeys.comments.all);
     }
   }
 
@@ -71,8 +69,13 @@ export function usePending(
     looseOn: (path: string): LoosePendingView[] => pull?.loose.filter((one) => one.path === path) ?? [],
     pendingFor: pending.pendingFor,
     writePending,
-    editPending: (id: string, body: string) => updateRemote(api.editPending(id, body)),
-    removePending: (id: string) => updateRemote(api.removePending(id)),
+    editPending: (id: string, body: string) => updateRemote(api.editPending(id, body).then(() => {
+      void revalidate(client, queryKeys.github.all);
+    })),
+    removePending: (id: string) => updateRemote(cache.save(api.removePending(id)).then(thread => {
+      // Removing a linked comment already refreshes GitHub when its link disappears.
+      if (!thread) void revalidate(client, queryKeys.github.all);
+    })),
     generate: async (id: string, instruction = "", ...to: [Recipient?]) =>
       Boolean(await pending.run({ kind: "generate", id, instruction, to })),
     /** A thread whose first words go to the pull request as they are. */

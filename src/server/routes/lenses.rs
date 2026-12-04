@@ -3,7 +3,6 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
@@ -92,10 +91,12 @@ pub(super) async fn seen(
         Err(e) => return fail(e.into()),
     };
     let at = super::review::now();
-    match away(move || cases.see_lens.execute(&id, &body.target, body.seen, &at)).await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => fail(e),
-    }
+    away(move || {
+        cases.see_lens.execute(&id, &body.target, body.seen, &at)?;
+        super::review::reading(&cases)
+    })
+    .await
+    .unwrap_or_else(fail)
 }
 
 /// Every change answers with the catalog as it now stands, so the panel

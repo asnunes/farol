@@ -109,6 +109,6 @@ function view(connection: PullRequestView["connection"]): PullRequestView {
     number: open ? 7 : null,
     author: open ? "alice" : null,
     url: open ? "https://github.com/o/r/pull/7" : null,
-    mode: { mode: "peer", reason: "chosen by you" },
+    mode: { mode: "peer", reason: "chosen by you", allowsPending: true, revision: "peer-v1" },
   });
 }

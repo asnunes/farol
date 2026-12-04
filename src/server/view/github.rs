@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use serde::Serialize;
 
 use crate::comments::application::Standing;
-use crate::comments::domain::{Drift, PullDraft, Readiness, RemoteState, ReviewMode};
+use crate::comments::domain::{Drift, ModeChoice, PullDraft, Readiness, RemoteState, ReviewMode};
 
 /// The pull request, as far as the screen needs it: whether it can be written
 /// on, which mode the review is in and why, and each thread's pending comment
@@ -69,10 +69,7 @@ impl PullRequestView {
             numbers: vec![],
             pending_offered: standing.offers_pending(),
             reads_synced: None,
-            mode: ModeView {
-                mode: standing.mode.mode,
-                reason: standing.mode.why.to_string(),
-            },
+            mode: ModeView::from(&standing.mode),
             pending: standing
                 .pending
                 .iter()
@@ -219,6 +216,24 @@ pub struct ModeView {
     pub mode: ReviewMode,
     /// What the screen says beside it.
     pub reason: String,
+    #[serde(rename = "allowsPending")]
+    pub allows_pending: bool,
+    pub revision: Option<String>,
+}
+
+impl From<&ModeChoice> for ModeView {
+    fn from(choice: &ModeChoice) -> Self {
+        Self {
+            mode: choice.mode,
+            reason: choice.why.to_string(),
+            allows_pending: choice.mode.offers_pending(),
+            revision: choice.to_store().map(|stored| {
+                crate::server::revision::fingerprint(
+                    &serde_json::to_vec_pretty(&stored).expect("serializable mode"),
+                )
+            }),
+        }
+    }
 }
 
 #[derive(Debug, Serialize)]

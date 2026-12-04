@@ -28,7 +28,7 @@ export function reconcileReview(displayed: ReviewView, latest: ReviewView) {
   });
   const rows = blocks.flatMap(block => block.files);
   const review = {
-    ...displayed, blocks, lenses: reconcileLenses(displayed.lenses, latest.lenses),
+    ...displayed, blocks, progressRevision: latest.progressRevision, lenses: reconcileLenses(displayed.lenses, latest.lenses),
     viewedFiles: rows.filter(file => file.viewed).length,
     firstUnread: rows.find(file => !file.viewed)?.path ?? null,
   };
