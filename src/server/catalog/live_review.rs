@@ -71,7 +71,7 @@ impl LiveReview {
     ) -> Self {
         self.state.session.configure(config, scope);
         self.names = names;
-        for kind in ["map", "comments"] {
+        for kind in ["map", "comments", "pull-request"] {
             let _ = self.state.changes.send(kind.into());
             let _ = notices.send((self.id.clone(), kind.into()));
         }

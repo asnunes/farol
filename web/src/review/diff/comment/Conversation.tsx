@@ -20,7 +20,7 @@ import type { CommentView, RemotePendingView } from "@/api";
  * answer — not up with the actions on the question. While an agent owes
  * something there is no turn to take: a reply then would land in the middle of
  * its work. */
-export function Conversation({ comment, actions, remote, offerUse, under }: ConversationProps) {
+export function Conversation({ comment, actions, remote, sending, offerUse, under }: ConversationProps) {
   const [replying, setReplying] = useState(false);
   const hasRecipients=useHasRecipients();
   const peer = actions.pendingOffered;
@@ -38,25 +38,24 @@ export function Conversation({ comment, actions, remote, offerUse, under }: Conv
       )}
       {/* A queued thread says so on its question's line, with the way past. */}
       {comment.waiting && comment.waiting.stage !== "queued" && <Status waiting={comment.waiting} />}
-      {actions.agent && unsent(comment) && (
+      {actions.agent && !sending && unsent(comment) && (
         <Unsent
           agent={actions.agent}
           reply={comment.replies.length > 0}
         />
       )}
       {comment.pending !== null && (
-        <Pending id={comment.pending.id} thread={comment} remote={remote} actions={actions} busy={comment.waiting !== null} />
+        <Pending id={comment.pending.id} thread={comment} remote={remote} actions={actions} busy={comment.waiting !== null || sending} />
       )}
       {replying ? (
         <ReplyBox
           agent={actions.agent}
           onReply={async (body, andSend,...to) => {
-            await actions.reply(comment.id, body, andSend,...to);
-            setReplying(false);
+            if (await actions.reply(comment.id, body, andSend, ...to)) setReplying(false);
           }}
           onCancel={() => setReplying(false)}
         />
-      ) : comment.waiting ? null : (
+      ) : comment.waiting || sending ? null : (
         <div className="foot flex flex-wrap items-center gap-1">
           <Button
             variant="outline"
@@ -102,6 +101,7 @@ type ConversationProps = {
   remote: RemotePendingView | undefined;
   /** Whether a turn may become the pending comment. */
   offerUse: boolean;
+  sending: boolean;
   /** Under a question with a line label to step past: a thread on code. */
   under: boolean;
 };

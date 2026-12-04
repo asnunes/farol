@@ -16,7 +16,7 @@ const CONFIRM_FOR = 1500;
  * The tick means the harness took it, not that the agent read it — neither
  * harness says that much. A failure goes to the page's alert, and Copy stays
  * beside this for whoever would rather paste it. */
-export function Send({ comment, agent, actions }: SendProps) {
+export function Send({ comment, agent, actions, pending }: SendProps) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const labelFor = useRecipientLabel();
@@ -43,7 +43,8 @@ export function Send({ comment, agent, actions }: SendProps) {
           className="sender max-w-44 bg-comment-ink text-surface hover:bg-comment-ink/90"
           aria-label={sent ? `Sent to ${sent}` : `Ask ${agent}`}
           title={`Ask ${agent}`}
-          loading={sending}
+          loading={sending || pending}
+          loadingLabel="Sending…"
           onClick={() => void press()}
         >
           {sent ? (
@@ -55,9 +56,10 @@ export function Send({ comment, agent, actions }: SendProps) {
           )}
         </LoadingButton>
       )}
+      {!agent && pending && <span role="status" className="text-xs text-comment-ink">Sending…</span>}
       <RecipientMenu
         label="Send"
-        disabled={sending || !!sent}
+        disabled={sending || pending || !!sent}
         standalone={!agent}
         onChoose={(to) => void press(to)}
       />
@@ -67,6 +69,7 @@ export function Send({ comment, agent, actions }: SendProps) {
 
 type SendProps = {
   comment: CommentView;
+  pending: boolean;
   agent: string | null;
   actions: Pick<CommentActions, "send">;
 };

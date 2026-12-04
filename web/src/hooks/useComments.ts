@@ -1,8 +1,9 @@
 import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useCallback, useEffect, useMemo } from "react";
+import { withSavedComment } from "@/lib/withSavedComment";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api, type CommentsView, type CommentView, type NewAbout } from "@/api";
 import type { GitHubState } from "@/hooks/useGitHub";
 import { usePending, type PendingActions } from "@/hooks/usePending";
@@ -10,24 +11,15 @@ import { useThreadFolds, type ThreadFolds } from "@/hooks/useThreadFolds";
 import { onNudge } from "@/lib/watch";
 import { said } from "@/lib/utils";
 
-/** What the reviewer wrote back, and keeping it current.
- *
- * Fetched apart from the review: comments are the one thing on the page the
- * reader writes, and reloading the whole map after every sentence would move
- * the blocks under someone who is mid-file. Reloading after a write rather than
- * patching the list in place is the same choice `useReview` makes for the tick
- * boxes — the server is what decides, here as there. */
 export function useComments(
   onError: (message: string) => void,
   generation = 0,
   github: GitHubState | null = null,
 ): CommentActions {
-  const { write, ...threads } = useThreads(onError, generation);
-  return { ...threads, ...useThreadFolds(), ...usePending(github, write) };
+  const { writePending, save, ...threads } = useThreads(onError, generation);
+  return { ...threads, ...useThreadFolds(), ...usePending(github, writePending, save) };
 }
 
-/** The threads themselves: fetching them, keeping them current, and writing
- * them, each write followed by asking again for everything it can touch. */
 export function useThreads(onError: (message: string) => void, generation: number) {
   const client = useQueryClient();
   const { data, error } = useQuery({ queryKey: queryKeys.comments.at(generation), queryFn: ({ signal }) => api.comments(signal) });
@@ -41,22 +33,65 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     return () => off.forEach(stop => stop());
   }, [client]);
 
-  const { mutateAsync } = useMutation({
-    mutationFn: (job: () => Promise<unknown>) => job(),
-    // Adding a thread can succeed even when sending it to the agent fails.
-    onSettled: () => Promise.all([
-      revalidate(client, queryKeys.comments.all),
-      revalidate(client, queryKeys.github.all),
-    ]),
-  });
+  const all = useMemo(() => [
+    ...Object.values(found.files).flat(),
+    ...Object.values(found.lenses).flat(),
+    ...Object.values(found.blocks).flat(),
+    ...found.drifted,
+  ], [found]);
+
+  // A CLI or agent can attach a GitHub comment while this tab is open.
+  // Ordinary conversation turns never change that association.
+  const pendingLinks = useMemo(() => JSON.stringify(all.flatMap(thread =>
+    thread.pending ? [[thread.id, thread.pending.id]] : []).sort()), [all]);
+  const previousLinks = useRef("[]");
+  useEffect(() => {
+    if (!data) return;
+    if (previousLinks.current !== pendingLinks) {
+      void revalidate(client, queryKeys.github.all);
+    }
+    previousLinks.current = pendingLinks;
+  }, [client, data, pendingLinks]);
+
   async function write(job: () => Promise<unknown>) {
     try {
-      await mutateAsync(job);
+      await job();
       return true;
     } catch (e) {
       onError(said(e));
       return false;
     }
+  }
+
+  async function save(job: Promise<CommentView>) {
+    const comment = await job;
+    const queryKey = queryKeys.comments.at(generation);
+    const list = client.getQueryCache().find({ queryKey });
+    const needsList = !list?.isActive() || !list.state.data || list.state.fetchStatus === "fetching";
+    // An older list response must not erase a POST that just succeeded.
+    await client.cancelQueries({ queryKey });
+    client.setQueryData<CommentsView>(queryKey, view => withSavedComment(view ?? EMPTY, comment));
+    if (needsList) void revalidate(client, queryKeys.comments.all);
+    return comment;
+  }
+
+  const delivery = useMutation({
+    mutationKey: SEND,
+    mutationFn: ({ id, to }: Delivery) => api.sendComment(id, ...to),
+    onSuccess: () => revalidate(client, queryKeys.comments.all),
+    onError: () => { void revalidate(client, queryKeys.comments.all); },
+  });
+  const sending = useMutationState({
+    filters: { mutationKey: SEND, status: "pending" },
+    select: mutation => (mutation.state.variables as Delivery).id,
+  });
+  const send = (id: string, ...to: [Recipient?]) => write(() => delivery.mutateAsync({ id, to }));
+
+  async function writePending(job: () => Promise<unknown>, refreshRemote = false) {
+    const ok = await write(job);
+    void revalidate(client, queryKeys.comments.all);
+    if (refreshRemote || !ok) void revalidate(client, queryKeys.github.all);
+    return ok;
   }
 
   return {
@@ -72,43 +107,38 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     /** Whether the threads have come back at least once. */
     loaded: data !== undefined,
     /** Every thread, on the diff or off it, for what counts them across files. */
-    all: useMemo(() => [
-      ...Object.values(found.files).flat(),
-      ...Object.values(found.lenses).flat(),
-      ...Object.values(found.blocks).flat(),
-      ...found.drifted,
-    ], [found]),
+    all,
     /** Threads whose lines the diff no longer shows. */
     drifted: found.drifted,
-    add: (about: NewAbout, body: string) => write(() => api.addComment(about, body)),
-    close: (id: string) => write(() => api.closeComment(id)),
-    /** Write back under a comment, and with `andSend` hand the conversation on. */
+    add: (about: NewAbout, body: string) => write(() => save(api.addComment(about, body))),
+    close: (id: string) => write(async () => {
+      await api.closeComment(id);
+      await revalidate(client, queryKeys.comments.all);
+    }),
     reply: (id: string, body: string, andSend: boolean, ...to: [Recipient?]) =>
-      write(
-        () => api.replyComment(id, body).then((comment) =>
-          andSend ? api.sendComment(comment.id,...to) : undefined,
-        ),
-      ),
-    /** Write it and hand it to the agent in one go. A send that fails leaves
-     * the comment saved, so nothing typed is lost and Send can be pressed again. */
+      write(async () => {
+        await save(api.replyComment(id, body));
+        if (andSend) void send(id, ...to);
+      }),
     addAndSend: (about: NewAbout, body: string, onSaved: () => void, ...to: [Recipient?]) =>
       write(async () => {
-        const comment = await api.addComment(about, body);
+        const { id } = await save(api.addComment(about, body));
         onSaved();
-        await api.sendComment(comment.id,...to);
+        await delivery.mutateAsync({ id, to });
       }),
     /** Which harness a Send reaches, or null when no session is connected. */
     recipients: found.recipients ?? [],
     agent: found.agent,
     pendingAgent: found.actionAgents?.["thread.pending"] ?? null,
     draftAgent: found.actionAgents?.["pull.draft"] ?? null,
-    send: (id: string,...to:[Recipient?]) => write(() => api.sendComment(id,...to)),
-      /** For the pending comments, which reload the same way after a write. */
-    write,
+    send,
+    isSending: (id: string) => sending.includes(id),
+    save,
+    writePending,
   };
 }
 
-export type ThreadActions = Omit<ReturnType<typeof useThreads>, "write">;
+export type ThreadActions = Omit<ReturnType<typeof useThreads>, "save" | "writePending">;
 
 /** Everything the screen can do to a comment, handed down to the diff: the
  * threads, which of them are folded, and their comments for the pull request.
@@ -124,6 +154,7 @@ export type DrawnThreadActions = Pick<
   | "pendingAgent"
   | "pendingOffered"
   | "pendingOf"
+  | "isSending"
   | "isMinimized"
   | "toggleMinimized"
   | "writePending"
@@ -160,3 +191,6 @@ export type CommentsOn = (path: string) => CommentView[];
 const NONE: CommentView[] = [];
 
 const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null };
+
+const SEND = ["send-thread"] as const;
+type Delivery = { id: string; to: [Recipient?] };
