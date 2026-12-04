@@ -1,6 +1,7 @@
 import { RefreshCw } from "lucide-react";
 import type { RefreshReason } from "@/hooks/useReview";
-import { useState } from "react";
+import { useIsFetching } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/queryKeys";
 import { LoadingButton } from "@/components/ui/loading-button";
 
 /** Announces a changed branch or map, and takes it when clicked.
@@ -8,16 +9,7 @@ import { LoadingButton } from "@/components/ui/loading-button";
  * Announced rather than applied on its own: a map that changes while somebody
  * is halfway through moves the blocks and the file they are reading. */
 export function Refresh({ reason, onRefresh }: RefreshProps) {
-  const [refreshing, setRefreshing] = useState(false);
-  async function refresh() {
-    setRefreshing(true);
-    try {
-      await onRefresh();
-    } finally {
-      setRefreshing(false);
-    }
-  }
-
+  const refreshing = useIsFetching({ queryKey: queryKeys.review, exact: true }) > 0;
   return (
     <LoadingButton
       loading={refreshing}
@@ -25,7 +17,7 @@ export function Refresh({ reason, onRefresh }: RefreshProps) {
       variant="ghost"
       size="xs"
       className="refresh rounded-full bg-highlight-dim font-mono text-highlight hover:bg-highlight-dim hover:opacity-80"
-      onClick={() => void refresh()}
+      onClick={onRefresh}
       title={TITLES[reason]}
     >
       <RefreshCw className="size-3" aria-hidden="true" />

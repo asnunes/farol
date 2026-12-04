@@ -65,6 +65,7 @@ export function useReview(onError: (message: string) => void = () => {}, keepOpe
   }, [review, error, onError]);
 
   async function refresh() {
+    if (client.isFetching({ queryKey: queryKeys.review, exact: true })) return;
     const result = await refetch();
     if (result.isError) return;
     setDisplayed(result.data);

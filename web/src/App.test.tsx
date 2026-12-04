@@ -630,6 +630,7 @@ describe("refreshing an open review", () => {
     const read = vi.spyOn(api, "review").mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
     const refresh = screen.getByRole("button", { name: /new map available/ });
     fireEvent.click(refresh);
+    fireEvent.click(refresh);
     const pending = await screen.findByRole("button", { name: "Refreshing…", busy: true });
     fireEvent.click(pending);
     expect(read).toHaveBeenCalledTimes(1);
