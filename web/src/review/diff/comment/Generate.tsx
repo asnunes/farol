@@ -1,3 +1,4 @@
+import type { PendingRequest } from "@/hooks/usePending";
 import type { Recipient } from "@/wire/Recipient";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import { RecipientItems } from "@/review/RecipientItems";
@@ -19,16 +20,14 @@ import { Textarea } from "@/components/ui/textarea";
  * presses want. The arrow beside it has a single entry, for the press that
  * wants a word added just this once: the click already is the plain case, so
  * a menu offering it again would be a second way to do the same thing. */
-export function Generate({ label, onGenerate, agent }: GenerateProps) {
+export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
-  const [busy, setBusy] = useState(false);
+  const busy = Boolean(pending);
   const field = useId();
 
   async function generate(instruction: string, ...to: [Recipient?]) {
-    setBusy(true);
     const took = await onGenerate(instruction, ...to);
-    setBusy(false);
     if (took) {
       setAsking(false);
       setNote("");
@@ -71,9 +70,9 @@ export function Generate({ label, onGenerate, agent }: GenerateProps) {
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-              loading={busy}
+              loading={pending?.kind === "generate"}
               loadingLabel="Generating…"
-              disabled={!note.trim()}
+              disabled={!note.trim() || busy}
               onClick={() => void generate(note)}
             >
               {label === "Regenerate" ? "Regenerate" : "Generate"}
@@ -102,8 +101,9 @@ export function Generate({ label, onGenerate, agent }: GenerateProps) {
           variant="outline"
           size="xs"
           className="h-6 rounded-r-none px-2 font-sans"
-          loading={busy}
+          loading={pending?.kind === "generate"}
           loadingLabel="Generating…"
+          disabled={busy}
           onClick={() => void generate("")}
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
@@ -140,6 +140,7 @@ export function Generate({ label, onGenerate, agent }: GenerateProps) {
 }
 
 type GenerateProps = {
+  pending: PendingRequest | undefined;
   /** "Generate pending comment", or "Regenerate" once there is one. */
   label: string;
   /** True once the agent took the request. */

@@ -33,6 +33,7 @@ export function Conversation({ comment, actions, remote, sending, offerUse, unde
       {comment.replies.length > 0 && (
         <Replies
           replies={comment.replies}
+          pending={actions.pendingFor(comment.id)}
           onUse={offerUse ? (body) => actions.writePending(comment.id, body) : undefined}
         />
       )}
@@ -49,6 +50,7 @@ export function Conversation({ comment, actions, remote, sending, offerUse, unde
       )}
       {replying ? (
         <ReplyBox
+          active={actions.replying(comment.id)}
           agent={actions.agent}
           onReply={async (body, andSend,...to) => {
             if (await actions.reply(comment.id, body, andSend, ...to)) setReplying(false);
@@ -70,6 +72,7 @@ export function Conversation({ comment, actions, remote, sending, offerUse, unde
               comment itself. */}
           {peer && (actions.pendingAgent || hasRecipients) && comment.pending === null && (
             <Generate
+              pending={actions.pendingFor(comment.id)}
               label="Generate pending comment" agent={actions.pendingAgent}
               onGenerate={(note,...to) => actions.generate(comment.id, note,...to)}
             />

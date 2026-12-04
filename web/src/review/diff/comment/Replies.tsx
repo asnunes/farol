@@ -1,10 +1,11 @@
+import type { PendingRequest } from "@/hooks/usePending";
 import { HarnessMark } from "@/components/HarnessMark";
 import { Prose } from "@/review/Prose";
 import { UseAsPending } from "./UseAsPending";
 import type { ReplyView } from "@/api";
 
 /** The turns after the question, each signed by who wrote it. */
-export function Replies({ replies, onUse }: RepliesProps) {
+export function Replies({ replies, onUse, pending }: RepliesProps) {
   return (
     <ol className="replies flex flex-col gap-2">
       {replies.map((reply, i) => (
@@ -25,7 +26,7 @@ export function Replies({ replies, onUse }: RepliesProps) {
           )}
           <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">{reply.body}</Prose>
           {onUse && (
-            <div className="col-start-2"><UseAsPending onUse={() => onUse(reply.body)} /></div>
+            <div className="col-start-2"><UseAsPending body={reply.body} pending={pending} onUse={() => onUse(reply.body)} /></div>
           )}
         </li>
       ))}
@@ -34,6 +35,7 @@ export function Replies({ replies, onUse }: RepliesProps) {
 }
 
 type RepliesProps = {
+  pending: PendingRequest | undefined;
   replies: ReplyView[];
   /** Offered in a peer review: this turn, as the thread's pending comment. */
   onUse?: (body: string) => Promise<boolean>;

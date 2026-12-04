@@ -128,7 +128,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
               wrote is theirs, and the agent is asked about it instead. */}
           {thread && (hasRecipients || (thread.pending?.by === "agent" ? actions.pendingAgent : actions.agent)) &&
             (thread.pending?.by === "agent" ? (
-              <Generate agent={actions.pendingAgent} label="Regenerate" onGenerate={(note,...to) => actions.generate(thread.id, note,...to)} />
+              <Generate pending={actions.pendingFor(thread.id)} agent={actions.pendingAgent} label="Regenerate" onGenerate={(note,...to) => actions.generate(thread.id, note,...to)} />
             ) : (
               <span className="agent-split inline-flex items-center">{actions.agent && <Button
                 variant="outline"
@@ -165,7 +165,7 @@ type PendingProps = {
   thread: CommentView | null;
   /** Undefined until GitHub has answered. */
   remote: RemotePendingView | undefined;
-  actions: Pick<CommentActions, "agent" | "pendingAgent" | "editPending" | "removePending" | "generate" | "send">;
+  actions: Pick<CommentActions, "agent" | "pendingAgent" | "editPending" | "removePending" | "pendingFor" | "generate" | "send">;
   /** An agent owes something on the thread, so nothing is offered meanwhile. */
   busy: boolean;
 };

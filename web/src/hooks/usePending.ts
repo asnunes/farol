@@ -1,3 +1,8 @@
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/queryKeys";
+import { revalidate } from "@/lib/revalidate";
+import { said } from "@/lib/utils";
+import { useCommentMutation } from "./useCommentMutation";
 import type { Recipient } from "@/wire/Recipient";
 import {
   api,
@@ -15,8 +20,45 @@ import type { useThreads } from "@/hooks/useComments";
  *
  * Apart from the threads because it changes with the pull request and the
  * review mode, which the threads know nothing about. */
-export function usePending(github: GitHubState | null, write: Write, save: ReturnType<typeof useThreads>["save"]) {
+export function usePending(
+  github: GitHubState | null,
+  create: ReturnType<typeof useThreads>["create"],
+  onError: (message: string) => void,
+) {
+  const client = useQueryClient();
   const pull = github?.pull ?? null;
+
+  const pending = useCommentMutation("pending", (request: PendingRequest) => request.id, async request => {
+    try {
+      if (request.kind === "use") await api.writePending(request.id, request.body);
+      else await api.generatePending(request.id, request.instruction, ...request.to);
+    } catch (error) {
+      void revalidate(client, queryKeys.github.all);
+      void revalidate(client, queryKeys.comments.all);
+      throw error;
+    }
+    // Keep the controls busy until the thread shows its new pending link or agent request.
+    await revalidate(client, queryKeys.comments.all);
+    return true;
+  }, onError);
+
+  // Editing or removing a remote comment can change GitHub without changing a local link.
+  async function updateRemote(job: Promise<unknown>) {
+    try {
+      await job;
+      return true;
+    } catch (error) {
+      onError(said(error));
+      return false;
+    } finally {
+      void revalidate(client, queryKeys.github.all);
+      void revalidate(client, queryKeys.comments.all);
+    }
+  }
+
+  async function writePending(id: string, body: string) {
+    return Boolean(await pending.run({ kind: "use", id, body }));
+  }
 
   return {
     /** Whether threads can have comments for the pull request here, as the
@@ -27,17 +69,19 @@ export function usePending(github: GitHubState | null, write: Write, save: Retur
     pendingOf: (id: string): RemotePendingView | undefined => pull?.pending[id],
     /** A file's pending comments that no thread points at. */
     looseOn: (path: string): LoosePendingView[] => pull?.loose.filter((one) => one.path === path) ?? [],
-    writePending: (id: string, body: string) => write(() => api.writePending(id, body)),
-    editPending: (id: string, body: string) => write(() => api.editPending(id, body), true),
-    removePending: (id: string) => write(() => api.removePending(id), true),
-    generate: (id: string, instruction = "", ...to:[Recipient?]) => write(() => api.generatePending(id, instruction,...to)),
+    pendingFor: pending.pendingFor,
+    writePending,
+    editPending: (id: string, body: string) => updateRemote(api.editPending(id, body)),
+    removePending: (id: string) => updateRemote(api.removePending(id)),
+    generate: async (id: string, instruction = "", ...to: [Recipient?]) =>
+      Boolean(await pending.run({ kind: "generate", id, instruction, to })),
     /** A thread whose first words go to the pull request as they are. */
-    addAsPending: (about: NewAbout, body: string, onSaved: () => void) =>
-      write(async () => {
-        const comment = await save(api.addComment(about, body));
-        onSaved();
-        await api.writePending(comment.id, body);
-      }),
+    addAsPending: async (about: NewAbout, body: string, onSaved: () => void) => {
+      const saved = await create(about, body, "pending");
+      if (!saved) return false;
+      onSaved();
+      return writePending(saved.id, body);
+    },
   };
 }
 
@@ -53,5 +97,6 @@ export type PendingActions = ReturnType<typeof usePending>;
 
 export type GoingOut = { going: CommentView[]; count: number };
 
-/** Edits and loose pending comments can change on GitHub without changing a local thread. */
-type Write = ReturnType<typeof useThreads>["writePending"];
+export type PendingRequest =
+  | { kind: "use"; id: string; body: string }
+  | { kind: "generate"; id: string; instruction: string; to: [Recipient?] };

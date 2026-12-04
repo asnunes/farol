@@ -31,7 +31,7 @@ export function Question({ comment, actions, minimized, sending, offerUse }: Que
           <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">{comment.body}</Prose>
         )}
         {offerUse && !minimized && (
-          <UseAsPending onUse={() => actions.writePending(comment.id, comment.body)} />
+          <UseAsPending body={comment.body} pending={actions.pendingFor(comment.id)} onUse={() => actions.writePending(comment.id, comment.body)} />
         )}
       </div>
 

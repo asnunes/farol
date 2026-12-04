@@ -22,6 +22,7 @@ export function ProseThreads({ about, label, threads, actions }: ProseThreadsPro
       ))}
       {!about ? null : writing ? (
         <Box
+          active={actions.composing(about)}
           label={label}
           agent={actions.agent}
           onSave={async (body) => {

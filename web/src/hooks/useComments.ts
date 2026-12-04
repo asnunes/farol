@@ -1,8 +1,9 @@
+import { useCommentMutation } from "./useCommentMutation";
 import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { withSavedComment } from "@/lib/withSavedComment";
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { hashKey, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { api, type CommentsView, type CommentView, type NewAbout } from "@/api";
 import type { GitHubState } from "@/hooks/useGitHub";
@@ -16,8 +17,8 @@ export function useComments(
   generation = 0,
   github: GitHubState | null = null,
 ): CommentActions {
-  const { writePending, save, ...threads } = useThreads(onError, generation);
-  return { ...threads, ...useThreadFolds(), ...usePending(github, writePending, save) };
+  const { create, ...threads } = useThreads(onError, generation);
+  return { ...threads, ...useThreadFolds(), ...usePending(github, create, onError) };
 }
 
 export function useThreads(onError: (message: string) => void, generation: number) {
@@ -75,30 +76,27 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     return comment;
   }
 
-  const delivery = useMutation({
-    mutationKey: SEND,
-    mutationFn: ({ id, to }: Delivery) => api.sendComment(id, ...to),
-    onSuccess: () => revalidate(client, queryKeys.comments.all),
-    onError: () => { void revalidate(client, queryKeys.comments.all); },
-  });
-  const sending = useMutationState({
-    filters: { mutationKey: SEND, status: "pending" },
-    select: mutation => (mutation.state.variables as Delivery).id,
-  });
-  function send(id: string, ...to: [Recipient?]) {
-    const inFlight = client.isMutating({
-      mutationKey: SEND,
-      predicate: mutation => (mutation.state.variables as Delivery).id === id,
-    });
-    if (inFlight) return Promise.resolve(false);
-    return write(() => delivery.mutateAsync({ id, to }));
+  const creation = useCommentMutation("create", (draft: Draft) => hashKey([draft.about]),
+    draft => save(api.addComment(draft.about, draft.body)), onError);
+  const replies = useCommentMutation("reply", (reply: Reply) => reply.id,
+    reply => save(api.replyComment(reply.id, reply.body)), onError);
+  const delivery = useCommentMutation("send", (request: Delivery) => request.id, async ({ id, to }) => {
+    try {
+      await api.sendComment(id, ...to);
+    } catch (error) {
+      void revalidate(client, queryKeys.comments.all);
+      throw error;
+    }
+    await revalidate(client, queryKeys.comments.all);
+    return true;
+  }, onError);
+
+  function create(about: NewAbout, body: string, action: CommentAction) {
+    return creation.run({ about, body, action });
   }
 
-  async function writePending(job: () => Promise<unknown>, refreshRemote = false) {
-    const ok = await write(job);
-    void revalidate(client, queryKeys.comments.all);
-    if (refreshRemote || !ok) void revalidate(client, queryKeys.github.all);
-    return ok;
+  async function send(id: string, ...to: [Recipient?]) {
+    return Boolean(await delivery.run({ id, to }));
   }
 
   return {
@@ -117,35 +115,37 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     all,
     /** Threads whose lines the diff no longer shows. */
     drifted: found.drifted,
-    add: (about: NewAbout, body: string) => write(() => save(api.addComment(about, body))),
+    composing: (about: NewAbout) => creation.pendingFor(hashKey([about]))?.action ?? null,
+    replying: (id: string) => replies.pendingFor(id)?.action ?? null,
+    add: async (about: NewAbout, body: string) => Boolean(await create(about, body, "comment")),
     close: (id: string) => write(async () => {
       await api.closeComment(id);
       await revalidate(client, queryKeys.comments.all);
     }),
-    reply: (id: string, body: string, andSend: boolean, ...to: [Recipient?]) =>
-      write(async () => {
-        await save(api.replyComment(id, body));
-        if (andSend) void send(id, ...to);
-      }),
-    addAndSend: (about: NewAbout, body: string, onSaved: () => void, ...to: [Recipient?]) =>
-      write(async () => {
-        const { id } = await save(api.addComment(about, body));
-        onSaved();
-        await delivery.mutateAsync({ id, to });
-      }),
+    reply: async (id: string, body: string, andSend: boolean, ...to: [Recipient?]) => {
+      const saved = await replies.run({ id, body, action: andSend ? "send" : "reply" });
+      if (!saved) return false;
+      if (andSend) void send(id, ...to);
+      return true;
+    },
+    addAndSend: async (about: NewAbout, body: string, onSaved: () => void, ...to: [Recipient?]) => {
+      const saved = await create(about, body, "send");
+      if (!saved) return false;
+      onSaved();
+      return send(saved.id, ...to);
+    },
     /** Which harness a Send reaches, or null when no session is connected. */
     recipients: found.recipients ?? [],
     agent: found.agent,
     pendingAgent: found.actionAgents?.["thread.pending"] ?? null,
     draftAgent: found.actionAgents?.["pull.draft"] ?? null,
     send,
-    isSending: (id: string) => sending.includes(id),
-    save,
-    writePending,
+    isSending: (id: string) => Boolean(delivery.pendingFor(id)),
+    create,
   };
 }
 
-export type ThreadActions = Omit<ReturnType<typeof useThreads>, "save" | "writePending">;
+export type ThreadActions = Omit<ReturnType<typeof useThreads>, "create">;
 
 /** Everything the screen can do to a comment, handed down to the diff: the
  * threads, which of them are folded, and their comments for the pull request.
@@ -161,6 +161,8 @@ export type DrawnThreadActions = Pick<
   | "pendingAgent"
   | "pendingOffered"
   | "pendingOf"
+  | "replying"
+  | "pendingFor"
   | "isSending"
   | "isMinimized"
   | "toggleMinimized"
@@ -174,7 +176,7 @@ export type DrawnThreadActions = Pick<
 >;
 
 /** Threads on prose, a lens or a block's description, and starting one. */
-export type ProseActions = DrawnThreadActions & Pick<CommentActions, "add" | "addAndSend">;
+export type ProseActions = DrawnThreadActions & Pick<CommentActions, "composing" | "add" | "addAndSend">;
 
 /** A lens: its threads, found by the lens. */
 export type LensActions = ProseActions & Pick<CommentActions, "onLens">;
@@ -185,7 +187,7 @@ export type BlockActions = ProseActions & Pick<CommentActions, "onBlock">;
 /** A file's diff: threads under their lines, starting one on a span, and the
  * pending comments no thread points at. */
 export type DiffActions = DrawnThreadActions &
-  Pick<CommentActions, "add" | "addAndSend" | "addAsPending" | "looseOn">;
+  Pick<CommentActions, "composing" | "add" | "addAndSend" | "addAsPending" | "looseOn">;
 
 /** A file's comments, asked for by path.
  *
@@ -193,11 +195,15 @@ export type DiffActions = DrawnThreadActions &
  * stop: a consumer that cannot narrow cannot narrow differently. */
 export type CommentsOn = (path: string) => CommentView[];
 
+export type CommentAction = "comment" | "send" | "pending";
+export type ReplyAction = "reply" | "send";
+
 /** One array for every file without a comment, so a row that has none is not
  * handed a fresh one on each render. */
 const NONE: CommentView[] = [];
 
 const EMPTY: CommentsView = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null };
 
-const SEND = ["send-thread"] as const;
+type Draft = { about: NewAbout; body: string; action: CommentAction };
+type Reply = { id: string; body: string; action: ReplyAction };
 type Delivery = { id: string; to: [Recipient?] };

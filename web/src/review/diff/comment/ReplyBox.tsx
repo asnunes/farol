@@ -1,3 +1,4 @@
+import type { ReplyAction } from "@/hooks/useComments";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
@@ -9,9 +10,8 @@ import { Textarea } from "@/components/ui/textarea";
  *
  * With a session connected, "Reply & send" hands the whole conversation to the
  * agent again; plain "Reply" only adds the turn, for a note to self. */
-export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
+export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
   const [text, setText] = useState("");
-  const [active, setActive] = useState<"reply" | "send" | null>(null);
   const saving = active !== null;
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -20,12 +20,7 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
   async function save(andSend: boolean, ...to: [Recipient?]) {
     if (!text.trim() || saving) return;
     const send = andSend && (agent !== null || to.length > 0);
-    setActive(send ? "send" : "reply");
-    try {
-      await onReply(text, send, ...to);
-    } finally {
-      setActive(null);
-    }
+    await onReply(text, send, ...to);
   }
 
   return (
@@ -95,6 +90,7 @@ export function ReplyBox({ agent, onReply, onCancel }: ReplyBoxProps) {
 }
 
 type ReplyBoxProps = {
+  active: ReplyAction | null;
   agent: string | null;
   onReply: (body: string, andSend: boolean, recipient?: Recipient) => Promise<void>;
   onCancel: () => void;

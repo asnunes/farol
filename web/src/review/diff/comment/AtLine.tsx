@@ -39,6 +39,7 @@ export function AtLine({ at, commentary }: AtLineProps) {
       ))}
       {writing && (
         <Box
+          active={actions.composing({ path, ...span })}
           label={threadOn(span)}
           onSave={async (body) => {
             if (await actions.add({ path, ...span }, body)) select.close();

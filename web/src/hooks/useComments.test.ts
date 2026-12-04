@@ -165,6 +165,81 @@ describe("a file's comments", () => {
     await waitFor(() => expect(result.current.isSending("first")).toBe(false));
   });
 
+  it("shares a pending create across submit gestures on the same lines and releases a failed draft", async () => {
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
+    vi.spyOn(api, "comments").mockResolvedValue(empty);
+    let refuse!: (reason: Error) => void;
+    const add = vi.spyOn(api, "addComment")
+      .mockImplementationOnce(() => new Promise((_, reject) => { refuse = reject; }))
+      .mockResolvedValue(comment("2"));
+    const error = vi.fn();
+    const { result } = renderHook(() => useComments(error));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const span = { path: "a.rs", from: 1, to: 2, side: "new" as const };
+    const onSaved = vi.fn();
+    let first!: Promise<boolean>;
+    await act(async () => {
+      first = result.current.addAndSend(span, "Why?", onSaved);
+      expect(await result.current.addAsPending({ ...span }, "Why?", onSaved)).toBe(false);
+      expect(await result.current.add({ ...span, path: "b.rs" }, "Another question")).toBe(true);
+    });
+    await waitFor(() => expect(result.current.composing(span)).toBe("send"));
+    await act(async () => {
+      refuse(new Error("Save refused"));
+      expect(await first).toBe(false);
+    });
+    await waitFor(() => expect(result.current.composing(span)).toBeNull());
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith("Save refused");
+    await act(async () => { expect(await result.current.add(span, "Why?")).toBe(true); });
+    expect(add).toHaveBeenCalledTimes(3);
+  });
+
+  it("records one reply before starting the separate delivery", async () => {
+    const thread = comment("1");
+    vi.spyOn(api, "comments").mockResolvedValue({ files: { "src/a.rs": [thread] }, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: "Codex" });
+    let saved!: (value: CommentView) => void;
+    const reply = vi.spyOn(api, "replyComment").mockImplementation(() => new Promise(resolve => { saved = resolve; }));
+    let delivered!: () => void;
+    const send = vi.spyOn(api, "sendComment").mockImplementation(() => new Promise(resolve => { delivered = resolve; }));
+    const { result } = renderHook(() => useComments(vi.fn()));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => {
+      void result.current.reply("1", "Please explain", true);
+      expect(await result.current.reply("1", "Please explain", false)).toBe(false);
+    });
+    await waitFor(() => expect(result.current.replying("1")).toBe("send"));
+    expect(send).not.toHaveBeenCalled();
+    await act(async () => saved(thread));
+    await waitFor(() => {
+      expect(result.current.replying("1")).toBeNull();
+      expect(result.current.isSending("1")).toBe(true);
+    });
+    expect(reply).toHaveBeenCalledOnce();
+    await act(async () => delivered());
+  });
+
+  it("keeps competing pending choices on one thread from submitting twice", async () => {
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
+    vi.spyOn(api, "comments").mockResolvedValue(empty);
+    let finish!: () => void;
+    const use = vi.spyOn(api, "writePending").mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+    const generate = vi.spyOn(api, "generatePending").mockResolvedValue(undefined);
+    const { result } = renderHook(() => useComments(vi.fn()));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => {
+      void result.current.writePending("first", "Suggested text");
+      expect(await result.current.writePending("first", "Other text")).toBe(false);
+      expect(await result.current.generate("first")).toBe(false);
+      expect(await result.current.generate("second")).toBe(true);
+    });
+    await waitFor(() => expect(result.current.pendingFor("first")?.kind).toBe("use"));
+    expect(use).toHaveBeenCalledOnce();
+    expect(generate.mock.calls).toEqual([["second", ""]]);
+    await act(async () => finish());
+    await waitFor(() => expect(result.current.pendingFor("first")).toBeUndefined());
+  });
+
   async function loaded(files: Record<string, CommentView[]>) {
     vi.spyOn(api, "comments").mockResolvedValue({ files, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null });
     const onError = vi.fn();

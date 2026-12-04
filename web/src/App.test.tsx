@@ -1140,7 +1140,8 @@ it("shows a saved question while delivery is pending and resends the same thread
   const lists = vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
     .mockResolvedValue({ ...empty, blocks: { first: [saved] } });
   const github = vi.spyOn(api, "github").mockImplementation(() => new Promise(() => {}));
-  const create = vi.spyOn(api, "addComment").mockResolvedValue(saved);
+  let confirm!: () => void;
+  const create = vi.spyOn(api, "addComment").mockImplementation(() => new Promise(resolve => { confirm = () => resolve(saved); }));
   let fail!: (reason: Error) => void;
   const send = vi.spyOn(api, "sendComment").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
     .mockResolvedValue(undefined);
@@ -1149,7 +1150,14 @@ it("shows a saved question while delivery is pending and resends the same thread
   const block = within(document.querySelector<HTMLElement>('[data-block="first"]')!);
   fireEvent.click(block.getByRole("button", { name: "Comment" }));
   fireEvent.change(block.getByRole("textbox"), { target: { value: saved.body } });
-  fireEvent.click(await block.findByRole("button", { name: "Ask Codex" }));
+  const ask = await block.findByRole("button", { name: "Ask Codex" });
+  fireEvent.click(ask);
+  fireEvent.click(ask);
+  await block.findByRole("button", { name: "Sending…", busy: true });
+  expect(block.getByRole<HTMLTextAreaElement>("textbox").disabled).toBe(true);
+  expect(create).toHaveBeenCalledOnce();
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => confirm());
 
   expect(await block.findByText(saved.body)).toBeTruthy();
   expect(await block.findByText("Sending…")).toBeTruthy();
