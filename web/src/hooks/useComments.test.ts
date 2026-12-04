@@ -2,6 +2,9 @@ import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook, waitFor } from "@/testing/queries";
 import { useComments } from "./useComments";
 import { api } from "@/api";
+import { useGitHub } from "./useGitHub";
+import { receiveNudge } from "@/lib/watch";
+import { pull } from "@/review/diff/testing";
 import type { CommentView } from "@/api";
 
 describe("a file's comments", () => {
@@ -61,6 +64,85 @@ describe("a file's comments", () => {
 
     expect(onError).toHaveBeenCalledWith("agent unavailable");
     await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([saved]));
+  });
+
+  it("reads GitHub when an agent attaches a pending comment to an existing thread", async () => {
+    const thread = comment("1");
+    const empty = { files: { "src/a.rs": [thread] }, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
+    const list = vi.spyOn(api, "comments").mockResolvedValue(empty);
+    const github = vi.spyOn(api, "github").mockResolvedValue(pull());
+    const { result } = renderHook(() => {
+      const github = useGitHub(vi.fn());
+      return useComments(vi.fn(), 0, github);
+    });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    list.mockResolvedValue({ ...empty, files: { "src/a.rs": [{ ...thread, pending: { id: "remote-1", by: "agent", name: "Codex" } }] } });
+    await act(async () => receiveNudge("comments"));
+    await waitFor(() => expect(github).toHaveBeenCalledTimes(2));
+  });
+
+  it("shows a saved reply on its drifted thread without waiting for a list read", async () => {
+    const thread = comment("1");
+    const reply = { ...thread, replies: [{ from: "reviewer" as const, name: "you", at: "100", body: "New reply" }] };
+    const list = vi.spyOn(api, "comments").mockResolvedValue({
+      files: {}, blocks: {}, lenses: {}, drifted: [thread], unreadable: [], agent: null, recipients: [], actionAgents: {},
+    });
+    vi.spyOn(api, "replyComment").mockResolvedValue(reply);
+    const { result } = renderHook(() => useComments(vi.fn()));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    await act(async () => { expect(await result.current.reply(thread.id, "New reply", false)).toBe(true); });
+    await waitFor(() => expect(result.current.drifted).toEqual([reply]));
+    expect(result.current.on("src/a.rs")).toEqual([]);
+    expect(list).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the confirmed thread visible while an older list is being replaced", async () => {
+    const saved = comment("2");
+    const prior = comment("1");
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
+    let finishOld!: () => void;
+    let finishFresh!: () => void;
+    const list = vi.spyOn(api, "comments")
+      .mockImplementationOnce(() => new Promise(resolve => { finishOld = () => resolve(empty); }))
+      .mockImplementationOnce(() => new Promise(resolve => {
+        finishFresh = () => resolve({ ...empty, files: { "src/a.rs": [prior, saved] } });
+      }));
+    vi.spyOn(api, "addComment").mockResolvedValue(saved);
+    const { result } = renderHook(() => useComments(vi.fn()));
+    await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+    await act(async () => { expect(await result.current.add({ path: "src/a.rs", side: "new", from: 1, to: 1 }, "why?")).toBe(true); });
+    await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([saved]));
+    await act(async () => finishOld());
+    expect(result.current.on("src/a.rs")).toEqual([saved]);
+    await act(async () => finishFresh());
+    await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([prior, saved]));
+  });
+
+  it("keeps the local comment when attaching it to the pull request fails", async () => {
+    const saved = comment("1");
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null };
+    vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
+      .mockResolvedValue({ ...empty, files: { "src/a.rs": [saved] } });
+    const create = vi.spyOn(api, "addComment").mockResolvedValue(saved);
+    let refuse!: (error: Error) => void;
+    vi.spyOn(api, "writePending").mockImplementation(() => new Promise((_, reject) => { refuse = reject; }));
+    const onError = vi.fn();
+    const { result } = renderHook(() => useComments(onError));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const onSaved = vi.fn();
+    let attached!: Promise<boolean>;
+    act(() => {
+      attached = result.current.addAsPending({ path: "src/a.rs", side: "new", from: 1, to: 1 }, saved.body, onSaved);
+    });
+    await waitFor(() => expect(result.current.on("src/a.rs")).toEqual([saved]));
+    expect(onSaved).toHaveBeenCalledOnce();
+    await act(async () => {
+      refuse(new Error("GitHub unavailable"));
+      expect(await attached).toBe(false);
+    });
+    expect(onError).toHaveBeenCalledWith("GitHub unavailable");
+    expect(result.current.on("src/a.rs")).toEqual([saved]);
+    expect(create).toHaveBeenCalledOnce();
   });
 
   async function loaded(files: Record<string, CommentView[]>) {

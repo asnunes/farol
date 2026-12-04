@@ -12,7 +12,7 @@ import type { CommentView } from "@/api";
 
 /** The line a thread opens on: where it is, what was asked, and what can be
  * done to the thread as a whole — send it, copy it, close it, fold it. */
-export function Question({ comment, actions, minimized, offerUse }: QuestionProps) {
+export function Question({ comment, actions, minimized, sending, offerUse }: QuestionProps) {
   const lines = linesOf(comment);
 
   return (
@@ -39,7 +39,7 @@ export function Question({ comment, actions, minimized, offerUse }: QuestionProp
         {comment.waiting?.stage === "queued" ? (
           <Queued waiting={comment.waiting} />
         ) : (
-          canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} />
+          canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} pending={sending} />
         )}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />
@@ -70,6 +70,7 @@ type QuestionProps = {
   comment: CommentView;
   actions: DrawnThreadActions;
   minimized: boolean;
+  sending: boolean;
   /** Whether the question itself may become the pending comment. */
   offerUse: boolean;
 };

@@ -18,9 +18,7 @@ const AFTER_PUSH = [0, 1500, 3000, 5000];
  * GitHub holds it.
  *
  * Asked apart from the threads, because this one goes to the network and the
- * threads should be on screen before it answers. Asked again whenever the
- * threads change: a pending comment the agent wrote from its terminal arrives
- * as a change to its thread's file, and its words are on GitHub. */
+ * threads should be on screen before it answers. */
 export function useGitHub(onError: (message: string) => void, generation = 0) {
   const client = useQueryClient();
   const { data: pull, error, refetch } = useQuery({
@@ -35,7 +33,7 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     if (error) onError(said(error));
   }, [error, onError]);
   useEffect(() => {
-    const off = (["comments", "head", "pull-request", "reconnected"] as const).map(kind => onNudge(kind, () => void invalidate()));
+    const off = (["head", "pull-request", "reconnected"] as const).map(kind => onNudge(kind, () => void invalidate()));
     return () => off.forEach(stop => stop());
   }, [invalidate]);
 

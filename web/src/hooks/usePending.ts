@@ -15,7 +15,7 @@ import type { useThreads } from "@/hooks/useComments";
  *
  * Apart from the threads because it changes with the pull request and the
  * review mode, which the threads know nothing about. */
-export function usePending(github: GitHubState | null, write: Write) {
+export function usePending(github: GitHubState | null, write: Write, save: ReturnType<typeof useThreads>["save"]) {
   const pull = github?.pull ?? null;
 
   return {
@@ -28,12 +28,16 @@ export function usePending(github: GitHubState | null, write: Write) {
     /** A file's pending comments that no thread points at. */
     looseOn: (path: string): LoosePendingView[] => pull?.loose.filter((one) => one.path === path) ?? [],
     writePending: (id: string, body: string) => write(() => api.writePending(id, body)),
-    editPending: (id: string, body: string) => write(() => api.editPending(id, body)),
-    removePending: (id: string) => write(() => api.removePending(id)),
+    editPending: (id: string, body: string) => write(() => api.editPending(id, body), true),
+    removePending: (id: string) => write(() => api.removePending(id), true),
     generate: (id: string, instruction = "", ...to:[Recipient?]) => write(() => api.generatePending(id, instruction,...to)),
     /** A thread whose first words go to the pull request as they are. */
-    addAsPending: (about: NewAbout, body: string) =>
-      write(() => api.addComment(about, body).then((comment) => api.writePending(comment.id, body))),
+    addAsPending: (about: NewAbout, body: string, onSaved: () => void) =>
+      write(async () => {
+        const comment = await save(api.addComment(about, body));
+        onSaved();
+        await api.writePending(comment.id, body);
+      }),
   };
 }
 
@@ -49,6 +53,5 @@ export type PendingActions = ReturnType<typeof usePending>;
 
 export type GoingOut = { going: CommentView[]; count: number };
 
-/** Run a write, then ask again for everything it can touch: the threads' own,
- * so a pending comment reloads the same way a thread does. */
-type Write = ReturnType<typeof useThreads>["write"];
+/** Edits and loose pending comments can change on GitHub without changing a local thread. */
+type Write = ReturnType<typeof useThreads>["writePending"];

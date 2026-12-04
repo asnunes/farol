@@ -1098,6 +1098,39 @@ describe("a long review", () => {
   });
 });
 
+it("shows a saved question while delivery is pending and resends the same thread after a failure", async () => {
+  serve({ review: review() });
+  const saved = comment({ about: { kind: "block", slug: "first" }, body: "Why this order?" });
+  const empty = { files: {}, blocks: {}, lenses: {}, drifted: [], unreadable: [], agent: "Codex", recipients: [], actionAgents: {} };
+  const lists = vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
+    .mockResolvedValue({ ...empty, blocks: { first: [saved] } });
+  const github = vi.spyOn(api, "github").mockImplementation(() => new Promise(() => {}));
+  const create = vi.spyOn(api, "addComment").mockResolvedValue(saved);
+  let fail!: (reason: Error) => void;
+  const send = vi.spyOn(api, "sendComment").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
+    .mockResolvedValue(undefined);
+  render(<App />);
+  await waitForReading("a.rs");
+  const block = within(document.querySelector<HTMLElement>('[data-block="first"]')!);
+  fireEvent.click(block.getByRole("button", { name: "Comment" }));
+  fireEvent.change(block.getByRole("textbox"), { target: { value: saved.body } });
+  fireEvent.click(await block.findByRole("button", { name: "Ask Codex" }));
+
+  expect(await block.findByText(saved.body)).toBeTruthy();
+  expect(await block.findByText("Sending…")).toBeTruthy();
+  expect(block.queryByRole("textbox")).toBeNull();
+  expect(lists).toHaveBeenCalledTimes(1);
+  await act(async () => { fail(new Error("Agent unavailable")); });
+  expect(await screen.findByText("Agent unavailable")).toBeTruthy();
+  fireEvent.click(block.getByRole("button", { name: "Ask Codex" }));
+  await waitFor(() => expect(send.mock.calls).toEqual([[saved.id], [saved.id]]));
+  expect(create).toHaveBeenCalledTimes(1);
+  expect(block.getAllByText(saved.body)).toHaveLength(1);
+
+  await act(async () => receiveNudge("comments"));
+  expect(github).toHaveBeenCalledTimes(1);
+});
+
 describe("a comment file that cannot be read", () => {
   it("is said out loud, because the comment stops rendering either way", async () => {
     // Somebody opens the markdown and breaks the header. The comment vanishes
