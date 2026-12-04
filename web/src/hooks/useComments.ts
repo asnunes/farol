@@ -85,7 +85,14 @@ export function useThreads(onError: (message: string) => void, generation: numbe
     filters: { mutationKey: SEND, status: "pending" },
     select: mutation => (mutation.state.variables as Delivery).id,
   });
-  const send = (id: string, ...to: [Recipient?]) => write(() => delivery.mutateAsync({ id, to }));
+  function send(id: string, ...to: [Recipient?]) {
+    const inFlight = client.isMutating({
+      mutationKey: SEND,
+      predicate: mutation => (mutation.state.variables as Delivery).id === id,
+    });
+    if (inFlight) return Promise.resolve(false);
+    return write(() => delivery.mutateAsync({ id, to }));
+  }
 
   async function writePending(job: () => Promise<unknown>, refreshRemote = false) {
     const ok = await write(job);

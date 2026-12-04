@@ -145,6 +145,26 @@ describe("a file's comments", () => {
     expect(create).toHaveBeenCalledOnce();
   });
 
+  it("ignores a second send of the same thread while allowing another thread to send", async () => {
+    const empty = { files: {}, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: "Codex" };
+    vi.spyOn(api, "comments").mockResolvedValue(empty);
+    let finish!: () => void;
+    const pending = new Promise<void>(resolve => { finish = resolve; });
+    const send = vi.spyOn(api, "sendComment").mockReturnValue(pending);
+    const { result } = renderHook(() => useComments(vi.fn()));
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    await act(async () => {
+      void result.current.send("first");
+      expect(await result.current.send("first")).toBe(false);
+      void result.current.send("second");
+    });
+    await waitFor(() => expect(result.current.isSending("first")).toBe(true));
+    expect(send.mock.calls).toEqual([["first"], ["second"]]);
+    await act(async () => finish());
+    await waitFor(() => expect(result.current.isSending("first")).toBe(false));
+  });
+
   async function loaded(files: Record<string, CommentView[]>) {
     vi.spyOn(api, "comments").mockResolvedValue({ files, lenses: {}, blocks: {}, drifted: [], unreadable: [], recipients:[], actionAgents: {}, agent: null });
     const onError = vi.fn();
