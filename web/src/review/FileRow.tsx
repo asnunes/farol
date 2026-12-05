@@ -2,18 +2,16 @@ import { Circle, CircleCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { splitPath } from "@/lib/path";
 import { cn } from "@/lib/utils";
 import { Check } from "./Check";
 import { FileStatusIcon, statusName } from "./FileStatusIcon";
-import type { FileLabel } from "@/lib/path";
 import type { FileView } from "@/api";
 
 /** One file in the sidebar: read state, name, and what is waiting inside it.
  *
- * The name leads and the directory follows only when something else on screen
- * is called the same thing — the whole path in every row would be a column of
- * near-identical prefixes to read past. The path is always a keystroke away in
- * the tooltip, and is what a screen reader announces. */
+ * Repeated names include their distinguishing parent directories. The tooltip
+ * and accessible name always carry the full repository path. */
 export function FileRow({
   file,
   label,
@@ -22,6 +20,7 @@ export function FileRow({
   onPick,
   onCheck,
 }: FileRowProps) {
+  const { dir, name } = splitPath(label);
   return (
     <li className="relative">
       {/* Over the row rather than inside it, which a button cannot be. A tick
@@ -66,17 +65,13 @@ export function FileRow({
             <span
               className={cn(
                 "nm truncate",
-                file.viewed && "text-faint line-through",
+                file.viewed && "text-ink-soft line-through",
                 file.path === current && "font-semibold",
               )}
             >
-              {label.name}
+              {dir && <span className="font-normal text-ink-muted">{dir}</span>}
+              {name}
             </span>
-            {label.where && (
-              <span aria-hidden="true" className="where truncate text-[0.6875rem] text-ink-muted">
-                · {label.where}
-              </span>
-            )}
 
             {/* Said by a badge, not by a brighter name: the map puts this one in
                 focus, and the reader should see that from the list. */}
@@ -130,7 +125,7 @@ export function FileRow({
 
 type FileRowProps = {
   file: FileView;
-  label: FileLabel;
+  label: string;
   /** How many comments the reader has left open on this file. */
   comments: number;
   current: string | null;

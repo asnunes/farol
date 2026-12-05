@@ -59,8 +59,8 @@ describe("telling the files in the sidebar apart", () => {
       ]),
     );
 
-    expect(named("src/map/mod.rs").textContent).toContain("map");
-    expect(named("src/diff/mod.rs").textContent).toContain("diff");
+    expect(named("src/map/mod.rs").textContent).toBe("map/mod.rs");
+    expect(named("src/diff/mod.rs").textContent).toBe("diff/mod.rs");
     expect(named("web/src/App.tsx").textContent).not.toContain("web");
   });
 
@@ -72,8 +72,8 @@ describe("telling the files in the sidebar apart", () => {
       ]),
     );
 
-    expect(named("src/map/domain/mod.rs").textContent).toContain("map/domain");
-    expect(named("src/diff/domain/mod.rs").textContent).toContain("diff/domain");
+    expect(named("src/map/domain/mod.rs").textContent).toBe("map/domain/mod.rs");
+    expect(named("src/diff/domain/mod.rs").textContent).toBe("diff/domain/mod.rs");
   });
 
   it("keeps why a file is in focus, next to its path", async () => {
