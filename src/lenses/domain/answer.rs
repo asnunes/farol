@@ -54,6 +54,15 @@ impl LensAnswer {
         stable_hash(&self.text)
     }
 
+    /// A block check also accepts the current blobs. Rewriting the answer or
+    /// changing those files must invalidate a gesture from an older page.
+    pub fn read_version(&self, block_files: &[Covered]) -> String {
+        stable_hash(
+            &serde_json::to_string(&(&self.text, &self.citations, &self.open, block_files))
+                .expect("serializable lens content"),
+        )
+    }
+
     /// The content of each file the answer was written against, as a seen
     /// mark keeps it: path to blob.
     pub fn covered(&self) -> std::collections::BTreeMap<String, String> {

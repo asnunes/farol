@@ -133,7 +133,11 @@ impl FileDiffSource for GixSource {
             // the content that went away. Anchoring the mark to the old blob
             // keeps it stable, and refusing here left the file impossible to
             // tick off at all.
-            .or_else(|| self.base_blobs.get(path))
+            .or_else(|| {
+                self.base_blobs
+                    .get(path)
+                    .filter(|_| self.scope.contains(path))
+            })
             .map(Blob::hash)
             .ok_or_else(|| Error::from(self.scope.reject(path)))
     }

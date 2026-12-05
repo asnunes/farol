@@ -24,7 +24,7 @@ afterEach(() => {
 
 it("says a mark that did not take, and answers false instead of throwing", async () => {
   // Thrown, the failure went nowhere: the page only `void`s the call.
-  const review = reviewOf([]);
+  const review = reviewOf([block("core", ["a.rs"])]);
   vi.spyOn(api, "review").mockResolvedValue(review);
   vi.spyOn(api, "setViewed").mockRejectedValue(new Error("the store is unreadable"));
   const onError = vi.fn();
@@ -41,8 +41,8 @@ it("says a mark that did not take, and answers false instead of throwing", async
 });
 
 it("refreshes the GitHub read indicator when a local mark changes during the initial lookup", async () => {
-  vi.spyOn(api, "review").mockResolvedValue(reviewOf([]));
-  vi.spyOn(api, "setViewed").mockResolvedValue(reviewOf([]));
+  vi.spyOn(api, "review").mockResolvedValue(reviewOf([block("core", ["a.rs"])]));
+  vi.spyOn(api, "setViewed").mockResolvedValue(reviewOf([block("core", ["a.rs"])]));
   let finish!: (value: ReturnType<typeof pull>) => void;
   const github = vi.spyOn(api, "github")
     .mockReturnValueOnce(new Promise(resolve => { finish = resolve; }))
@@ -61,8 +61,8 @@ it("refreshes the GitHub read indicator when a local mark changes during the ini
 });
 
 it("keeps local read marks local when there is no remote", async () => {
-  vi.spyOn(api, "review").mockResolvedValue(reviewOf([]));
-  vi.spyOn(api, "setViewed").mockResolvedValue(reviewOf([]));
+  vi.spyOn(api, "review").mockResolvedValue(reviewOf([block("core", ["a.rs"])]));
+  vi.spyOn(api, "setViewed").mockResolvedValue(reviewOf([block("core", ["a.rs"])]));
   const github = vi.spyOn(api, "github").mockResolvedValue(pull({ connection: "no-remote" }));
   const onError = vi.fn();
   const { result } = renderHook(() => ({ review: useReview(onError), github: useGitHub(onError) }));
@@ -111,13 +111,13 @@ it("shows both marks immediately, ignores repeat gestures and only rolls back th
   await waitFor(() => expect(result.current.review?.viewedFiles).toBe(2));
   expect(result.current.review?.blocks[0].viewedFiles).toBe(2);
   expect(result.current.review?.firstUnread).toBeNull();
-  expect(save.mock.calls).toEqual([[a.path, true]]);
+  expect(save.mock.calls).toEqual([[a.path, true, a.contentVersion]]);
 
   await act(async () => first.reject(new Error("save refused")));
   await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
   expect(result.current.review?.firstUnread).toBe(a.path);
   expect(result.current.review?.blocks[0].files.map(f => f.viewed)).toEqual([false, true]);
-  expect(save.mock.calls).toEqual([[a.path, true], [b.path, true]]);
+  expect(save.mock.calls).toEqual([[a.path, true, a.contentVersion], [b.path, true, b.contentVersion]]);
   expect(onError).toHaveBeenCalledWith("save refused");
   await act(async () => second.resolve());
 });

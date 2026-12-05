@@ -66,6 +66,7 @@ export function file(over: Partial<FileView> = {}): FileView {
     additions: 1,
     deletions: 0,
     viewed: false,
+    contentVersion: "displayed-blob",
     directlyViewed: over.viewed === true && !over.covered,
     missingBlockLenses: null,
     note: null,
@@ -124,6 +125,7 @@ export function lens(over: Partial<LensView> = {}): LensView {
   return {
     id,
     key: `pr:${id}`,
+    contentVersion: "displayed-answer",
     title: id,
     state: "written",
     text: "x",

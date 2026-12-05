@@ -3,7 +3,7 @@
 use serde::Serialize;
 
 use crate::diff::domain::Side;
-use crate::lenses::application::{LensReading, Lensed};
+use crate::lenses::application::{LensReading, Lensed, covered_now};
 use crate::lenses::domain::{Freshness, LensTarget};
 use crate::map::application::ReviewSnapshot;
 use crate::shared::short;
@@ -32,6 +32,7 @@ pub struct LensView {
     pub seen: bool,
     /// Why the reader should see the file's code, when a file lens says so.
     pub open: Option<String>,
+    pub content_version: Option<String>,
 }
 
 /// How a lens stands with the review.
@@ -73,11 +74,16 @@ impl LensView {
                 target: None,
                 seen: false,
                 open: None,
+                content_version: None,
             };
         };
         let (state, changed) = match freshness {
             Freshness::Written => (LensState::Written, 0),
             Freshness::Outdated { changed } => (LensState::Outdated, changed),
+        };
+        let block_files = match on {
+            LensTarget::Block { .. } => covered_now(on, &snapshot.map, &snapshot.scope),
+            _ => Vec::new(),
         };
         Self {
             id: lensed.lens.id.to_string(),
@@ -100,8 +106,9 @@ impl LensView {
                 })
                 .collect(),
             target: Some(answer.target.clone()),
-            seen: snapshot.has_seen_answer(answer),
+            seen: snapshot.has_seen_answer(answer, &block_files),
             open: answer.open.clone(),
+            content_version: Some(answer.read_version(&block_files)),
         }
     }
 }

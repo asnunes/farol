@@ -35,12 +35,12 @@ export const api = {
   review: (signal?: AbortSignal) => fetch(sessionPath("/review"), { signal }).then(json<ReviewView>),
   file: (path: string, signal?: AbortSignal) =>
     fetch(sessionPath(`/file?path=${encodeURIComponent(path)}`), { signal }).then(json<FileDiff>),
-  setViewed: (path: string, viewed: boolean) =>
-    writeJson<ReviewView>(sessionPath("/viewed"), "POST", { path, viewed }),
+  setViewed: (path: string, viewed: boolean, contentVersion: string) =>
+    writeJson<ReviewView>(sessionPath("/viewed"), "POST", { path, viewed, contentVersion }),
   closeReview: (id?: string) => send(sessionPath("", id), "DELETE"),
   /** Mark a lens as seen, or take the mark back; it is pinned to the answer. */
-  seeLens: (lens: string, target: LensTarget, seen: boolean) =>
-    writeJson<ReviewView>(sessionPath("/lenses/seen"), "POST", { lens, target, seen }),
+  seeLens: (lens: string, target: LensTarget, seen: boolean, contentVersion: string) =>
+    writeJson<ReviewView>(sessionPath("/lenses/seen"), "POST", { lens, target, seen, contentVersion }),
 
   /** A stretch of the file the diff did not print, for a reader opening a gap. */
   lines: (path: string, from: number, to: number) =>
@@ -255,7 +255,10 @@ function batch<T>(url: string, changes: unknown[]) {
   return writeJson<BatchResult<T>>(url, "PUT", changes);
 }
 
+export class ReadContentChanged extends Error {}
+
 async function json<T>(res: Response): Promise<T> {
+  if (res.status === 409) throw new ReadContentChanged(await res.text());
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }

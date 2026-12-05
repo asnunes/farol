@@ -13,7 +13,8 @@ impl UnmarkViewed {
         Self { store }
     }
 
-    pub fn execute(&self, path: &str) -> Result<Progress> {
+    pub fn execute(&self, path: &str, displayed: &str) -> Result<Progress> {
+        self.store.require_displayed(path, displayed)?;
         let mut progress = self.store.load()?;
         progress.unmark(path);
         self.store.save(&progress)?;
@@ -33,13 +34,15 @@ mod tests {
     fn unmarking_takes_the_tick_off_and_leaves_the_others_alone() {
         let (store, repo) = store_over(FakeDiffSource::with_paths(&["a.rs", "b.rs"]));
         MarkViewed::new(store.clone())
-            .execute("a.rs", "abc")
+            .execute("a.rs", "hash-of-a.rs", "abc")
             .unwrap();
         MarkViewed::new(store.clone())
-            .execute("b.rs", "abc")
+            .execute("b.rs", "hash-of-b.rs", "abc")
             .unwrap();
 
-        let progress = UnmarkViewed::new(store).execute("a.rs").unwrap();
+        let progress = UnmarkViewed::new(store)
+            .execute("a.rs", "hash-of-a.rs")
+            .unwrap();
 
         assert!(!progress.is_current("a.rs", "hash-of-a.rs"));
         assert!(progress.is_current("b.rs", "hash-of-b.rs"));
@@ -52,6 +55,10 @@ mod tests {
         // harmless race into an error banner.
         let (store, _) = store_over(FakeDiffSource::with_paths(&["a.rs"]));
 
-        assert!(UnmarkViewed::new(store).execute("a.rs").is_ok());
+        assert!(
+            UnmarkViewed::new(store)
+                .execute("a.rs", "hash-of-a.rs")
+                .is_ok()
+        );
     }
 }

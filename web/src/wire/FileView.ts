@@ -26,4 +26,4 @@ lenses: Array<LensView>,
  * focus or a lens asks for it to be seen. The reader's time is what the
  * screen spends, and code nobody pointed at is not worth spending it on.
  */
-folded: boolean, directlyViewed: boolean, missingBlockLenses: Array<string> | null, };
+folded: boolean, directlyViewed: boolean, contentVersion: string, missingBlockLenses: Array<string> | null, };

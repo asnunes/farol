@@ -55,7 +55,9 @@ pub(super) async fn lines(
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub(super) struct ViewedBody {
+    content_version: String,
     path: String,
     viewed: bool,
 }
@@ -66,9 +68,13 @@ pub(super) async fn viewed(
 ) -> impl IntoResponse {
     away(move || {
         if body.viewed {
-            cases.mark_viewed.execute(&body.path, &now())?;
+            cases
+                .mark_viewed
+                .execute(&body.path, &body.content_version, &now())?;
         } else {
-            cases.unmark_viewed.execute(&body.path)?;
+            cases
+                .unmark_viewed
+                .execute(&body.path, &body.content_version)?;
         }
         reading(&cases)
     })

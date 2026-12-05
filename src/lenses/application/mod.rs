@@ -45,17 +45,11 @@ pub(crate) fn covered_now(target: &LensTarget, map: &ReviewMap, scope: &Scope) -
 }
 
 impl ReviewSnapshot {
-    pub(crate) fn has_seen_answer(&self, answer: &LensAnswer) -> bool {
+    pub(crate) fn has_seen_answer(&self, answer: &LensAnswer, block_files: &[Covered]) -> bool {
         let key = answer.seen_key();
         self.progress.has_seen(&key, &answer.fingerprint())
-            && match &answer.target {
-                LensTarget::Block { .. } => {
-                    let files = covered_now(&answer.target, &self.map, &self.scope);
-                    files
-                        .iter()
-                        .all(|f| self.progress.saw_file(&key, &f.path, &f.blob))
-                }
-                _ => true,
-            }
+            && block_files
+                .iter()
+                .all(|file| self.progress.saw_file(&key, &file.path, &file.blob))
     }
 }
