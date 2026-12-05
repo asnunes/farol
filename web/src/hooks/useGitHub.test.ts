@@ -38,21 +38,44 @@ describe("the pull request's state", () => {
     expect(github).toHaveBeenCalledTimes(2);
   });
 
-  it("refreshes the read indicator after syncing to GitHub", async () => {
-    const ready = view("ready");
-    vi.spyOn(api, "github")
-      .mockResolvedValueOnce({ ...ready, readsSynced: false })
-      .mockResolvedValue({ ...ready, readsSynced: true });
-    const synced = { number: 7, marked: 38, unmarked: 0 };
-    vi.spyOn(api, "syncRead").mockResolvedValue(synced);
+  it("shows a confirmed sync immediately without another lookup, even when no marks changed", async () => {
+    const ready = { ...view("ready"), readsSynced: false };
+    const github = vi.spyOn(api, "github").mockResolvedValue(ready);
+    const synced = { number: 7, marked: 0, unmarked: 0 };
+    let confirm!: () => void;
+    vi.spyOn(api, "syncRead").mockImplementation(() => new Promise(resolve => {
+      confirm = () => resolve(synced);
+    }));
     const { result } = renderHook(() => useGitHub(onError));
-    await waitFor(() => expect(result.current.pull?.readsSynced).toBe(false));
+    await waitFor(() => expect(result.current.pull).toEqual(ready));
 
-    await act(async () => {
-      expect(await result.current.syncRead()).toEqual(synced);
+    let request!: ReturnType<typeof result.current.syncRead>;
+    act(() => { request = result.current.syncRead(); });
+    await waitFor(() => expect(result.current.syncing).toBe(true));
+    expect(result.current.pull?.readsSynced).toBe(false);
+    await act(async () => { confirm(); expect(await request).toEqual(synced); });
+
+    await waitFor(() => {
+      expect(result.current.syncing).toBe(false);
+      expect(result.current.pull).toEqual({ ...ready, readsSynced: true });
     });
+    expect(github).toHaveBeenCalledTimes(1);
+  });
 
+  it("keeps a late lookup from reverting a successful sync", async () => {
+    const ready = { ...view("ready"), readsSynced: false };
+    let finish!: () => void;
+    const github = vi.spyOn(api, "github").mockResolvedValueOnce(ready)
+      .mockImplementationOnce(() => new Promise(resolve => { finish = () => resolve(ready); }));
+    vi.spyOn(api, "syncRead").mockResolvedValue({ number: 7, marked: 2, unmarked: 1 });
+    const { result } = renderHook(() => useGitHub(onError));
+    await waitFor(() => expect(result.current.pull).toEqual(ready));
+    act(() => { void result.current.reload(); });
+    await waitFor(() => expect(github).toHaveBeenCalledTimes(2));
+
+    await act(async () => { await result.current.syncRead(); finish(); });
     await waitFor(() => expect(result.current.pull?.readsSynced).toBe(true));
+    expect(github).toHaveBeenCalledTimes(2);
   });
 
   it("keeps asking after a push until the pull request shows the pushed commit", async () => {
