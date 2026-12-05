@@ -33,7 +33,10 @@ function review(over: Partial<ReviewView> = {}): ReviewView {
  * page a review no server would ever send. */
 function markViewed(review: ReviewView, path: string, viewed: boolean) {
   for (const file of review.blocks.flatMap((b) => b.files)) {
-    if (file.path === path) file.viewed = viewed;
+    if (file.path === path) {
+      file.directlyViewed = viewed;
+      file.viewed = viewed || file.covered;
+    }
   }
   for (const block of review.blocks) {
     block.viewedFiles = block.files.filter((f) => f.viewed).length;
@@ -953,6 +956,47 @@ describe("open and closed", () => {
     await act(async () => { finish(); });
     expect(reading()).toContain("c.rs");
     expect(scrolls.at(-1)).toContain("second");
+  });
+
+  it.each(["pane", "keyboard", "sidebar"])("marks all twelve covered files before the %s gesture is confirmed", async source => {
+    const summary = lens({ id: "summary", title: "Summary", key: "block:core:summary", target: { kind: "block", slug: "core" } });
+    const paths = Array.from({ length: 12 }, (_, i) => fileView({ path: `file-${i}.rs`, missingBlockLenses: ["summary"], folded: true }));
+    const state = reviewOf([block("core", paths, { lenses: [summary] }), block("next", ["remaining.rs"])]);
+    serve({ review: state });
+    let reject!: (error: Error) => void;
+    const save = vi.spyOn(api, "seeLens").mockImplementation(() => new Promise((_, no) => { reject = no; }));
+    const markFile = vi.spyOn(api, "setViewed");
+    render(<App />);
+    await waitForReading("file-0.rs");
+
+    if (source === "sidebar") {
+      fireEvent.click(screen.getByRole("button", { name: "file-0.rs" }));
+      await waitFor(() => expect(section("file-0.rs").querySelector(".diff")).toBeTruthy());
+      fireEvent.click(screen.getByRole("button", { name: "Mark as seen: Summary" }));
+    } else if (source === "keyboard") {
+      fireEvent.click(screen.getByRole("button", { name: "Summary" }));
+      fireEvent.keyDown(window, { key: ";" });
+    } else {
+      fireEvent.click(screen.getByRole("checkbox", { name: "Mark Summary as seen" }));
+    }
+    await waitFor(() => expect(paths.every(file => section(file.path).dataset.done === "true")).toBe(true));
+    expect(screen.getByRole("progressbar", { name: "12 of 13 read" })).toBeTruthy();
+    expect(section("remaining.rs").dataset.done).toBeUndefined();
+    if (source === "sidebar") {
+      expect(reading()).toBe("file-0.rs");
+      expect(section("file-0.rs").querySelector(".diff")).toBeTruthy();
+    } else {
+      await waitForScrollTo("next");
+      expect(reading()).toBe("remaining.rs");
+    }
+    expect(save).toHaveBeenCalledOnce();
+    expect(markFile).not.toHaveBeenCalled();
+    const position = reading();
+    await act(async () => reject(new Error("Mark refused")));
+    await waitFor(() => expect(paths.every(file => section(file.path).dataset.done !== "true")).toBe(true));
+    expect(screen.getByRole("progressbar", { name: "0 of 13 read" })).toBeTruthy();
+    expect(reading()).toBe(position);
+    if (source === "sidebar") expect(section("file-0.rs").querySelector(".diff")).toBeTruthy();
   });
 
   it("scrolls past a lens as soon as its check is clicked", async () => {

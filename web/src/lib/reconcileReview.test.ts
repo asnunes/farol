@@ -19,3 +19,13 @@ it("applies progress without marking an older version of a rewritten lens as see
   expect(result.review.lenses).toEqual([answer]);
   expect(result.review.viewedFiles).toBe(1);
 });
+
+it("holds back coverage predictions for a file still displayed under its former block", () => {
+  const moving = file({ path: "moving.rs", missingBlockLenses: ["summary"] });
+  const displayed = review([block("old", [moving])]);
+  const latest = review([block("new", [moving])]);
+  const result = reconcileReview(displayed, latest);
+  expect(result.updated).toBe(true);
+  expect(result.review.blocks[0].slug).toBe("old");
+  expect(result.review.blocks[0].files[0].missingBlockLenses).toBeNull();
+});

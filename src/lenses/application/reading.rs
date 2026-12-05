@@ -61,20 +61,35 @@ impl LensReading {
     /// the block, and unreading the whole block for it was what made a small
     /// commit on a big branch take back almost everything read.
     pub fn covers(&self, map: &ReviewMap, progress: &Progress, change: &FileChange) -> bool {
+        self.missing_block_lenses(map, progress, change)
+            .is_some_and(|missing| missing.is_empty())
+    }
+
+    /// None means block marks cannot cover this file. Otherwise each missing
+    /// lens must cover the current blob before the file's own tick is optional.
+    pub fn missing_block_lenses(
+        &self,
+        map: &ReviewMap,
+        progress: &Progress,
+        change: &FileChange,
+    ) -> Option<Vec<String>> {
         let path = change.path.as_str();
-        let Some(block) = map.block_of(path) else {
-            return false;
-        };
+        let block = map.block_of(path)?;
         if block.file(path).is_some_and(|f| f.focus.is_some()) || !self.for_file(path).is_empty() {
-            return false;
+            return None;
         }
         let lenses = self.for_block(&block.slug);
-        !lenses.is_empty()
-            && lenses.iter().all(|l| {
-                l.answer.is_some_and(|(answer, _)| {
-                    progress.saw_file(&answer.seen_key(), path, &change.content_hash)
-                })
-            })
+        if lenses.is_empty() {
+            return None;
+        }
+        let mut missing = Vec::new();
+        for lens in lenses {
+            let (answer, _) = lens.answer?;
+            if !progress.saw_file(&answer.seen_key(), path, &change.content_hash) {
+                missing.push(lens.lens.id.to_string());
+            }
+        }
+        Some(missing)
     }
 
     /// Whether the reader has read a file: ticked and still the same file, or
@@ -228,11 +243,15 @@ mod tests {
 
         assert!(reading.covers(&map, &progress, &at("plain.rs", "blob")));
         assert!(
-            !reading.covers(&map, &progress, &at("tested.rs", "blob")),
+            reading
+                .missing_block_lenses(&map, &progress, &at("tested.rs", "blob"))
+                .is_none(),
             "a file with a lens of its own is read by its own tick"
         );
         assert!(
-            !reading.covers(&map, &progress, &at("dense.rs", "blob")),
+            reading
+                .missing_block_lenses(&map, &progress, &at("dense.rs", "blob"))
+                .is_none(),
             "a file in focus is read by its own tick"
         );
     }

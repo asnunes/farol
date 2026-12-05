@@ -163,6 +163,54 @@ it("applies lens coverage from the write and reconciles a competing progress eve
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+it("unmarks only files that depended on the lens and restores their counts on refusal", async () => {
+  const summary = lens({ id: "summary", key: "block:core:summary", target: { kind: "block", slug: "core" }, seen: true });
+  const files = [
+    file({ path: "manual", viewed: true, directlyViewed: true, covered: true, missingBlockLenses: [] }),
+    file({ path: "by-lens", viewed: true, directlyViewed: false, covered: true, missingBlockLenses: [] }),
+    file({ path: "focus", focus: "Read the code" }),
+    file({ path: "own", lenses: [lens()] }),
+  ];
+  const initial = reviewOf([block("core", files, { lenses: [summary] })]);
+  vi.spyOn(api, "review").mockResolvedValue(initial);
+  const save = deferredSave();
+  vi.spyOn(api, "seeLens").mockReturnValue(save.promise.then(() => initial));
+  const { result } = renderHook(() => useReview());
+  await waitFor(() => expect(result.current.review).toEqual(initial));
+  act(() => { void result.current.toggleSeen(summary, false); });
+  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
+  expect(result.current.review?.blocks[0].viewedFiles).toBe(1);
+  expect(result.current.review?.blocks[0].files.map(f => f.viewed)).toEqual([true, false, false, false]);
+  expect(result.current.review?.blocks[0].files.every(f => !f.covered)).toBe(true);
+  expect(result.current.review?.firstUnread).toBe("by-lens");
+  await act(async () => save.reject(new Error("Save refused")));
+  await waitFor(() => expect(result.current.review).toEqual(initial));
+});
+
+it("combines two pending block lenses and rolls back only the refused one", async () => {
+  const target = { kind: "block" as const, slug: "core" };
+  const summary = lens({ id: "summary", key: "block:core:summary", target });
+  const risk = lens({ id: "risk", key: "block:core:risk", target });
+  const files = [file({ path: "both", missingBlockLenses: ["summary", "risk"] }), file({ path: "focus" })];
+  const initial = reviewOf([block("core", files, { lenses: [summary, risk] })]);
+  const afterRisk = reviewOf([block("core", [{ ...files[0], missingBlockLenses: ["summary"] }, files[1]], { lenses: [summary, { ...risk, seen: true }] })]);
+  vi.spyOn(api, "review").mockResolvedValue(initial);
+  const first = deferredSave(), second = deferredSave();
+  const save = vi.spyOn(api, "seeLens").mockReturnValueOnce(first.promise.then(() => initial)).mockReturnValueOnce(second.promise.then(() => afterRisk));
+  const { result } = renderHook(() => useReview());
+  await waitFor(() => expect(result.current.review).toEqual(initial));
+  act(() => { void result.current.toggleSeen(summary, true); });
+  await waitFor(() => expect(result.current.review?.blocks[0].files[0].missingBlockLenses).toEqual(["risk"]));
+  expect(result.current.review?.viewedFiles).toBe(0);
+  act(() => { void result.current.toggleSeen(risk, true); });
+  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(result.current.review?.firstUnread).toBe("focus");
+  await act(async () => first.reject(new Error("Save refused")));
+  await waitFor(() => expect(result.current.review).toEqual(afterRisk));
+  await act(async () => second.resolve());
+});
+
 function deferredSave() {
   let resolve!: () => void;
   let reject!: (reason: Error) => void;

@@ -48,7 +48,7 @@ export function useReview(onError: (message: string) => void = () => {}, keepOpe
     const file = readingOrder(review).find(row => row.path === current);
     if (file) {
       const saved = readingOrder(next).find(row => row.path === current);
-      if (saved && saved.viewed !== file.viewed) keepOpen.file(file);
+      if (saved && saved.directlyViewed !== file.directlyViewed) keepOpen.file(file);
       return;
     }
     const lens = lensAt(review, current)?.lens;

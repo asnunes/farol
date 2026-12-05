@@ -11,16 +11,23 @@ export function reconcileReview(displayed: ReviewView, latest: ReviewView) {
   }
 
   const latestBlocks = new Map(latest.blocks.map(block => [block.slug, block]));
-  const files = new Map(latest.blocks.flatMap(block => block.files.map(file => [file.path, file] as const)));
+  const files = new Map(latest.blocks.flatMap(block => block.files.map(file => [file.path, { file, slug: block.slug }] as const)));
   const blocks = displayed.blocks.map(block => {
-    const rows = block.files.map(file => {
-      const saved = files.get(file.path);
-      return saved ? {
-        ...file, viewed: saved.viewed, covered: saved.covered,
-        lenses: reconcileLenses(file.lenses, saved.lenses),
-      } : file;
-    });
     const latestBlock = latestBlocks.get(block.slug);
+    const sameLenses = latestBlock?.lenses.length === block.lenses.length
+      && block.lenses.every((lens, i) => lens.key === latestBlock.lenses[i].key);
+    const rows = block.files.map(file => {
+      const entry = files.get(file.path);
+      if (!entry) return { ...file, missingBlockLenses: null };
+      const saved = entry.file;
+      return {
+        ...file, viewed: saved.viewed, covered: saved.covered,
+        directlyViewed: saved.directlyViewed,
+        // A map waiting for approval can still show a file under its old block.
+        missingBlockLenses: entry.slug === block.slug && sameLenses ? saved.missingBlockLenses : null,
+        lenses: reconcileLenses(file.lenses, saved.lenses),
+      };
+    });
     return {
       ...block, files: rows, viewedFiles: rows.filter(file => file.viewed).length,
       lenses: reconcileLenses(block.lenses, latestBlock?.lenses ?? []),

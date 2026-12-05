@@ -1,6 +1,6 @@
 import { useMutation, useMutationState, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useMemo } from "react";
-import { api, type LensView, type PullRequestView, type ReviewView, type LensTarget } from "@/api";
+import { api, type FileView, type LensView, type PullRequestView, type ReviewView, type LensTarget } from "@/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
 import { duringWrite } from "@/lib/watch";
@@ -33,17 +33,12 @@ export function useReadMarks(snapshot: ReviewView | undefined, generation: numbe
     }),
   });
 
-  const submit = useCallback(async (mark: ReadMark, onStart?: () => void) => {
+  const submit = useCallback(async (mark: ReadMark, onStart?: (next: ReviewView) => void) => {
     // Consult the mutation cache directly so two gestures in one render see each other.
-    const alreadyPending = client.isMutating({
-      mutationKey,
-      predicate: mutation => {
-        const other = mutation.state.variables as ReadMark;
-        return other.kind === mark.kind && other.key === mark.key;
-      },
-    });
-    if (alreadyPending) return false;
-    onStart?.();
+    const active = client.getMutationCache().findAll({ mutationKey, status: "pending" })
+      .map(mutation => mutation.state.variables as ReadMark);
+    if (active.some(other => other.kind === mark.kind && other.key === mark.key)) return false;
+    if (snapshot && onStart) onStart(withMark(active.reduce(withMark, snapshot), mark));
     try {
       await mutateAsync(mark);
       return true;
@@ -51,11 +46,11 @@ export function useReadMarks(snapshot: ReviewView | undefined, generation: numbe
       onError(said(error));
       return false;
     }
-  }, [client, mutateAsync, onError]);
+  }, [client, mutateAsync, onError, snapshot]);
 
-  const toggleViewed = useCallback((path: string, viewed: boolean, onStart?: () => void) =>
+  const toggleViewed = useCallback((path: string, viewed: boolean, onStart?: (next: ReviewView) => void) =>
     submit({ kind: "file", key: path, read: viewed }, onStart), [submit]);
-  const toggleSeen = useCallback(async (lens: LensView, seen: boolean, onStart?: () => void) => {
+  const toggleSeen = useCallback(async (lens: LensView, seen: boolean, onStart?: (next: ReviewView) => void) => {
     const target = lens.target;
     if (!target) return false;
     return submit({ kind: "lens", key: lens.key, read: seen, id: lens.id, target }, onStart);
@@ -64,33 +59,44 @@ export function useReadMarks(snapshot: ReviewView | undefined, generation: numbe
   return { review, toggleViewed, toggleSeen };
 }
 
-// Only project the explicit gesture. The next server snapshot supplies any coverage derived from lenses.
 function withMark(review: ReviewView, mark: ReadMark): ReviewView {
-  if (mark.kind === "lens") {
-    const update = (lens: LensView) => lens.key === mark.key ? { ...lens, seen: mark.read } : lens;
-    return {
-      ...review,
-      lenses: review.lenses.map(update),
-      blocks: review.blocks.map(block => ({
-        ...block, lenses: block.lenses.map(update),
-        files: block.files.map(file => ({ ...file, lenses: file.lenses.map(update) })),
-      })),
-    };
-  }
-
-  let change = 0;
+  const updateLens = (lens: LensView) =>
+    mark.kind === "lens" && lens.key === mark.key ? { ...lens, seen: mark.read } : lens;
   const blocks = review.blocks.map(block => {
-    const file = block.files.find(file => file.path === mark.key);
-    if (!file || file.covered || file.viewed === mark.read) return block;
-    change = mark.read ? 1 : -1;
-    return {
-      ...block, viewedFiles: block.viewedFiles + change,
-      files: block.files.map(current => current === file ? { ...file, viewed: mark.read } : current),
-    };
+    const markingBlock = mark.kind === "lens" && mark.target.kind === "block" && mark.target.slug === block.slug;
+    if (markingBlock && !block.lenses.some(lens => lens.key === mark.key && lens.target)) return block;
+    const files = block.files.map(file => {
+      if (mark.kind === "file") {
+        return mark.key === file.path
+          ? { ...file, directlyViewed: mark.read, viewed: mark.read || file.covered }
+          : file;
+      }
+      if (markingBlock) {
+        return withBlockLens(file, mark.id, mark.read);
+      }
+      if (mark.target.kind === "file" && mark.target.path === file.path) {
+        return { ...file, lenses: file.lenses.map(updateLens) };
+      }
+      return file;
+    });
+    return { ...block, lenses: block.lenses.map(updateLens), files, viewedFiles: files.filter(file => file.viewed).length };
   });
-  if (!change) return review;
-  const firstUnread = blocks.flatMap(block => block.files).find(file => !file.viewed)?.path ?? null;
-  return { ...review, blocks, viewedFiles: review.viewedFiles + change, firstUnread };
+  const files = blocks.flatMap(block => block.files);
+  return {
+    ...review, blocks, lenses: review.lenses.map(updateLens),
+    viewedFiles: blocks.reduce((count, block) => count + block.viewedFiles, 0),
+    firstUnread: files.find(file => !file.viewed)?.path ?? null,
+  };
+}
+
+function withBlockLens(file: FileView, id: string, seen: boolean): FileView {
+  const missing = file.missingBlockLenses;
+  if (missing === null) return file;
+  const alreadySeen = !missing.includes(id);
+  if (seen === alreadySeen) return file;
+  const missingBlockLenses = seen ? missing.filter(other => other !== id) : [...missing, id];
+  const covered = missingBlockLenses.length === 0;
+  return { ...file, missingBlockLenses, covered, viewed: file.directlyViewed || covered };
 }
 
 type ReadMark =
