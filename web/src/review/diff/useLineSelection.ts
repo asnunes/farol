@@ -114,7 +114,8 @@ export function useLineSelection(): LineSelection {
       },
       [hold],
     ),
-    close: useCallback(() => setComposing(null), []),
+    // Each opening has its own span object, even when the reader picks the same lines again.
+    close: useCallback(() => setComposing(current => current === composing ? null : current), [composing]),
   };
 }
 

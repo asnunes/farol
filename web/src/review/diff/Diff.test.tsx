@@ -270,6 +270,26 @@ describe("commenting on the diff", () => {
     expect(screen.queryByLabelText("Thread on line 2")).toBeNull();
   });
 
+  it("preserves the draft on another line when an earlier save finishes", async () => {
+    const actions = noComments();
+    let confirm!: () => void;
+    actions.add = () => new Promise(resolve => { confirm = () => resolve(true); });
+    draw([], actions);
+
+    fireEvent.click(screen.getByLabelText("Comment on new line 2"));
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "First question" } });
+    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(screen.getByLabelText("Comment on new line 1"));
+    const draft = screen.getByRole<HTMLTextAreaElement>("textbox");
+    fireEvent.change(draft, { target: { value: "Second question" } });
+
+    await act(async () => confirm());
+
+    expect(screen.getByRole("textbox")).toBe(draft);
+    expect(draft.value).toBe("Second question");
+  });
+
   it("sends what was written, against the lines it was written about", () => {
     const actions = noComments();
     draw([], actions);
