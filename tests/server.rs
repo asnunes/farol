@@ -114,6 +114,18 @@ impl Serving {
         serde_json::from_str(&self.get(path)).expect("the body should be json")
     }
 
+    fn file_mark(&self, path: &str, viewed: bool) -> String {
+        let review = self.json("/api/review");
+        let file = review["blocks"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|block| block["files"].as_array().unwrap())
+            .find(|file| file["path"] == path)
+            .unwrap();
+        serde_json::json!({"path": path, "viewed": viewed, "contentVersion": file["contentVersion"]}).to_string()
+    }
+
     /// The comments on one file, which is the only cut the page ever asks for
     /// and therefore the shape they go out in.
     fn comments_on(&self, path: &str) -> Vec<Value> {
@@ -419,7 +431,7 @@ fn the_local_page_and_cli_can_still_read_and_update_the_review() {
             s.probe_headers(
                 "POST",
                 "/api/viewed",
-                Some(r#"{"path":"src/a.rs","viewed":true}"#),
+                Some(&s.file_mark("src/a.rs", true)),
                 &headers
             )
             .0,
@@ -647,11 +659,7 @@ fn marking_a_file_read_survives_a_reload() {
     let s = Serving::new();
     assert_eq!(s.json("/api/review")["viewedFiles"], 0);
 
-    let (status, body) = s.probe(
-        "POST",
-        "/api/viewed",
-        Some(r#"{"path":"src/a.rs","viewed":true}"#),
-    );
+    let (status, body) = s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", true)));
     assert_eq!(status, 200);
 
     let review = s.json("/api/review");
@@ -669,11 +677,7 @@ fn marking_a_file_read_is_written_to_the_git_dir() {
     // It has to outlive the process, or every restart would start the review
     // over.
     let s = Serving::new();
-    s.probe(
-        "POST",
-        "/api/viewed",
-        Some(r#"{"path":"src/a.rs","viewed":true}"#),
-    );
+    s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", true)));
 
     let state = s.repo.path().join(".git/farol/feature-x/state.json");
     let raw = std::fs::read_to_string(&state)
@@ -683,19 +687,71 @@ fn marking_a_file_read_is_written_to_the_git_dir() {
 }
 
 #[test]
+fn a_stale_file_check_cannot_mark_or_unmark_the_replacement_blob() {
+    let s = Serving::new();
+    let old_mark = s.file_mark("src/a.rs", true);
+    let old_unmark = s.file_mark("src/a.rs", false);
+    let unchanged_neighbor = s.file_mark("src/b.rs", true);
+    s.repo.write("src/a.rs", "Unseen replacement\n");
+    s.repo.commit("replace file contents");
+    s.repo.derive();
+
+    assert_eq!(s.probe("POST", "/api/viewed", Some(&old_mark)).0, 409);
+    assert_eq!(s.json("/api/review")["viewedFiles"], 0);
+    assert_eq!(
+        s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", true)))
+            .0,
+        200
+    );
+    assert_eq!(s.probe("POST", "/api/viewed", Some(&old_unmark)).0, 409);
+    assert_eq!(s.json("/api/review")["viewedFiles"], 1);
+    assert_eq!(
+        s.probe("POST", "/api/viewed", Some(&unchanged_neighbor)).0,
+        200,
+        "an unrelated commit does not invalidate the content the reviewer actually read"
+    );
+}
+
+#[test]
+fn an_old_summary_check_requires_the_displayed_answer_and_block_contents() {
+    let s = Serving::new();
+    let write = |text| {
+        s.repo.ok(&[
+            "lens", "write", "summary", "--block", "wiring", "--text", text,
+        ]);
+    };
+    let mark = || {
+        let lens = &s.json("/api/review")["blocks"][1]["lenses"][0];
+        serde_json::json!({"lens": lens["id"], "target": lens["target"], "contentVersion": lens["contentVersion"], "seen": true}).to_string()
+    };
+    write("First answer.");
+    let first = mark();
+    write("Rewritten on the same commit.");
+    let second = mark();
+    assert_eq!(s.probe("POST", "/api/lenses/seen", Some(&first)).0, 409);
+    assert_eq!(
+        s.json("/api/review")["blocks"][1]["lenses"][0]["seen"],
+        false
+    );
+    s.repo.write("src/b.rs", &numbered(30));
+    s.repo.commit("change a covered file");
+    s.repo.derive();
+    assert_eq!(s.probe("POST", "/api/lenses/seen", Some(&second)).0, 409);
+    assert_eq!(s.json("/api/review")["viewedFiles"], 0);
+    let (status, confirmed) = s.probe("POST", "/api/lenses/seen", Some(&mark()));
+    assert_eq!(status, 200);
+    assert_eq!(
+        serde_json::from_str::<Value>(&confirmed).unwrap()["blocks"][1]["lenses"][0]["seen"],
+        true
+    );
+}
+
+#[test]
 fn a_tick_can_be_taken_back() {
     let s = Serving::new();
-    s.probe(
-        "POST",
-        "/api/viewed",
-        Some(r#"{"path":"src/a.rs","viewed":true}"#),
-    );
+    s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", true)));
 
-    s.probe(
-        "POST",
-        "/api/viewed",
-        Some(r#"{"path":"src/a.rs","viewed":false}"#),
-    );
+    s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", false)));
 
     assert_eq!(s.json("/api/review")["viewedFiles"], 0);
 }
@@ -707,10 +763,10 @@ fn marking_a_path_outside_the_review_is_refused() {
     let (status, _) = s.probe(
         "POST",
         "/api/viewed",
-        Some(r#"{"path":"elsewhere.rs","viewed":true}"#),
+        Some(r#"{"path":"elsewhere.rs","viewed":true,"contentVersion":"obsolete"}"#),
     );
 
-    assert_eq!(status, 400);
+    assert_eq!(status, 409);
     assert_eq!(s.json("/api/review")["viewedFiles"], 0);
 }
 
@@ -1154,11 +1210,7 @@ fn an_address_the_page_routes_itself_is_answered_as_the_page() {
 fn a_running_review_follows_commits_and_then_the_new_map() {
     let s = Serving::new();
     let original = s.json("/api/review");
-    s.probe(
-        "POST",
-        "/api/viewed",
-        Some(r#"{"path":"src/a.rs","viewed":true}"#),
-    );
+    s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", true)));
     s.repo.write("src/a.rs", "new content\n");
     s.repo.write("src/later.rs", "new file\n");
     s.repo.git(&["add", "src/a.rs", "src/later.rs"]);
@@ -1411,12 +1463,8 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     let uri = format!("/api/sessions/{other_id}");
     assert_eq!(s.json(&format!("{uri}/review"))["branch"], "feature/linked");
     assert_eq!(
-        s.probe(
-            "POST",
-            "/api/viewed",
-            Some(r#"{"path":"src/a.rs","viewed":true}"#)
-        )
-        .0,
+        s.probe("POST", "/api/viewed", Some(&s.file_mark("src/a.rs", true)))
+            .0,
         200
     );
     assert_eq!(s.json(&format!("{uri}/review"))["viewedFiles"], 0);
@@ -2502,7 +2550,7 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
     let (status, body) = s.probe(
         "POST",
         "/api/lenses/seen",
-        Some(r#"{"lens":"overview","target":{"kind":"pr"},"seen":true}"#),
+        Some(&serde_json::json!({"lens":"overview","target":{"kind":"pr"},"seen":true, "contentVersion": review["lenses"][0]["contentVersion"]}).to_string()),
     );
     assert_eq!(status, 200, "{body}");
     assert_eq!(
@@ -2534,7 +2582,7 @@ fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
         let (status, body) = s.probe(
             "POST",
             "/api/lenses/seen",
-            Some(r#"{"lens":"summary","target":{"kind":"block","slug":"wiring"},"seen":true}"#),
+            Some(&serde_json::json!({"lens":"summary","target":{"kind":"block","slug":"wiring"},"seen":true, "contentVersion": s.json("/api/review")["blocks"][1]["lenses"][0]["contentVersion"]}).to_string()),
         );
         assert_eq!(status, 200, "{body}");
     };

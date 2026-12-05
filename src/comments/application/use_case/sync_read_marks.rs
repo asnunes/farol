@@ -78,7 +78,7 @@ mod tests {
             FakeDiffSource::with_paths(&["src/a.rs", "src/b.rs"]),
         );
         MarkViewed::new(world.progress.clone())
-            .execute("src/a.rs", "now")
+            .execute("src/a.rs", "hash-of-src/a.rs", "now")
             .unwrap();
 
         let synced = world.sync_read_marks().execute().unwrap();

@@ -169,6 +169,7 @@ pub struct FileView {
     pub folded: bool,
     // A manual tick survives taking back a block lens.
     pub directly_viewed: bool,
+    pub content_version: String,
     pub missing_block_lenses: Option<Vec<String>>,
 }
 
@@ -217,6 +218,7 @@ impl FileView {
             deletions: change.deletions,
             viewed: directly_viewed || covered,
             directly_viewed,
+            content_version: change.content_hash.clone(),
             missing_block_lenses,
             covered,
             note,

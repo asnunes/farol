@@ -101,7 +101,9 @@ mod tests {
         // would start over every refresh.
         let (review, progress, editor) = on(&["a.rs", "b.rs"]);
         editor.edit(|_| Ok::<_, MapError>(())).unwrap();
-        MarkViewed::new(progress).execute("a.rs", "now").unwrap();
+        MarkViewed::new(progress)
+            .execute("a.rs", "hash-of-a.rs", "now")
+            .unwrap();
 
         let snapshot = review.execute().unwrap();
 

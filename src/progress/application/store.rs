@@ -38,6 +38,15 @@ impl ProgressStore {
         self.repo.save(progress)
     }
 
+    pub(super) fn require_displayed(&self, path: &str, displayed: &str) -> Result<()> {
+        use crate::error::Error;
+        match self.content_hash(path) {
+            Ok(hash) if hash == displayed => Ok(()),
+            Ok(_) | Err(Error::Scope(_)) => Err(Error::ReadContentChanged),
+            Err(error) => Err(error),
+        }
+    }
+
     pub(super) fn content_hash(&self, path: &str) -> Result<String> {
         self.diffs.content_hash(path)
     }

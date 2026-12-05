@@ -22,6 +22,9 @@ pub type Result<T> = std::result::Result<T, Error>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    #[error("The displayed content has changed. Refresh the review before changing its read mark.")]
+    ReadContentChanged,
+
     // ---- the repository is not in a workable state ----------------------
     #[error("HEAD is detached — check out a branch first")]
     DetachedHead,

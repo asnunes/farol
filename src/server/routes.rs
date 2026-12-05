@@ -152,10 +152,13 @@ pub(super) async fn away<T: Send + 'static>(
     }
 }
 
-/// Every failure here is the caller asking for something that is not under
-/// review, which is a bad request rather than a broken server.
+/// A stale read mark can be offered again once the reader refreshes the review.
 pub(super) fn fail(e: Error) -> axum::response::Response {
-    (StatusCode::BAD_REQUEST, e.to_string()).into_response()
+    let status = match e {
+        Error::ReadContentChanged => StatusCode::CONFLICT,
+        _ => StatusCode::BAD_REQUEST,
+    };
+    (status, e.to_string()).into_response()
 }
 
 #[cfg(test)]

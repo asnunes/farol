@@ -1,9 +1,9 @@
 use std::sync::Arc;
 
 use crate::diff::application::ReviewScope;
-use crate::error::Result;
+use crate::error::{Error, Result};
 use crate::lenses::application::covered_now;
-use crate::lenses::domain::{LensAnswerRepository, LensError, LensId, LensTarget};
+use crate::lenses::domain::{LensAnswerRepository, LensId, LensTarget};
 use crate::map::application::MapVersions;
 use crate::progress::application::ProgressStore;
 
@@ -34,24 +34,38 @@ impl SeeLens {
         }
     }
 
-    pub fn execute(&self, id: &LensId, target: &LensTarget, seen: bool, at: &str) -> Result<()> {
+    pub fn execute(
+        &self,
+        id: &LensId,
+        target: &LensTarget,
+        seen: bool,
+        displayed: &str,
+        at: &str,
+    ) -> Result<()> {
         let answer = self
             .answers
             .find(id, target)?
-            .filter(|answer| &answer.target == target)
-            .ok_or_else(|| LensError::NothingToKeep { id: id.to_string() })?;
+            .filter(|answer| &answer.target == target && !answer.is_empty())
+            .ok_or(Error::ReadContentChanged)?;
+        let block_files = if let LensTarget::Block { slug } = target {
+            let map = self.versions.require_current()?;
+            if map.block(slug).is_none() {
+                return Err(Error::ReadContentChanged);
+            }
+            covered_now(target, &map, self.scope.get()?)
+        } else {
+            Vec::new()
+        };
+        if answer.read_version(&block_files) != displayed {
+            return Err(Error::ReadContentChanged);
+        }
         let mut progress = self.progress.load()?;
         if seen {
-            // A block tick accepts the files currently on screen, even before
-            // the author refreshes the answer for the new commit.
-            let covered = if matches!(target, LensTarget::Block { .. }) {
-                let map = self.versions.require_current()?;
-                covered_now(target, &map, self.scope.get()?)
-                    .into_iter()
-                    .map(|f| (f.path, f.blob))
-                    .collect()
-            } else {
-                answer.covered()
+            let covered = match target {
+                LensTarget::Block { .. } => {
+                    block_files.into_iter().map(|f| (f.path, f.blob)).collect()
+                }
+                _ => answer.covered(),
             };
             progress.see(&answer.seen_key(), &answer.fingerprint(), covered, at);
         } else {

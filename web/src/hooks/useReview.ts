@@ -33,7 +33,9 @@ export function useReview(onError: (message: string) => void = () => {}, keepOpe
   useEffect(() => {
     if (!reconciled.updated && snapshot) setDisplayed(snapshot);
   }, [snapshot, reconciled.updated]);
-  const { review, toggleViewed, toggleSeen } = useReadMarks(reconciled.review, generation, onError, next => beforeSnapshot.current(next));
+  const { review, toggleViewed, toggleSeen } = useReadMarks(
+    reconciled.review, generation, onError, next => beforeSnapshot.current(next), () => setStale("updated"),
+  );
   const current = useMemo(() => {
     if (!review) return null;
     const files = readingOrder(review);

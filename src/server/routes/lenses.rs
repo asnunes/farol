@@ -92,7 +92,9 @@ pub(super) async fn seen(
     };
     let at = super::review::now();
     away(move || {
-        cases.see_lens.execute(&id, &body.target, body.seen, &at)?;
+        cases
+            .see_lens
+            .execute(&id, &body.target, body.seen, &body.content_version, &at)?;
         super::review::reading(&cases)
     })
     .await
@@ -111,6 +113,8 @@ fn answer(outcome: Result<LensCatalog>) -> axum::response::Response {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SeenBody {
+    #[serde(rename = "contentVersion")]
+    content_version: String,
     lens: String,
     target: LensTarget,
     seen: bool,

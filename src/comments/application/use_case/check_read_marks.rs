@@ -58,7 +58,7 @@ mod tests {
         );
 
         MarkViewed::new(world.progress.clone())
-            .execute("src/a.rs", "now")
+            .execute("src/a.rs", "hash-of-src/a.rs", "now")
             .unwrap();
         assert!(
             !world.check_read_marks().execute().unwrap(),

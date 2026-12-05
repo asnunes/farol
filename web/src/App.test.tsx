@@ -115,7 +115,7 @@ function currentBlock(): string {
 
 /** Stand in for the backend: the component only ever talks to it over fetch. */
 function serve(state: { review: ReviewView }) {
-  const viewedCalls: Array<{ path: string; viewed: boolean }> = [];
+  const viewedCalls: Array<{ path: string; viewed: boolean; contentVersion: string }> = [];
 
   vi.stubGlobal(
     "fetch",
@@ -464,7 +464,7 @@ describe("marking read", () => {
 
     fireEvent.keyDown(window, { key: ";" });
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ path: "src/a.rs", viewed: true });
+    expect(calls[0]).toEqual({ path: "src/a.rs", viewed: true, contentVersion: "displayed-blob" });
   });
 
   it("Space marks the file read, the way ; does", async () => {
@@ -475,7 +475,7 @@ describe("marking read", () => {
     fireEvent.keyDown(window, { key: " " });
 
     await waitFor(() => expect(calls).toHaveLength(1));
-    expect(calls[0]).toEqual({ path: "src/a.rs", viewed: true });
+    expect(calls[0]).toEqual({ path: "src/a.rs", viewed: true, contentVersion: "displayed-blob" });
   });
 
   it("moves to the next unread file when the reader clicks the checkbox", async () => {
@@ -483,9 +483,9 @@ describe("marking read", () => {
     let confirm!: () => void;
     const pending = new Promise<void>((resolve) => { confirm = resolve; });
     const save = api.setViewed;
-    const mark = vi.spyOn(api, "setViewed").mockImplementation(async (path, viewed) => {
+    const mark = vi.spyOn(api, "setViewed").mockImplementation(async (path, viewed, contentVersion) => {
       await pending;
-      return save(path, viewed);
+      return save(path, viewed, contentVersion);
     });
     render(<App />);
     await waitForReading("a.rs");
@@ -621,6 +621,33 @@ describe("refreshing an open review", () => {
     fireEvent.click(screen.getByRole("button", { name: label }));
     await waitFor(() => expect(screen.queryByRole("button", { name: label })).toBeNull());
     expect(reads.mock.calls.length).toBeGreaterThan(before);
+  });
+
+  it("offers a refresh after a stale mark and waits for another click on the replacement", async () => {
+    const state = { review: review() };
+    serve(state);
+    const fetchReview = globalThis.fetch;
+    const versions: string[] = [];
+    vi.stubGlobal("fetch", async (url: RequestInfo | URL, init?: RequestInit) => {
+      if (String(url).endsWith("/viewed")) {
+        const { contentVersion } = JSON.parse(String(init?.body));
+        versions.push(contentVersion);
+        if (contentVersion !== "new-blob") return new Response("Refresh the review before marking.", { status: 409 });
+      }
+      return fetchReview(url, init);
+    });
+    render(<App />);
+    await waitForReading("a.rs");
+    state.review.blocks[0].files[0].contentVersion = "new-blob";
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    expect(await screen.findByText("Refresh the review before marking.")).toBeTruthy();
+    const refresh = await screen.findByRole("button", { name: "review updated" });
+    await screen.findByRole("button", { name: "Mark as read: src/a.rs" });
+    fireEvent.click(refresh);
+    await waitFor(() => expect(screen.queryByRole("button", { name: "review updated" })).toBeNull());
+    expect(versions).toEqual(["displayed-blob"]);
+    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    await waitFor(() => expect(versions).toEqual(["displayed-blob", "new-blob"]));
   });
 
   it("keeps refresh pending through a slow read and offers it again after a failure", async () => {
@@ -928,7 +955,7 @@ describe("open and closed", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
 
-    await waitFor(() => expect(calls).toEqual([{ path: "src/a.rs", viewed: true }]));
+    await waitFor(() => expect(calls).toEqual([{ path: "src/a.rs", viewed: true, contentVersion: "displayed-blob" }]));
     await waitFor(() => expect(screen.getByRole("button", { name: "Mark as unread: src/a.rs" })).toBeTruthy());
     expect(section("src/a.rs").querySelector(".diff")).toBeTruthy();
     expect(document.querySelector(".pane")?.getAttribute("data-current")).toBe("src/a.rs");

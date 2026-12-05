@@ -192,7 +192,7 @@ mod tests {
         // about the pull request. Only the ticks are about the commit read.
         let world = World::with(FakePublisher::ready_at("theirs"));
         MarkViewed::new(world.progress.clone())
-            .execute("src/a.rs", "now")
+            .execute("src/a.rs", "hash-of-src/a.rs", "now")
             .unwrap();
 
         let sent = world
@@ -210,7 +210,7 @@ mod tests {
     fn the_files_already_read_go_up_ticked_with_the_review() {
         let world = World::ready();
         MarkViewed::new(world.progress.clone())
-            .execute("src/a.rs", "now")
+            .execute("src/a.rs", "hash-of-src/a.rs", "now")
             .unwrap();
 
         let sent = world
@@ -226,7 +226,7 @@ mod tests {
     fn a_host_that_will_not_tick_does_not_undo_a_review_that_went() {
         let world = World::with(FakePublisher::ready_at("head").marking_fails("no permission"));
         MarkViewed::new(world.progress.clone())
-            .execute("src/a.rs", "now")
+            .execute("src/a.rs", "hash-of-src/a.rs", "now")
             .unwrap();
 
         let sent = world

@@ -35,4 +35,4 @@ seen: boolean,
 /**
  * Why the reader should see the file's code, when a file lens says so.
  */
-open: string | null, };
+open: string | null, contentVersion: string | null, };

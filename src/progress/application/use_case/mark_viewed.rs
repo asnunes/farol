@@ -14,10 +14,10 @@ impl MarkViewed {
         Self { store }
     }
 
-    pub fn execute(&self, path: &str, at: &str) -> Result<Progress> {
-        let hash = self.store.content_hash(path)?;
+    pub fn execute(&self, path: &str, displayed: &str, at: &str) -> Result<Progress> {
+        self.store.require_displayed(path, displayed)?;
         let mut progress = self.store.load()?;
-        progress.mark(path, hash, at);
+        progress.mark(path, displayed.to_owned(), at);
         self.store.save(&progress)?;
         Ok(progress)
     }
@@ -34,7 +34,9 @@ mod tests {
     fn marking_a_file_pins_it_to_the_content_it_had_when_it_was_read() {
         let (store, repo) = store_over(FakeDiffSource::with_paths(&["a.rs"]));
 
-        let progress = MarkViewed::new(store).execute("a.rs", "abc123").unwrap();
+        let progress = MarkViewed::new(store)
+            .execute("a.rs", "hash-of-a.rs", "abc123")
+            .unwrap();
 
         assert!(progress.is_current("a.rs", "hash-of-a.rs"));
         assert!(
@@ -48,7 +50,9 @@ mod tests {
         // The pin is the whole mechanism: the author pushes a fix, and the file
         // reopens by itself instead of staying struck through.
         let (store, _) = store_over(FakeDiffSource::with_paths(&["a.rs"]));
-        let progress = MarkViewed::new(store).execute("a.rs", "abc123").unwrap();
+        let progress = MarkViewed::new(store)
+            .execute("a.rs", "hash-of-a.rs", "abc123")
+            .unwrap();
 
         assert!(!progress.is_current("a.rs", "hash-after-the-fix"));
     }
@@ -59,7 +63,7 @@ mod tests {
 
         assert!(
             MarkViewed::new(store)
-                .execute("elsewhere.rs", "abc")
+                .execute("elsewhere.rs", "hash-of-elsewhere.rs", "abc")
                 .is_err()
         );
         assert!(repo.load().unwrap().viewed.is_empty());
