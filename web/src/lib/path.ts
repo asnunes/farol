@@ -8,7 +8,7 @@ export function splitPath(path: string): SplitPath {
 }
 
 /** What each path is called in a list that holds all of them: the file name
- * alone while it is unique, and the shortest tail of its directory once
+ * alone while it is unique, prefixed by just enough of its directory when
  * something else in the list shares the name.
  *
  * Computed over the whole list rather than per block, because two `mod.rs` in
@@ -22,12 +22,15 @@ export function fileLabels(paths: string[]): FileLabels {
     homonyms.set(name, group);
   }
 
-  const labels = new Map<string, FileLabel>();
+  const labels = new Map<string, string>();
   for (const [name, group] of homonyms) {
     const depth = separatingDepth(group);
-    for (const path of group) labels.set(path, { name, where: tail(path, depth) });
+    for (const path of group) {
+      const directory = tail(path, depth);
+      labels.set(path, directory ? `${directory}/${name}` : name);
+    }
   }
-  return (path) => labels.get(path) ?? { name: splitPath(path).name, where: "" };
+  return (path) => labels.get(path) ?? splitPath(path).name;
 }
 
 /** A path in two halves, for a header that greys the directory and keeps the
@@ -37,11 +40,7 @@ export type SplitPath = { dir: string; name: string };
 /** How the list names one of its paths. A lookup rather than a map so a caller
  * asking about a path that was not in the list gets the bare name instead of a
  * hole. */
-export type FileLabels = (path: string) => FileLabel;
-
-/** A path as the sidebar prints it: `where` is empty while the name stands on
- * its own, and holds just enough directory to separate it otherwise. */
-export type FileLabel = { name: string; where: string };
+export type FileLabels = (path: string) => string;
 
 /** The fewest trailing directory segments that give every path in the group a
  * tail of its own. One segment settles nearly everything; a deeper tree needs
