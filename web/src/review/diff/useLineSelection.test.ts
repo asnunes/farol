@@ -217,6 +217,19 @@ describe("picking the lines from the plus, without a mouse", () => {
     expect(result.current.composing).toEqual({ side: "new", from: 9, to: 9 });
   });
 
+  it("keeps a reopened editor on the same line when the previous editor closes", () => {
+    const { result } = renderHook(() => useLineSelection());
+    act(() => result.current.open("new", 3));
+    const closePrevious = result.current.close;
+    act(closePrevious);
+    act(() => result.current.open("new", 3));
+
+    act(closePrevious);
+    expect(result.current.composing).toEqual({ side: "new", from: 3, to: 3 });
+    act(result.current.close);
+    expect(result.current.composing).toBeNull();
+  });
+
   it("gives up a span that was reached and walked away from", () => {
     // Tabbing on leaves the rows lit otherwise, under a reader who is no
     // longer choosing anything.
