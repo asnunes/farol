@@ -19,8 +19,8 @@ export function useReviewDirectory() {
         return;
       }
       if (message.type === "nudge") {
-        const [id, kind] = JSON.parse(message.data);
-        if (id === identity.current) receiveNudge(kind);
+        const [id, kind, revision] = JSON.parse(message.data);
+        if (id === identity.current) receiveNudge(kind, revision);
         return;
       }
       const reviews: ReviewInfo[] = JSON.parse(message.data);

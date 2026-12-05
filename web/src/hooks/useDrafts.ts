@@ -1,3 +1,4 @@
+import { said } from "@/lib/utils";
 import { useState } from "react";
 
 /** What a section of Settings holds before its Save: a list of pending
@@ -6,7 +7,7 @@ import { useState } from "react";
  * One list rather than a collection per kind of change, so setting, undoing,
  * counting, discarding and saving are each written once, whatever the change
  * is. Undoing is always `unset`. */
-export function useDrafts<C extends Draft>(write: (change: C) => Promise<string | null>) {
+export function useDrafts<C extends Draft>(write: (changes: C[]) => Promise<Record<string, string>>) {
   const [changes, setChanges] = useState<C[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -27,15 +28,14 @@ export function useDrafts<C extends Draft>(write: (change: C) => Promise<string 
       setChanges([]);
       setErrors({});
     },
-    /** One change at a time, in the order they were made. What was kept
-     * leaves the list; what failed stays, with its reason. */
     save: async () => {
-      const failed: Record<string, string> = {};
-      for (const change of changes) {
-        const why = await write(change);
-        if (why) failed[change.key] = why;
+      let failed: Record<string, string>;
+      try {
+        failed = await write(changes);
+      } catch (error) {
+        failed = Object.fromEntries(changes.map(change => [change.key, said(error)]));
       }
-      setChanges((was) => was.filter((one) => one.key in failed));
+      setChanges(was => was.filter(change => !changes.includes(change) || change.key in failed));
       setErrors(failed);
     },
   };

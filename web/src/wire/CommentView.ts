@@ -28,4 +28,4 @@ replies: Array<ReplyView>, answerNotice?: string,
 /**
  * Set while an agent owes an answer, for the mark on the comment.
  */
-waiting: WaitingView | null, };
+waiting: WaitingView | null, revision: string, };

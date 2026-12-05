@@ -18,7 +18,7 @@ mod owner;
 
 #[derive(Clone)]
 pub(super) struct Catalog {
-    notices: broadcast::Sender<(String, String)>,
+    notices: broadcast::Sender<Notice>,
     commands: std::sync::mpsc::Sender<Command>,
     sessions: watch::Receiver<BTreeMap<String, LiveReview>>,
 }
@@ -67,7 +67,7 @@ impl Catalog {
             .map(|live| live.router.clone())
     }
 
-    pub fn subscribe(&self) -> broadcast::Receiver<(String, String)> {
+    pub fn subscribe(&self) -> broadcast::Receiver<Notice> {
         self.notices.subscribe()
     }
 
@@ -101,3 +101,5 @@ enum Command {
     Open(OpenRequest, oneshot::Sender<Result<ReviewInfo>>),
     Close(String, oneshot::Sender<Result<()>>),
 }
+
+pub(super) type Notice = (String, String, Option<super::revision::Revision>);

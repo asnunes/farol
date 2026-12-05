@@ -4,10 +4,10 @@ import { revalidate } from "@/lib/revalidate";
 import { useCallback, useEffect } from "react";
 import {
   api,
-  type ReviewMode,
+  type ReviewMode, type PullRequestView,
   type Verdict,
 } from "@/api";
-import { onNudge } from "@/lib/watch";
+import { duringWrite, onNudge } from "@/lib/watch";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { said } from "@/lib/utils";
 
@@ -34,8 +34,12 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
   }, [error, onError]);
   useEffect(() => {
     const off = (["head", "pull-request", "reconnected"] as const).map(kind => onNudge(kind, () => void invalidate()));
+    off.push(onNudge("mode", changes => {
+      const pull = client.getQueryData<PullRequestView>(queryKeys.github.at(generation));
+      if (!pull || !changes.length || changes.some(change => change.value !== pull.mode.revision)) void invalidate();
+    }));
     return () => off.forEach(stop => stop());
-  }, [invalidate]);
+  }, [client, generation, invalidate]);
 
   const sync = useMutation({
     mutationFn: api.syncRead,
@@ -46,7 +50,19 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     onSuccess: invalidate,
   });
 
-  const mode = useMutation({ mutationFn: api.chooseMode, onSettled: invalidate });
+  const mode = useMutation({
+    mutationFn: (value: ReviewMode) => duringWrite("mode", async () => {
+      const choice = await api.chooseMode(value);
+      const queryKey = queryKeys.github.at(generation);
+      const wasFetching = client.isFetching({ queryKey }) > 0;
+      await client.cancelQueries({ queryKey });
+      client.setQueryData<PullRequestView>(queryKey, current => current && ({
+        ...current, mode: choice, pendingOffered: choice.allowsPending && current.connection === "ready",
+      }));
+      if (wasFetching || !client.getQueryData(queryKey)) void invalidate();
+    }),
+    onError: () => { void invalidate(); },
+  });
   // Closing the confirmation triggers the reload, so it can still show the PR URL.
   const open = useMutation({
     mutationFn: ({ title, body }: PullDraft) => api.openPull(title, body),
@@ -81,6 +97,7 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     requestingDraft: draft.isPending,
     pushing: push.isPending,
     creating: open.isPending,
+    switchingMode: mode.isPending,
     chooseMode: async (value: ReviewMode) => { await report(mode.mutateAsync(value)); },
     openPull: (title: string, body: string) => report(open.mutateAsync({ title, body })),
     generatePullDraft: async (recipient?:Recipient) => (await report(draft.mutateAsync(recipient))) !== null,

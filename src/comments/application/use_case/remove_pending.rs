@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use crate::comments::application::Comments;
-use crate::comments::domain::{CommentError, PendingReview, RemoteState};
+use crate::comments::domain::{Comment, CommentError, PendingReview, RemoteState};
 use crate::error::Result;
 
 /// Take a pending comment back off the pull request. A thread pointing at it
@@ -25,7 +25,7 @@ impl RemovePending {
     /// thread would not remove it from the pull request.
     /// `id` is GitHub's id for the comment. A thread that points at it forgets
     /// it; one that was closed, or never existed, has nothing to forget.
-    pub fn execute(&self, id: &str) -> Result<()> {
+    pub fn execute(&self, id: &str) -> Result<Option<Comment>> {
         let state = self.publisher.remote(&[id.to_string()])?;
         if let Some(RemoteState::Published { .. }) = state.first().map(|remote| &remote.state) {
             return Err(CommentError::AlreadyPublished { id: id.into() }.into());
@@ -36,10 +36,9 @@ impl RemovePending {
             .every()?
             .into_iter()
             .find(|thread| thread.pending.as_ref().is_some_and(|p| p.id == id));
-        if let Some(thread) = pointing {
-            self.comments.clear_pending(&thread.id)?;
-        }
-        Ok(())
+        pointing
+            .map(|thread| self.comments.clear_pending(&thread.id))
+            .transpose()
     }
 }
 

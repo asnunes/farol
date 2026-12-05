@@ -17,7 +17,6 @@ const CONFIRM_FOR = 1500;
  * harness says that much. A failure goes to the page's alert, and Copy stays
  * beside this for whoever would rather paste it. */
 export function Send({ comment, agent, actions, pending }: SendProps) {
-  const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const labelFor = useRecipientLabel();
   const clearing = useRef<number | undefined>(undefined);
@@ -25,9 +24,7 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
   useEffect(() => () => window.clearTimeout(clearing.current), []);
 
   async function press(...to: [Recipient?]) {
-    setSending(true);
     const took = await actions.send(comment.id, ...to);
-    setSending(false);
     if (!took) return;
     setSent(labelFor(to[0], agent));
     window.clearTimeout(clearing.current);
@@ -43,7 +40,7 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
           className="sender max-w-44 bg-comment-ink text-surface hover:bg-comment-ink/90"
           aria-label={sent ? `Sent to ${sent}` : `Ask ${agent}`}
           title={`Ask ${agent}`}
-          loading={sending || pending}
+          loading={pending}
           loadingLabel="Sending…"
           onClick={() => void press()}
         >
@@ -59,7 +56,7 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
       {!agent && pending && <span role="status" className="text-xs text-comment-ink">Sending…</span>}
       <RecipientMenu
         label="Send"
-        disabled={sending || pending || !!sent}
+        disabled={pending || !!sent}
         standalone={!agent}
         onChoose={(to) => void press(to)}
       />

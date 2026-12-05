@@ -1,5 +1,5 @@
 import { Check, ChevronDown } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { LoadingButton } from "@/components/ui/loading-button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { PullRequestView, ReviewMode as Mode } from "@/api";
 
@@ -8,13 +8,15 @@ import type { PullRequestView, ReviewMode as Mode } from "@/api";
  * The reason is one hover away: a wrong guess is expected — a branch two
  * people share, a pull request opened on someone's behalf — and the reader
  * should see what it was based on before deciding it is wrong. */
-export function ReviewMode({ pull, onChoose }: ReviewModeProps) {
+export function ReviewMode({ pull, onChoose, switching }: ReviewModeProps) {
   const current = pull.mode.mode;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
+        <LoadingButton
+          loading={switching}
+          loadingLabel="Switching mode…"
           variant="ghost"
           size="xs"
           className="review-mode h-auto shrink-0 gap-1 px-1 font-mono text-xs font-normal text-ink-muted hover:text-ink"
@@ -22,7 +24,7 @@ export function ReviewMode({ pull, onChoose }: ReviewModeProps) {
         >
           Mode: <span className="font-semibold text-ink-soft">{NAMES[current]}</span>
           <ChevronDown className="size-3" aria-hidden="true" />
-        </Button>
+        </LoadingButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-72">
         {/* The mode in effect says why it is in effect; the other says what
@@ -31,7 +33,7 @@ export function ReviewMode({ pull, onChoose }: ReviewModeProps) {
         {(["self", "peer"] as const).map((mode) => (
           <DropdownMenuItem
             key={mode}
-            disabled={mode === current}
+            disabled={switching || mode === current}
             className="data-[disabled]:opacity-100"
             onSelect={() => void onChoose(mode)}
           >
@@ -63,5 +65,6 @@ const WHAT: Record<Mode, string> = {
 
 type ReviewModeProps = {
   pull: PullRequestView;
+  switching: boolean;
   onChoose: (mode: Mode) => Promise<void>;
 };

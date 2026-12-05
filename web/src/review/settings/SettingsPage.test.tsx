@@ -26,7 +26,7 @@ it("saves a switch as it is flipped, with no bar to press", async () => {
 });
 
 it("holds an edited instruction until the bar's Save, and Discard puts it back", async () => {
-  const save = vi.spyOn(api, "setSetting").mockResolvedValue(config("Only answer."));
+  const save = vi.spyOn(api, "saveInstructions").mockResolvedValue({ resource: config("Only answer."), errors: {} });
   show("instructions");
   const field = await screen.findByRole("textbox", { name: "Send or Ask" });
 
@@ -40,11 +40,11 @@ it("holds an edited instruction until the bar's Save, and Discard puts it back",
   fireEvent.change(field, { target: { value: "Only answer." } });
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() => expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull());
-  expect(save).toHaveBeenCalledWith("send_instruction", "Only answer.");
+  expect(save).toHaveBeenCalledWith([{ key: "send_instruction", value: "Only answer." }]);
 });
 
 it("restores a default as a draft, and sends it as a reset on Save", async () => {
-  const reset = vi.spyOn(api, "resetSetting").mockResolvedValue(config("The default."));
+  const reset = vi.spyOn(api, "saveInstructions").mockResolvedValue({ resource: config("The default."), errors: {} });
   show("instructions");
 
   fireEvent.click(await screen.findByRole("button", { name: "Reset to default" }));
@@ -52,11 +52,11 @@ it("restores a default as a draft, and sends it as a reset on Save", async () =>
   expect(reset).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(reset).toHaveBeenCalledWith("send_instruction"));
+  await waitFor(() => expect(reset).toHaveBeenCalledWith([{ key: "send_instruction", value: null }]));
 });
 
 it("keeps a draft the server refused, with the reason under it", async () => {
-  vi.spyOn(api, "setSetting").mockRejectedValue(new Error("Cannot write config"));
+  vi.spyOn(api, "saveInstructions").mockRejectedValue(new Error("Cannot write config"));
   show("instructions");
 
   fireEvent.change(await screen.findByRole("textbox"), { target: { value: "Only answer." } });
@@ -69,8 +69,9 @@ it("keeps a draft the server refused, with the reason under it", async () => {
 
 it("flips a lens at once, but holds its words, a new lens and a deletion for Save", async () => {
   const change = vi.spyOn(api, "saveLens").mockResolvedValue({ lenses: [overview] });
-  const add = vi.spyOn(api, "addLens").mockResolvedValue({ lenses: [overview] });
-  const remove = vi.spyOn(api, "deleteLens").mockResolvedValue({ lenses: [] });
+  const batch = vi.spyOn(api, "saveLensDrafts")
+    .mockResolvedValueOnce({ resource: { lenses: [overview] }, errors: { "new:1": "Invalid title" } })
+    .mockResolvedValue({ resource: { lenses: [overview] }, errors: {} });
   show("lenses");
 
   fireEvent.click(await screen.findByRole("switch", { name: "Overview is on" }));
@@ -84,13 +85,20 @@ it("flips a lens at once, but holds its words, a new lens and a deletion for Sav
   expect(screen.getByText("2 unsaved changes")).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(add).toHaveBeenCalledWith({ group: "file", title: "Migrations", prompt: "What each does." }));
-  expect(change).toHaveBeenCalledWith("overview", { title: "Summary", prompt: "Say it." });
+  expect(await screen.findByText("Invalid title")).toBeTruthy();
+  expect(batch.mock.calls).toEqual([[[
+    { key: "lens:overview", kind: "edit", id: "overview", title: "Summary", prompt: "Say it." },
+    { key: "new:1", kind: "add", group: "file", title: "Migrations", prompt: "What each does." },
+  ]]]);
+  expect(screen.getByText("1 unsaved change")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
+  await waitFor(() => expect(screen.queryByText("1 unsaved change")).toBeNull());
+  expect(batch.mock.calls[1][0].map(change => change.key)).toEqual(["new:1"]);
 
   fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  expect(remove, "a deletion waits for Save too").not.toHaveBeenCalled();
+  expect(batch).toHaveBeenCalledTimes(2);
   fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(remove).toHaveBeenCalledWith("overview"));
+  await waitFor(() => expect(batch).toHaveBeenLastCalledWith([{ key: "lens:overview", kind: "remove", id: "overview" }]));
 });
 
 it("asks before leaving with something unsaved", async () => {
@@ -134,7 +142,7 @@ it("configures a newly registered action directly with the efforts its model sup
       catalog:{diagnostic:null,models:[{providerDefault:false,id:"first",label:"First model",efforts:["high","low"]}]} }],
   };
   vi.spyOn(api, "agents").mockResolvedValue(view);
-  const save = vi.spyOn(api, "setAgentAction").mockResolvedValue(view);
+  const save = vi.spyOn(api, "saveAgentActions").mockResolvedValue({ resource: view, errors: {} });
   show("agents");
   fireEvent.click(await screen.findByRole("button", {name:/Configure Explain a block/}));
   const destination = await screen.findByLabelText("Default destination");
@@ -143,7 +151,7 @@ it("configures a newly registered action directly with the efforts its model sup
   fireEvent.change(screen.getByLabelText("Model"), {target:{value:"model:first"}});
   fireEvent.change(screen.getByLabelText("Effort"), {target:{value:"high"}});
   fireEvent.click(screen.getByRole("button", {name:"Save"}));
-  await waitFor(() => expect(save).toHaveBeenCalledWith("block.explain", {
+  await waitFor(() => expect(save).toHaveBeenCalledWith([{ key: "block.explain", target: {
     kind:"independent", provider:"work", options:{model:"first",effort:"high",manual:false},
-  }));
+  } }]));
 });

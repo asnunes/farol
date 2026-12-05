@@ -1,3 +1,4 @@
+use super::Notice;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use tokio::sync::{broadcast, watch};
@@ -10,7 +11,7 @@ use crate::review_sessions::presentation::ReviewInfo;
 use crate::server::{Prepare, ServerEntry, session::ReviewScopeInfo};
 
 pub(super) struct Owner {
-    notices: broadcast::Sender<(String, String)>,
+    notices: broadcast::Sender<Notice>,
     names: RegisterReviewNames,
     server: ServerEntry,
     prepare: Prepare,
@@ -26,7 +27,7 @@ impl Owner {
         server: ServerEntry,
         prepare: Prepare,
         publish: watch::Sender<BTreeMap<String, LiveReview>>,
-        notices: broadcast::Sender<(String, String)>,
+        notices: broadcast::Sender<Notice>,
         shutdown: Arc<tokio::sync::Notify>,
     ) -> std::sync::mpsc::Sender<Command> {
         let (commands, receive) = std::sync::mpsc::channel();

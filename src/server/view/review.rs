@@ -40,6 +40,7 @@ pub struct ReviewView {
     // Diffs cached for one comparison need a reader-approved refresh when either tree moves.
     pub base_sha: String,
     pub head_sha: String,
+    pub progress_revision: String,
 }
 
 impl ReviewView {
@@ -122,6 +123,9 @@ impl ReviewView {
             base: scope.base_ref.clone(),
             base_sha: scope.base_sha.clone(),
             head_sha: scope.head_sha.clone(),
+            progress_revision: crate::server::revision::fingerprint(
+                &serde_json::to_vec_pretty(progress).expect("serializable progress"),
+            ),
             generated_at: map.generated_at.clone(),
             commits_behind,
             blocks,

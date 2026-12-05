@@ -28,6 +28,9 @@ export function noComments(): CommentActions {
     generate: vi.fn().mockResolvedValue(true),
     addAsPending: vi.fn().mockResolvedValue(true),
     loaded: true,
+    composing: () => null,
+    replying: () => null,
+    pendingFor: () => undefined,
     isSending: () => false,
     isMinimized: () => false,
     toggleMinimized: vi.fn(),
@@ -40,7 +43,7 @@ export function comment(over: Partial<CommentView> & Partial<Omit<LinesAbout, "k
   const { path = "src/a.rs", side = "new", from = 1, to = 1, ...rest } = over;
   const lines = from === to ? `${from}` : `${from}-${to}`;
   return {
-    id: "18cb-3731",
+    id: "18cb-3731", revision: "v1",
     about: { kind: "lines", path, side, from, to },
     at: `${path}:${lines}${side === "old" ? " (old)" : ""}`,
     body: "Why this order?",
@@ -100,7 +103,7 @@ export function review(blocks: BlockView[], over: Partial<ReviewView> = {}): Rev
     base: "main",
     baseSha: "abc0000",
     headSha: "abc1234",
-    generatedAt: "abc1234",
+    generatedAt: "abc1234", progressRevision: "initial",
     commitsBehind: 0,
     blocks,
     unmapped: [],
@@ -144,7 +147,7 @@ export function pull(over: Partial<PullRequestView> = {}): PullRequestView {
     openAt: null,
     login: "gh auth login --hostname github.com",
     numbers: [],
-    mode: { mode: "self", reason: "no pull request to tell" },
+    mode: { mode: "self", reason: "no pull request to tell", allowsPending: false, revision: null },
     pendingOffered: false,
     readsSynced: null,
     pending: {},

@@ -13,7 +13,7 @@ use crate::lenses::domain::{LensGroup, LensId, LensTarget};
 use crate::map::domain::Slug;
 
 /// The file a thread is kept as.
-pub(super) fn render(comment: &Comment) -> String {
+pub(crate) fn render(comment: &Comment) -> String {
     let pending = match &comment.pending {
         Some(PendingRef {
             id,
@@ -225,7 +225,7 @@ fn conversation(body: &str) -> (String, Vec<Reply>) {
 /// key from an older farol, a line somebody was drafting, a blank one. Only the
 /// facts it needs can stop it — and when they do, what survived comes back so
 /// the reviewer is told in their own terms rather than in file names.
-pub(super) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Comment, Unreadable> {
+pub(crate) fn parse(id: &str, file: String, raw: &str) -> std::result::Result<Comment, Unreadable> {
     let unreadable = |why, about: Option<String>, body: &str| Unreadable {
         file: file.clone(),
         about,

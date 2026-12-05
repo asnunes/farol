@@ -142,7 +142,7 @@ function serve(state: { review: ReviewView }) {
         // page folds and counts from, so a stub that took the mark and forgot
         // it would leave the page answering to nothing.
         markViewed(state.review, body.path, body.viewed);
-        return new Response(null, { status: 204 });
+        return Response.json({ ...state.review, firstUnread: firstUnread(state.review) });
       }
       throw new Error(`unexpected request to ${url}`);
     }),
@@ -620,6 +620,42 @@ describe("refreshing an open review", () => {
     expect(reads.mock.calls.length).toBeGreaterThan(before);
   });
 
+  it("keeps refresh pending through a slow read and offers it again after a failure", async () => {
+    serve({ review: review() });
+    render(<App />);
+    await waitForReading("a.rs");
+    const announce = notifications();
+    announce();
+    let reject!: (error: Error) => void;
+    const read = vi.spyOn(api, "review").mockImplementationOnce(() => new Promise((_, fail) => { reject = fail; }));
+    const refresh = screen.getByRole("button", { name: /new map available/ });
+    fireEvent.click(refresh);
+    fireEvent.click(refresh);
+    const pending = await screen.findByRole("button", { name: "Refreshing…", busy: true });
+    fireEvent.click(pending);
+    expect(read).toHaveBeenCalledTimes(1);
+    await act(async () => reject(new Error("Cannot read the map")));
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: /new map available/ })).disabled).toBe(false);
+  });
+
+  it("holds the mode control until the selected mode is confirmed", async () => {
+    serve({ review: review() });
+    let finish!: () => void;
+    const change = vi.spyOn(api, "chooseMode").mockImplementation(() => new Promise(resolve => { finish = () => resolve({ mode: "peer", reason: "chosen", allowsPending: true, revision: "peer-v1" }); }));
+    const github = vi.spyOn(api, "github").mockResolvedValue(pull());
+    render(<App />);
+    const mode = await screen.findByRole("button", { name: /Mode: Self review/ });
+    fireEvent.keyDown(mode, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Peer review/ }));
+    const pending = await screen.findByRole<HTMLButtonElement>("button", { name: "Switching mode…", busy: true });
+    expect(pending.disabled).toBe(true);
+    fireEvent.click(pending);
+    expect(change).toHaveBeenCalledTimes(1);
+    await act(async () => finish());
+    expect((await screen.findByRole<HTMLButtonElement>("button", { name: /Mode: Peer review/ })).disabled).toBe(false);
+    expect(github).toHaveBeenCalledTimes(1);
+  });
+
   it("refreshes already loaded diffs and comments while keeping the selected file", async () => {
     const announce = notifications();
     serve({ review: review() });
@@ -899,11 +935,11 @@ describe("open and closed", () => {
     const state = review();
     serve({ review: state });
     let finish!: () => void;
-    vi.spyOn(api, "setViewed").mockImplementation((path, viewed) => new Promise<void>((resolve, reject) => {
+    vi.spyOn(api, "setViewed").mockImplementation((path, viewed) => new Promise<ReviewView>((resolve, reject) => {
       finish = () => {
         if (outcome === "refused") return reject(new Error("Could not save the mark"));
         markViewed(state, path, viewed);
-        resolve();
+        resolve({ ...state, firstUnread: firstUnread(state) });
       };
     }));
     render(<App />);
@@ -923,8 +959,8 @@ describe("open and closed", () => {
     const overview = lens();
     serve({ review: review({ lenses: [overview] }) });
     let finish!: () => void;
-    vi.spyOn(api, "seeLens").mockImplementation(() => new Promise<void>(resolve => {
-      finish = () => { overview.seen = true; resolve(); };
+    vi.spyOn(api, "seeLens").mockImplementation(() => new Promise<ReviewView>(resolve => {
+      finish = () => { resolve(review({ lenses: [{ ...overview, seen: true }] })); };
     }));
     render(<App />);
     const check = await screen.findByRole("checkbox", { name: "Mark overview as seen" });
@@ -1105,16 +1141,24 @@ it("shows a saved question while delivery is pending and resends the same thread
   const lists = vi.spyOn(api, "comments").mockResolvedValueOnce(empty)
     .mockResolvedValue({ ...empty, blocks: { first: [saved] } });
   const github = vi.spyOn(api, "github").mockImplementation(() => new Promise(() => {}));
-  const create = vi.spyOn(api, "addComment").mockResolvedValue(saved);
+  let confirm!: () => void;
+  const create = vi.spyOn(api, "addComment").mockImplementation(() => new Promise(resolve => { confirm = () => resolve(saved); }));
   let fail!: (reason: Error) => void;
   const send = vi.spyOn(api, "sendComment").mockImplementationOnce(() => new Promise((_, reject) => { fail = reject; }))
-    .mockResolvedValue(undefined);
+    .mockResolvedValue({ ...empty, blocks: { first: [saved] } });
   render(<App />);
   await waitForReading("a.rs");
   const block = within(document.querySelector<HTMLElement>('[data-block="first"]')!);
   fireEvent.click(block.getByRole("button", { name: "Comment" }));
   fireEvent.change(block.getByRole("textbox"), { target: { value: saved.body } });
-  fireEvent.click(await block.findByRole("button", { name: "Ask Codex" }));
+  const ask = await block.findByRole("button", { name: "Ask Codex" });
+  fireEvent.click(ask);
+  fireEvent.click(ask);
+  await block.findByRole("button", { name: "Sending…", busy: true });
+  expect(block.getByRole<HTMLTextAreaElement>("textbox").disabled).toBe(true);
+  expect(create).toHaveBeenCalledOnce();
+  expect(send).not.toHaveBeenCalled();
+  await act(async () => confirm());
 
   expect(await block.findByText(saved.body)).toBeTruthy();
   expect(await block.findByText("Sending…")).toBeTruthy();

@@ -3,12 +3,12 @@
 use std::sync::Arc;
 
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
 use axum::response::IntoResponse;
 use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
 use super::super::ConfigUseCases;
+use super::batch::{Draft, batch};
 use super::{away, fail};
 use crate::error::Result;
 use crate::lenses::domain::{LensCatalog, LensGroup, LensId, LensTarget};
@@ -58,6 +58,29 @@ pub(super) async fn delete(
     }
 }
 
+pub(super) async fn save_drafts(
+    State(state): State<Arc<ConfigUseCases>>,
+    Json(drafts): Json<Vec<Draft>>,
+) -> impl IntoResponse {
+    batch(drafts, move |_, change| {
+        let saved = match change {
+            LensChange::Add {
+                group,
+                title,
+                prompt,
+            } => state.add_lens.execute(&title, group, &prompt),
+            LensChange::Remove { id } => state.delete_lens.execute(&LensId::parse(&id)?),
+            LensChange::Edit { id, title, prompt } => {
+                state
+                    .update_lens
+                    .execute(&LensId::parse(&id)?, Some(&title), Some(&prompt), None)
+            }
+        }?;
+        Ok(CatalogView::from(&saved))
+    })
+    .await
+}
+
 /// The reader marking a lens as seen, or taking the mark back.
 pub(super) async fn seen(
     Extension(cases): Extension<ReadingCases>,
@@ -68,10 +91,12 @@ pub(super) async fn seen(
         Err(e) => return fail(e.into()),
     };
     let at = super::review::now();
-    match away(move || cases.see_lens.execute(&id, &body.target, body.seen, &at)).await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => fail(e),
-    }
+    away(move || {
+        cases.see_lens.execute(&id, &body.target, body.seen, &at)?;
+        super::review::reading(&cases)
+    })
+    .await
+    .unwrap_or_else(fail)
 }
 
 /// Every change answers with the catalog as it now stands, so the panel
@@ -137,4 +162,22 @@ struct LensRow {
     group: LensGroup,
     prompt: String,
     enabled: bool,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
+enum LensChange {
+    Add {
+        group: LensGroup,
+        title: String,
+        prompt: String,
+    },
+    Remove {
+        id: String,
+    },
+    Edit {
+        id: String,
+        title: String,
+        prompt: String,
+    },
 }

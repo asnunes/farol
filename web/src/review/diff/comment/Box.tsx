@@ -1,3 +1,4 @@
+import type { CommentAction } from "@/hooks/useComments";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { HarnessMark } from "@/components/HarnessMark";
@@ -16,11 +17,10 @@ import { Textarea } from "@/components/ui/textarea";
  * it. A box whose only name was its placeholder had no name at all once a word
  * was typed into it, and the placeholder is where the keys live, which is a
  * description of how to use the box and not a name for it. */
-export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPending }: BoxProps) {
+export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onAddAsPending }: BoxProps) {
   const field = useId();
   const keys = useId();
   const [text, setText] = useState("");
-  const [active, setActive] = useState<CommentAction | null>(null);
   const saving = active !== null;
   const box = useRef<HTMLTextAreaElement>(null);
 
@@ -45,14 +45,9 @@ export function Box({ label, onSave, onCancel, agent, onSaveAndSend, onAddAsPend
 
   async function save(action: CommentAction, ...to: [Recipient?]) {
     if (!text.trim() || saving) return;
-    setActive(action);
-    try {
-      if (action === "send") await onSaveAndSend(text, ...to);
-      else if (action === "pending") await onAddAsPending?.(text);
-      else await onSave(text);
-    } finally {
-      setActive(null);
-    }
+    if (action === "send") await onSaveAndSend(text, ...to);
+    else if (action === "pending") await onAddAsPending?.(text);
+    else await onSave(text);
   }
 
   return (
@@ -174,6 +169,7 @@ function keysFor(agent: string | null, pending: boolean): string {
 }
 
 type BoxProps = {
+  active: CommentAction | null;
   /** What the box is writing about, which is also its name: the lines, or
    * the lens or block. */
   label: string;
@@ -185,5 +181,3 @@ type BoxProps = {
   /** Offered in a peer review: the thread starts with its pending comment. */
   onAddAsPending?: (body: string) => Promise<void>;
 };
-
-type CommentAction = "comment" | "send" | "pending";

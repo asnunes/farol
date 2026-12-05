@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
@@ -7,7 +7,7 @@ const span = { side: "new" as const, from: 9, to: 9 };
 
 describe("the box a comment is written in", () => {
   it("offers only Comment when no agent session is connected", () => {
-    render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
+    render(<Box active={null} label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
 
     expect(screen.queryByRole("button", { name: "Ask Claude Code" })).toBeNull();
   });
@@ -15,7 +15,7 @@ describe("the box a comment is written in", () => {
   it("saves and sends in one press when a session can take it", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onSaveAndSend = vi.fn().mockResolvedValue(undefined);
-    render(<Box label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={onSaveAndSend} />);
+    render(<Box active={null} label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={onSaveAndSend} />);
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
     fireEvent.click(screen.getByRole("button", { name: "Ask Claude Code" }));
@@ -25,21 +25,19 @@ describe("the box a comment is written in", () => {
   });
 
   it("keeps the draft editable after a save finishes with the editor still open", async () => {
-    let finish!: () => void;
-    const save = new Promise<void>((resolve) => { finish = resolve; });
-    const onSaveAndSend = vi.fn(() => save);
-    render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Codex" onSaveAndSend={onSaveAndSend} />);
+    const props = { label: threadOn(span), onSave: vi.fn(), onCancel: vi.fn(), agent: "Codex", onSaveAndSend: vi.fn() };
+    const { rerender } = render(<Box {...props} active={null} />);
     const field = screen.getByRole<HTMLTextAreaElement>("textbox");
     const ask = screen.getByRole("button", { name: "Ask Codex" });
     fireEvent.change(field, { target: { value: "Why?" } });
-    fireEvent.click(ask);
+    rerender(<Box {...props} active="send" />);
     expect(field.disabled).toBe(true);
     expect(screen.getByRole("button", { name: "Sending…", busy: true })).toBe(ask);
     expect(screen.getByRole<HTMLButtonElement>("button", { name: "Comment", busy: false }).disabled).toBe(true);
     fireEvent.click(ask);
-    expect(onSaveAndSend).toHaveBeenCalledTimes(1);
+    expect(props.onSaveAndSend).not.toHaveBeenCalled();
 
-    await act(async () => { finish(); });
+    rerender(<Box {...props} active={null} />);
 
     expect(screen.getByRole("button", { name: "Ask Codex", busy: false })).toBe(ask);
     expect(field.disabled).toBe(false);
@@ -47,7 +45,7 @@ describe("the box a comment is written in", () => {
   });
 
   it("labels the primary action with the connected agent", () => {
-    render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={vi.fn()} />);
+    render(<Box active={null} label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={vi.fn()} />);
 
     const ask = screen.getByRole("button", { name: "Ask Claude Code" });
     expect(screen.getByText("Ask", { selector: "button" })).toBe(ask);
@@ -60,7 +58,7 @@ describe("the box a comment is written in", () => {
     document.body.appendChild(opener);
     opener.focus();
     const focus = vi.spyOn(opener, "focus");
-    const { unmount } = render(<Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
+    const { unmount } = render(<Box active={null} label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
 
     unmount();
 
@@ -71,7 +69,7 @@ describe("the box a comment is written in", () => {
   it("sends on the plain save shortcut when a session is connected, like the highlighted button", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onSaveAndSend = vi.fn().mockResolvedValue(undefined);
-    render(<Box label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Codex" onSaveAndSend={onSaveAndSend} />);
+    render(<Box active={null} label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Codex" onSaveAndSend={onSaveAndSend} />);
     const box = screen.getByRole("textbox");
     fireEvent.change(box, { target: { value: "Why?" } });
 
@@ -84,7 +82,7 @@ describe("the box a comment is written in", () => {
   it("only saves with shift held", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
     const onSaveAndSend = vi.fn().mockResolvedValue(undefined);
-    render(<Box label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Codex" onSaveAndSend={onSaveAndSend} />);
+    render(<Box active={null} label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Codex" onSaveAndSend={onSaveAndSend} />);
     const box = screen.getByRole("textbox");
     fireEvent.change(box, { target: { value: "Why?" } });
 
@@ -96,7 +94,7 @@ describe("the box a comment is written in", () => {
 
   it("only saves on the plain shortcut when no session is connected", () => {
     const onSave = vi.fn().mockResolvedValue(undefined);
-    render(<Box label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
+    render(<Box active={null} label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
     const box = screen.getByRole("textbox");
     fireEvent.change(box, { target: { value: "Why?" } });
 
@@ -108,13 +106,14 @@ describe("the box a comment is written in", () => {
   it("offers the thread as a pending comment only when asked to, and on the shifted key", () => {
     const onAddAsPending = vi.fn().mockResolvedValue(undefined);
     const { unmount } = render(
-      <Box label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Codex" onSaveAndSend={vi.fn()} />,
+      <Box active={null} label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Codex" onSaveAndSend={vi.fn()} />,
     );
     expect(screen.queryByRole("button", { name: "Add as pending comment" })).toBeNull();
     unmount();
 
     render(
       <Box
+        active={null}
         label={threadOn(span)}
         onSave={vi.fn()}
         onCancel={vi.fn()}

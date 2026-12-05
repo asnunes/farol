@@ -3,11 +3,12 @@ import { useCallback, useMemo } from "react";
 import { api, type LensView, type PullRequestView, type ReviewView, type LensTarget } from "@/api";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
+import { duringWrite } from "@/lib/watch";
 import { said } from "@/lib/utils";
 
 const mutationKey = ["read-mark"] as const;
 
-export function useReadMarks(snapshot: ReviewView | undefined, generation: number, onError: (message: string) => void) {
+export function useReadMarks(snapshot: ReviewView | undefined, generation: number, onError: (message: string) => void, beforeSnapshot: (next: ReviewView) => void) {
   const client = useQueryClient();
   const pending = useMutationState({
     filters: { mutationKey, status: "pending" },
@@ -18,17 +19,18 @@ export function useReadMarks(snapshot: ReviewView | undefined, generation: numbe
     mutationKey,
     // File and lens marks can both update the same review's progress on disk.
     scope: { id: "read-marks" },
-    mutationFn: (mark: ReadMark) => mark.kind === "file"
-      ? api.setViewed(mark.key, mark.read)
-      : api.seeLens(mark.id, mark.target, mark.read),
-    onSuccess: async (_, mark) => {
-      client.setQueryData<ReviewView>(queryKeys.review, previous => previous && withMark(previous, mark));
+    mutationFn: (mark: ReadMark) => duringWrite("progress", async () => {
+      const confirmed = mark.kind === "file"
+        ? await api.setViewed(mark.key, mark.read)
+        : await api.seeLens(mark.id, mark.target, mark.read);
+      await client.cancelQueries({ queryKey: queryKeys.review });
+      beforeSnapshot(confirmed);
+      client.setQueryData(queryKeys.review, confirmed);
       const pull = client.getQueryData<PullRequestView>(queryKeys.github.at(generation));
       if (!pull || (pull.connection === "ready" && !pull.drift)) {
         void revalidate(client, queryKeys.github.all);
       }
-      await revalidate(client, queryKeys.review);
-    },
+    }),
   });
 
   const submit = useCallback(async (mark: ReadMark, onStart?: () => void) => {

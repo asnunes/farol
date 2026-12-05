@@ -71,7 +71,7 @@ pub(super) async fn remove_pending(
     Path(id): Path<String>,
 ) -> impl IntoResponse {
     match away(move || cases.remove_pending.execute(&id)).await {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Ok(thread) => Json(thread.as_ref().map(view::CommentView::of)).into_response(),
         Err(e) => fail(e),
     }
 }
@@ -88,20 +88,19 @@ pub(super) struct GenerateBody {
 
 pub(super) async fn generate_pending(
     Extension(cases): Extension<GitHubCases>,
+    Extension(threads): Extension<crate::server::ThreadCases>,
     Path(id): Path<String>,
     body: Option<Json<GenerateBody>>,
 ) -> impl IntoResponse {
     let body = body.map(|b| b.0).unwrap_or_default();
-    match away(move || {
+    away(move || {
         cases
             .generate_pending
-            .execute(&id, &body.instruction, body.recipient)
+            .execute(&id, &body.instruction, body.recipient)?;
+        super::threads::snapshot(&threads)
     })
     .await
-    {
-        Ok(()) => StatusCode::NO_CONTENT.into_response(),
-        Err(e) => fail(e),
-    }
+    .unwrap_or_else(fail)
 }
 
 #[derive(Deserialize)]
@@ -174,7 +173,7 @@ pub(super) async fn choose_mode(
     Json(body): Json<ModeBody>,
 ) -> impl IntoResponse {
     match away(move || cases.choose_mode.execute(body.mode)).await {
-        Ok(_) => StatusCode::NO_CONTENT.into_response(),
+        Ok(choice) => Json(view::ModeView::from(&choice)).into_response(),
         Err(e) => fail(e),
     }
 }

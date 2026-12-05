@@ -156,7 +156,7 @@ export default function App() {
           view={view}
           onView={setView}
           stale={stale}
-          onRefresh={() => void refresh()}
+          onRefresh={refresh}
           unreadable={comments.unreadable}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={toggleSidebar}

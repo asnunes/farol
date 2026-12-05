@@ -5,9 +5,7 @@ use crate::comments::domain::{Comment, CommentStore, Found};
 use crate::error::{Error, Result};
 use crate::shared::paths::Store;
 
-mod format;
-
-use format::{parse, render};
+use crate::comments::presentation::markdown::{parse, render};
 
 /// One markdown file per comment, under the branch's own folder.
 ///

@@ -16,51 +16,31 @@ import type { OpenedPullView } from "./wire/OpenedPullView";
 import type { PullRequestView } from "./wire/PullRequestView";
 import type { SentView } from "./wire/SentView";
 import type { SyncedView } from "./wire/SyncedView";
+import type { ModeView } from "./wire/ModeView";
 import type { ReviewMode } from "./wire/ReviewMode";
 
 /** Everything the browser asks the server for. */
 export const api = {
   agents: () => fetch("/api/config/agents").then(json<AgentsView>),
-  setAgentAction: (id: string, target: AgentTarget) => fetch(`/api/config/agents/actions/${encodeURIComponent(id)}`, {
-    method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(target),
-  }).then(json<AgentsView>),
-  refreshProvider: (id: string) => fetch(`/api/config/agents/providers/${encodeURIComponent(id)}/refresh`, { method: "POST" }).then(json<AgentsView>),
+  saveAgentActions: (changes: AgentDraft[]) => batch<AgentsView>("/api/config/agents/actions", changes),
+  saveInstructions: (changes: InstructionChange[]) => batch<Config>("/api/config/instructions", changes),
+  saveLensDrafts: (changes: LensDraft[]) => batch<LensCatalogView>("/api/lenses", changes),
+  refreshProvider: (id: string) => writeJson<AgentsView>(`/api/config/agents/providers/${encodeURIComponent(id)}/refresh`, "POST"),
   config: () => fetch("/api/config").then(json<Config>),
-  setSetting: (key: string, value: SettingValue) =>
-    fetch("/api/config", {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ key, value }),
-    }).then(json<Config>),
-  /** Back to the default, answered with the configuration as it now stands. */
-  resetSetting: (key: string) =>
-    fetch(`/api/config/${encodeURIComponent(key)}`, { method: "DELETE" }).then(json<Config>),
+  setSetting: (key: string, value: SettingValue) => writeJson<Config>("/api/config", "PUT", { key, value }),
   lenses: () => fetch("/api/lenses").then(json<LensCatalogView>),
-  addLens: (lens: NewLens) =>
-    fetch("/api/lenses", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(lens),
-    }).then(json<LensCatalogView>),
   /** Only what is sent changes: the words, the switch, or both. */
   saveLens: (id: string, change: LensChange) =>
-    fetch(`/api/lenses/${encodeURIComponent(id)}`, {
-      method: "PUT",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(change),
-    }).then(json<LensCatalogView>),
-  /** Gone for good, a lens farol ships included. */
-  deleteLens: (id: string) =>
-    fetch(`/api/lenses/${encodeURIComponent(id)}`, { method: "DELETE" }).then(json<LensCatalogView>),
+    writeJson<LensCatalogView>(`/api/lenses/${encodeURIComponent(id)}`, "PUT", change),
   review: (signal?: AbortSignal) => fetch(sessionPath("/review"), { signal }).then(json<ReviewView>),
   file: (path: string, signal?: AbortSignal) =>
     fetch(sessionPath(`/file?path=${encodeURIComponent(path)}`), { signal }).then(json<FileDiff>),
   setViewed: (path: string, viewed: boolean) =>
-    send(sessionPath("/viewed"), "POST", { path, viewed }),
+    writeJson<ReviewView>(sessionPath("/viewed"), "POST", { path, viewed }),
   closeReview: (id?: string) => send(sessionPath("", id), "DELETE"),
   /** Mark a lens as seen, or take the mark back; it is pinned to the answer. */
   seeLens: (lens: string, target: LensTarget, seen: boolean) =>
-    send(sessionPath("/lenses/seen"), "POST", { lens, target, seen }),
+    writeJson<ReviewView>(sessionPath("/lenses/seen"), "POST", { lens, target, seen }),
 
   /** A stretch of the file the diff did not print, for a reader opening a gap. */
   lines: (path: string, from: number, to: number) =>
@@ -71,55 +51,38 @@ export const api = {
   comments: (signal?: AbortSignal) => fetch(sessionPath("/comments"), { signal }).then(json<CommentsView>),
   /** Answers with the comment as stored, whose id is what a Send needs. */
   addComment: (about: NewAbout, body: string) =>
-    fetch(sessionPath("/comments"), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ ...about, body }),
-    }).then(json<CommentView>),
+    writeJson<CommentView>(sessionPath("/comments"), "POST", { ...about, body }),
   /** The thread only: its pending comment stays on the pull request. */
   closeComment: (id: string) => send(sessionPath(`/comments/${encodeURIComponent(id)}`), "DELETE"),
   /** The reviewer writing back under a comment; sending it on is `sendComment`. */
   replyComment: (id: string, body: string) =>
-    fetch(sessionPath(`/comments/${encodeURIComponent(id)}/replies`), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ body }),
-    }).then(json<CommentView>),
+    writeJson<CommentView>(sessionPath(`/comments/${encodeURIComponent(id)}/replies`), "POST", { body }),
   /** Only the id goes: the server builds the message from the comment it holds. */
   sendComment: (id: string, recipient?: Recipient) =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/send`), "POST", recipient ? {recipient} : undefined),
+    writeJson<CommentsView>(sessionPath(`/comments/${encodeURIComponent(id)}/send`), "POST", recipient ? {recipient} : undefined),
 
   /** The pull request, the review mode and each thread's pending comment. */
   github: (signal?: AbortSignal) => fetch(sessionPath("/github"), { signal }).then(json<PullRequestView>),
-  chooseMode: (mode: ReviewMode) => send(sessionPath("/mode"), "PUT", { mode }),
+  chooseMode: (mode: ReviewMode) => writeJson<ModeView>(sessionPath("/mode"), "PUT", { mode }),
   /** The reviewer's own words, into their pending review on the pull request. */
   writePending: (id: string, body: string) =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "POST", { body }),
+    writeJson<CommentView>(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "POST", { body }),
   editPending: (id: string, body: string) =>
     send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "PUT", { body }),
   removePending: (id: string) =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "DELETE"),
+    writeJson<CommentView | null>(sessionPath(`/comments/${encodeURIComponent(id)}/pending`), "DELETE"),
   /** Ask the agent to write it; `instruction` is the note for this one. */
   generatePending: (id: string, instruction = "", recipient?:Recipient) =>
-    send(sessionPath(`/comments/${encodeURIComponent(id)}/generate`), "POST", { instruction, recipient }),
+    writeJson<CommentsView>(sessionPath(`/comments/${encodeURIComponent(id)}/generate`), "POST", { instruction, recipient }),
   /** Only the verdict and summary go: what is submitted is what is pending. */
   submitReview: (verdict: Verdict, summary: string) =>
-    fetch(sessionPath("/github/review"), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ verdict, summary }),
-    }).then(json<SentView>),
+    writeJson<SentView>(sessionPath("/github/review"), "POST", { verdict, summary }),
   /** Push the reviewer's own branch, so the pull request shows what was read. */
   pushBranch: () => send(sessionPath("/github/push"), "POST"),
   /** The pull request's read marks made to match the ones here. */
-  syncRead: () => fetch(sessionPath("/github/read"), { method: "POST" }).then(json<SyncedView>),
+  syncRead: () => writeJson<SyncedView>(sessionPath("/github/read"), "POST"),
   /** Pushes the branch first when the host has not seen it. */
-  openPull: (title: string, body: string) =>
-    fetch(sessionPath("/github/pull"), {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ title, body }),
-    }).then(json<OpenedPullView>),
+  openPull: (title: string, body: string) => writeJson<OpenedPullView>(sessionPath("/github/pull"), "POST", { title, body }),
   /** The agent writes the draft back; it arrives with `PullRequestView.draft`. */
   generatePullDraft: (recipient?:Recipient) => send(sessionPath("/github/pull/draft"), "POST", recipient ? {recipient} : undefined),
 };
@@ -252,7 +215,13 @@ export type LensCatalogView = { lenses: LensRow[] };
 /** A lens as Settings lists it. */
 export type LensRow = { id: string; title: string; group: LensGroup; prompt: string; enabled: boolean };
 
-export type NewLens = { title: string; group: LensGroup; prompt: string };
+export type AgentDraft = { key: string; target: AgentTarget };
+export type InstructionChange = { key: string; value: string | null };
+export type LensDraft =
+  | { key: string; kind: "edit"; id: string; title: string; prompt: string }
+  | { key: string; kind: "remove"; id: string }
+  | { key: string; kind: "add"; group: LensGroup; title: string; prompt: string };
+export type BatchResult<T> = { resource: T | null; errors: Record<string, string> };
 
 export type LensChange = { title?: string; prompt?: string; enabled?: boolean };
 
@@ -282,18 +251,29 @@ export type TextSetting = {
   value: string;
 };
 
+function batch<T>(url: string, changes: unknown[]) {
+  return writeJson<BatchResult<T>>(url, "PUT", changes);
+}
+
 async function json<T>(res: Response): Promise<T> {
   if (!res.ok) throw new Error(await res.text());
   return res.json() as Promise<T>;
 }
 
-
 async function send(url: string, method: string, body?: unknown) {
-  const res = await fetch(url, {
+  const res = await request(url, method, body);
+  if (!res.ok) throw new Error(await res.text());
+}
+
+async function writeJson<T>(url: string, method: string, body?: unknown) {
+  return json<T>(await request(url, method, body));
+}
+
+function request(url: string, method: string, body?: unknown) {
+  return fetch(url, {
     method,
     ...(body === undefined
       ? {}
       : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
   });
-  if (!res.ok) throw new Error(await res.text());
 }

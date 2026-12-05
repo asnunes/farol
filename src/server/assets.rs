@@ -29,7 +29,18 @@ pub async fn handler(uri: Uri) -> Response {
     match file {
         Some(file) => {
             let mime = mime_for(path);
-            ([(header::CONTENT_TYPE, mime)], file.data.into_owned()).into_response()
+            // Vite emits content-hashed files under assets/. The SPA fallback
+            // must revalidate so it can point to the next build's filenames.
+            let cache = if path.starts_with("assets/") {
+                "public, max-age=31536000, immutable"
+            } else {
+                "no-cache"
+            };
+            (
+                [(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)],
+                file.data.into_owned(),
+            )
+                .into_response()
         }
         None => (
             StatusCode::NOT_FOUND,

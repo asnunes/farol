@@ -14,7 +14,7 @@ use tokio::sync::broadcast;
 pub(super) fn spawn(
     git_dir: PathBuf,
     common_dir: PathBuf,
-    notify: impl Fn(&str) + Send + 'static,
+    notify: impl Fn(&str, Option<super::revision::Revision>) + Send + 'static,
     config: tokio::sync::watch::Receiver<super::SessionConfig>,
     mut check_head: crate::diff::application::CheckHead,
 ) -> WatchHandle {
@@ -69,6 +69,7 @@ pub(super) fn spawn(
         }
         // The first map or comment event must get through, even at startup.
         let mut last: HashMap<&'static str, std::time::Instant> = HashMap::new();
+        let mut last_document = None;
         while let Ok(Some(event)) = raw_rx.recv() {
             if !config.borrow().watch {
                 continue;
@@ -80,20 +81,35 @@ pub(super) fn spawn(
             if kind == "head" {
                 match check_head.execute() {
                     Ok(true) => {
-                        notify(kind);
+                        notify(kind, None);
                     }
                     Ok(false) => {}
                     Err(error) => eprintln!("warning: cannot check HEAD: {error}"),
                 }
                 continue;
             }
-            // Map and comment writes may produce several filesystem events.
-            // Keep their quiet windows separate so neither silences the other.
-            if kind != "progress" && last.get(kind).is_some_and(|t| t.elapsed() < QUIET) {
+            if matches!(kind, "progress" | "comments" | "mode") {
+                let mut matched = false;
+                for path in &event.paths {
+                    if let Some(revision) = super::revision::Revision::of(path, kind) {
+                        matched = true;
+                        let document = (path.clone(), revision);
+                        if last_document.as_ref() != Some(&document) {
+                            notify(kind, Some(document.1.clone()));
+                            last_document = Some(document);
+                        }
+                    }
+                }
+                if !matched {
+                    notify(kind, None);
+                }
+                continue;
+            }
+            if last.get(kind).is_some_and(|t| t.elapsed() < QUIET) {
                 continue;
             }
             last.insert(kind, std::time::Instant::now());
-            notify(kind);
+            notify(kind, None);
         }
     });
     WatchHandle {
@@ -169,6 +185,9 @@ fn nudge_for(
     }
 
     // Other tabs also need the final mark when several saves arrive in one quiet window.
+    if paths.iter().any(|p| under(p, "review-mode.json")) {
+        return Some("mode");
+    }
     if paths.iter().any(|p| under(p, "state.json")) {
         return Some("progress");
     }
@@ -196,7 +215,7 @@ mod tests {
         super::spawn(
             git_dir.clone(),
             git_dir,
-            move |kind| {
+            move |kind, _| {
                 let _ = tx.send(kind.to_string());
             },
             tokio::sync::watch::channel(super::super::SessionConfig {
@@ -433,7 +452,7 @@ mod tests {
         let _watch = super::spawn(
             dir.path().into(),
             dir.path().into(),
-            move |kind| {
+            move |kind, _| {
                 let _ = tx.send(kind.to_string());
             },
             updates,

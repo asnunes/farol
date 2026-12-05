@@ -5,4 +5,4 @@ export type ModeView = { mode: ReviewMode,
 /**
  * What the screen says beside it.
  */
-reason: string, };
+reason: string, allowsPending: boolean, revision: string | null, };
