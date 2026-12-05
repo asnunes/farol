@@ -51,7 +51,7 @@ export function Reading({
   // moved yet. That name then outlives the landing, because the correction that
   // follows the scroll is suppressed by the settling the scroll itself set.
   useResumeAt(current, current === readingOrder(review)[0]?.path);
-  useCurrentFile(pane, review, onCurrent);
+  useCurrentFile(pane, onCurrent);
 
   // Nothing left in the comparison: the base moved under the map, typically
   // because the branch was merged. The blocks are still on disk and still in

@@ -18,7 +18,6 @@ import type { ReviewView } from "@/api";
  * crossings, and neither end of the list produces one. */
 export function useCurrentFile(
   pane: React.RefObject<HTMLElement | null>,
-  review: ReviewView,
   onCurrent: (path: string) => void,
 ) {
   const onCurrentRef = useRef(onCurrent);
@@ -39,13 +38,15 @@ export function useCurrentFile(
       queued = requestAnimationFrame(look);
     };
 
+    // A progress confirmation can arrive after a jump settles. Only a new
+    // scroll should replace its selected destination with the viewport estimate.
     look();
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(queued);
       root.removeEventListener("scroll", onScroll);
     };
-  }, [pane, review]);
+  }, [pane]);
 }
 
 function whereTheReaderIs(root: HTMLElement): string | null {

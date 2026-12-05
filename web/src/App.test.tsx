@@ -999,6 +999,40 @@ describe("open and closed", () => {
     if (source === "sidebar") expect(section("file-0.rs").querySelector(".diff")).toBeTruthy();
   });
 
+  it("keeps the next file selected when a late lens confirmation arrives at the same scroll position", async () => {
+    const summary = lens({ id: "summary", key: "block:first:summary", target: { kind: "block", slug: "first" } });
+    const state = review();
+    state.blocks[0].lenses = [summary];
+    serve({ review: state });
+    let confirm!: () => void;
+    vi.spyOn(api, "seeLens").mockImplementation(() => new Promise(resolve => {
+      confirm = () => {
+        const first = { ...state.blocks[0], lenses: [{ ...summary, seen: true }] };
+        resolve(reviewOf([first, ...state.blocks.slice(1)], { progressRevision: "confirmed" }));
+      };
+    }));
+    render(<App />);
+    const check = await screen.findByRole("checkbox", { name: "Mark summary as seen" });
+    fireEvent.click(check);
+    await waitForScrollTo("first");
+    expect(reading()).toBe("src/a.rs");
+
+    // The block intro is still visible above its first file at the landing position.
+    const pane = document.querySelector<HTMLElement>(".pane")!;
+    vi.spyOn(pane, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 600, 400));
+    vi.spyOn(check.closest("section")!, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 60, 600, 80));
+    vi.spyOn(section("src/a.rs"), "getBoundingClientRect").mockReturnValue(new DOMRect(0, 160, 600, 400));
+    vi.spyOn(Date, "now").mockReturnValue(Date.now() + 1000);
+    await act(async () => {
+      confirm();
+      await new Promise(requestAnimationFrame);
+    });
+    expect(reading()).toBe("src/a.rs");
+
+    fireEvent.scroll(pane);
+    await waitForReading("lens:block:first:summary");
+  });
+
   it("scrolls past a lens as soon as its check is clicked", async () => {
     const overview = lens();
     serve({ review: review({ lenses: [overview] }) });
