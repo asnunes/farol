@@ -43,7 +43,15 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
 
   const sync = useMutation({
     mutationFn: api.syncRead,
-    onSettled: () => { void invalidate(); },
+    onSuccess: async synced => {
+      const queryKey = queryKeys.github.at(generation);
+      // A lookup started before the POST can still return the old read marks.
+      await client.cancelQueries({ queryKey, exact: true });
+      client.setQueryData<PullRequestView>(queryKey, pull =>
+        pull?.number === synced.number ? { ...pull, readsSynced: true } : pull,
+      );
+    },
+    onError: () => { void invalidate(); },
   });
   const submit = useMutation({
     mutationFn: ({ verdict, summary }: Submission) => api.submitReview(verdict, summary),
