@@ -2,6 +2,7 @@ import { Circle, CircleCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { splitPath } from "@/lib/path";
 import { cn } from "@/lib/utils";
 import { Check } from "./Check";
 import { FileStatusIcon, statusName } from "./FileStatusIcon";
@@ -19,6 +20,7 @@ export function FileRow({
   onPick,
   onCheck,
 }: FileRowProps) {
+  const { dir, name } = splitPath(label);
   return (
     <li className="relative">
       {/* Over the row rather than inside it, which a button cannot be. A tick
@@ -63,11 +65,12 @@ export function FileRow({
             <span
               className={cn(
                 "nm truncate",
-                file.viewed && "text-faint line-through",
+                file.viewed && "text-ink-soft line-through",
                 file.path === current && "font-semibold",
               )}
             >
-              {label}
+              {dir && <span className="font-normal text-ink-muted">{dir}</span>}
+              {name}
             </span>
 
             {/* Said by a badge, not by a brighter name: the map puts this one in
