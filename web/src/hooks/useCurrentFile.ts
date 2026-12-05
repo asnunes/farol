@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { lensPlace } from "@/api";
+import { lensAt, lensPlace, readingOrder } from "@/api";
 import { isSettling } from "@/lib/scroll";
 import type { ReviewView } from "@/api";
 
@@ -18,7 +18,6 @@ import type { ReviewView } from "@/api";
  * crossings, and neither end of the list produces one. */
 export function useCurrentFile(
   pane: React.RefObject<HTMLElement | null>,
-  review: ReviewView,
   onCurrent: (path: string) => void,
 ) {
   const onCurrentRef = useRef(onCurrent);
@@ -39,13 +38,15 @@ export function useCurrentFile(
       queued = requestAnimationFrame(look);
     };
 
+    // A progress confirmation can arrive after a jump settles. Only a new
+    // scroll should replace its selected destination with the viewport estimate.
     look();
     root.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       cancelAnimationFrame(queued);
       root.removeEventListener("scroll", onScroll);
     };
-  }, [pane, review]);
+  }, [pane]);
 }
 
 function whereTheReaderIs(root: HTMLElement): string | null {
@@ -70,11 +71,14 @@ function whereTheReaderIs(root: HTMLElement): string | null {
  * or a file not read, in the order they are drawn. What marking moves on to,
  * so the reader is never left on what they just finished, nor taken to
  * something they already have. */
-export function unreadAfter(current: string | null): string | null {
+export function unreadAfter(current: string | null, projected: ReviewView): string | null {
   const places = [...document.querySelectorAll<HTMLElement>(PLACES)];
   const at = places.findIndex((el) => placeOf(el) === current);
   if (at < 0) return null;
-  const next = places.slice(at + 1).find((el) => el.dataset.done !== "true");
+  const unreadFiles = new Set(readingOrder(projected).filter(file => !file.viewed).map(file => file.path));
+  const next = places.slice(at + 1).find(el =>
+    el.dataset.path !== undefined ? unreadFiles.has(el.dataset.path) : lensAt(projected, placeOf(el))?.lens.seen === false,
+  );
   return next ? placeOf(next) : null;
 }
 

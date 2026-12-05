@@ -66,6 +66,8 @@ export function file(over: Partial<FileView> = {}): FileView {
     additions: 1,
     deletions: 0,
     viewed: false,
+    directlyViewed: over.viewed === true && !over.covered,
+    missingBlockLenses: null,
     note: null,
     lineNotes: [],
     focus: null,

@@ -1,8 +1,6 @@
 //! The review as the screen draws it: blocks in the author's order, each file
 //! under the one block that reads it, with that block's notes.
 
-use std::collections::BTreeSet;
-
 use serde::Serialize;
 
 use super::LensView;
@@ -72,17 +70,8 @@ impl ReviewView {
                 files.push(FileView::build(snapshot, change, lenses));
             }
 
-            // Over everything the block reads that is still in the comparison.
-            let held: BTreeSet<&str> = map
-                .paths_in(&block.slug)
-                .filter(|path| scope.contains(path))
-                .collect();
-            let viewed_files = held
-                .iter()
-                .filter_map(|path| scope.change(path))
-                .filter(|change| lenses.is_read(map, progress, change))
-                .count();
-
+            let viewed_files = files.iter().filter(|file| file.viewed).count();
+            let total_files = files.len();
             blocks.push(BlockView {
                 slug: block.slug.to_string(),
                 title: block.title.clone(),
@@ -95,7 +84,7 @@ impl ReviewView {
                     },
                 ),
                 files,
-                total_files: held.len(),
+                total_files,
                 viewed_files,
             });
         }
@@ -178,6 +167,9 @@ pub struct FileView {
     /// focus or a lens asks for it to be seen. The reader's time is what the
     /// screen spends, and code nobody pointed at is not worth spending it on.
     pub folded: bool,
+    // A manual tick survives taking back a block lens.
+    pub directly_viewed: bool,
+    pub missing_block_lenses: Option<Vec<String>>,
 }
 
 impl FileView {
@@ -207,8 +199,9 @@ impl FileView {
             .unwrap_or_default();
         line_notes.sort_by_key(|n| (n.from, n.to));
 
-        let covered = lenses.covers(map, progress, change);
-        let viewed = lenses.is_read(map, progress, change);
+        let missing_block_lenses = lenses.missing_block_lenses(map, progress, change);
+        let covered = missing_block_lenses.as_ref().is_some_and(Vec::is_empty);
+        let directly_viewed = progress.is_current(path, &change.content_hash);
 
         let file_lenses = LensView::all(
             lenses,
@@ -222,7 +215,9 @@ impl FileView {
             status: change.status,
             additions: change.additions,
             deletions: change.deletions,
-            viewed,
+            viewed: directly_viewed || covered,
+            directly_viewed,
+            missing_block_lenses,
             covered,
             note,
             line_notes,

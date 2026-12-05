@@ -2549,6 +2549,19 @@ fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
             "the lockfile did not change"
         );
 
+        let missing = if expected {
+            serde_json::json!([])
+        } else {
+            serde_json::json!(["summary"])
+        };
+        assert_eq!(wiring["files"][0]["missingBlockLenses"], missing);
+        assert_eq!(
+            wiring["files"][1]["missingBlockLenses"],
+            serde_json::json!([]),
+            "the unchanged blob still counts even when the lens itself reopens"
+        );
+        assert_eq!(wiring["files"][1]["directlyViewed"], false);
+
         let status = s.repo.farol(&["github", "status"]);
         let report = String::from_utf8(status.stdout).unwrap();
         let listed = |path: &str| report.lines().any(|line| line.trim() == path);

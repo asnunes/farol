@@ -62,15 +62,15 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
   // An accepted gesture owns the move. A late save can change the mark, but
   // the reader may already have chosen another place by the time it settles.
   function mark(path: string, viewed: boolean) {
-    return toggleViewed(path, viewed, () => {
-      if (viewed) goToPlace(unreadAfter(path));
+    return toggleViewed(path, viewed, next => {
+      if (viewed) goToPlace(unreadAfter(path, next));
     });
   }
 
   function markLens(lens: LensView, seen: boolean) {
-    return toggleSeen(lens, seen, () => {
+    return toggleSeen(lens, seen, next => {
       const from = lens.target?.kind === "file" ? lens.target.path : lensPlace(lens.key);
-      if (seen) goToPlace(unreadAfter(from));
+      if (seen) goToPlace(unreadAfter(from, next));
     });
   }
 
@@ -121,8 +121,8 @@ type NavigationInputs = {
   current: string | null;
   setCurrent: (place: string) => void;
   /** True once the server took the mark. */
-  toggleViewed: (path: string, viewed: boolean, onStart: () => void) => Promise<boolean>;
-  toggleSeen: (lens: LensView, seen: boolean, onStart: () => void) => Promise<boolean>;
+  toggleViewed: (path: string, viewed: boolean, onStart: (next: ReviewView) => void) => Promise<boolean>;
+  toggleSeen: (lens: LensView, seen: boolean, onStart: (next: ReviewView) => void) => Promise<boolean>;
   files: OpenFiles;
   comments: Pick<CommentActions, "expand" | "drifted">;
 };

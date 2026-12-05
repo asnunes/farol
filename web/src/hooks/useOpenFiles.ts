@@ -21,15 +21,14 @@ export function useOpenFiles() {
     /** Hold the file as it is now through the read mark about to flip, for a
      * tick from the sidebar, which is not asking to see or to put away. */
     keep: (file: FileView) =>
-      held.keep(file.path, standing(file), otherwise(file), standing({ ...file, viewed: !file.viewed })),
+      held.keep(file.path, standing(file), otherwise(file), standing({ ...file, directlyViewed: !file.directlyViewed })),
   };
 }
 
 export type OpenFiles = ReturnType<typeof useOpenFiles>;
 
-/** What decides a file's opening on its own: whether it was read, and whether
- * the review is read through lenses. A choice the reader made lapses when
- * either changes. */
+/** Reading a block summary should preserve an explicitly opened diff. A direct
+ * file mark or a change to its default fold can release that choice. */
 function standing(file: FileView): string {
-  return `${file.viewed}:${file.folded}`;
+  return `${file.directlyViewed}:${file.folded}`;
 }
