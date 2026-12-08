@@ -265,7 +265,7 @@ describe("commenting on the diff", () => {
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Codex" }));
 
     expect(screen.queryByLabelText("Thread on line 2")).toBeNull();
   });
@@ -278,7 +278,7 @@ describe("commenting on the diff", () => {
 
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "First question" } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save locally" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByLabelText("Comment on new line 1"));
     const draft = screen.getByRole<HTMLTextAreaElement>("textbox");
@@ -298,7 +298,7 @@ describe("commenting on the diff", () => {
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "Why this order?" },
     });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).toHaveBeenCalledWith(
       { path: "src/a.rs", side: "new", from: 2, to: 2 },
@@ -314,7 +314,7 @@ describe("commenting on the diff", () => {
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "   " } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).not.toHaveBeenCalled();
   });
@@ -369,7 +369,7 @@ describe("commenting on the old side of the diff", () => {
 
     fireEvent.click(screen.getByLabelText("Comment on old line 1"));
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why did this go?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 1 }, "Why did this go?");
   });
@@ -389,7 +389,7 @@ describe("commenting on the old side of the diff", () => {
       fireEvent.mouseEnter(rows[second - 1]);
       fireEvent.mouseUp(window);
       fireEvent.change(screen.getByRole("textbox"), { target: { value: "All of it?" } });
-      fireEvent.click(screen.getByText("Comment"));
+      fireEvent.click(screen.getByText("Save locally"));
 
       expect(actions.add).toHaveBeenCalledWith({ path: "src/gone.rs", side: "old", from: 1, to: 2 }, "All of it?");
       unmount();
@@ -486,7 +486,7 @@ describe("picking the lines a comment is about with the keyboard", () => {
     expect(plus.getAttribute("aria-label")).toBe("Comment on new lines 1–2");
     fireEvent.click(plus);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Both of these?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "new", from: 1, to: 2 }, "Both of these?");
   });
@@ -540,7 +540,7 @@ describe("picking the lines a comment is about with the keyboard", () => {
     stretch(plus, "ArrowDown");
     fireEvent.click(plus);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "All of it?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).toHaveBeenCalledWith({ path: "src/gone.rs", side: "old", from: 1, to: 2 }, "All of it?");
   });
@@ -556,7 +556,7 @@ describe("picking the lines a comment is about with the keyboard", () => {
     expect(plus.getAttribute("aria-label")).toBe("Comment on old lines 1–2");
     fireEvent.click(plus);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why both?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
     expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 2 }, "Why both?");
   });
 
@@ -567,7 +567,7 @@ describe("picking the lines a comment is about with the keyboard", () => {
     stretch(plus, "ArrowDown");
     fireEvent.click(plus);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why both?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 2 }, "Why both?");
   });
@@ -666,7 +666,7 @@ describe("where the keyboard is left when a comment box closes", () => {
     const { plus } = open();
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
 
-    await act(async () => void fireEvent.click(screen.getByText("Comment")));
+    await act(async () => void fireEvent.click(screen.getByText("Save locally")));
 
     expect(document.activeElement).toBe(plus);
   });

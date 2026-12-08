@@ -1,5 +1,5 @@
 import { said } from "@/lib/utils";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, UnfoldVertical } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { fitsInOneStep, fromAbove, fromBelow } from "./gaps";
@@ -34,6 +34,17 @@ export function Gap({ gap, onOpen, children }: GapProps) {
   const [error, setError] = useState<string | null>(null);
   const band = useRef<HTMLDivElement>(null);
   const whole = { from: gap.from, to: gap.to };
+  const anchor = useRef<GapAnchor | null>(null);
+
+  // The fetch can resolve before React commits the inserted lines. A frame is
+  // not evidence of that commit; the changed gap bounds are.
+  useLayoutEffect(() => {
+    const saved = anchor.current;
+    if (!saved || (saved.from === gap.from && saved.to === gap.to)) return;
+    anchor.current = null;
+    if (!band.current || saved.pane.scrollTop !== saved.scrollTop) return;
+    saved.pane.scrollTop += band.current.getBoundingClientRect().top - saved.top;
+  }, [gap.from, gap.to]);
 
   /** Open, and keep the band under the cursor where it was.
    *
@@ -44,26 +55,24 @@ export function Gap({ gap, onOpen, children }: GapProps) {
    * the band is gone and there is nothing to hold still, which is fine — that
    * press ended the reading rather than continuing it. */
   async function pull(range: Range) {
-    const pane = band.current?.closest(".pane");
-    const scrollTop = pane?.scrollTop;
-    const before = band.current?.getBoundingClientRect().top;
+    const pane = band.current?.closest<HTMLElement>(".pane");
+    anchor.current = pane && band.current ? { pane, scrollTop: pane.scrollTop, top: band.current.getBoundingClientRect().top, from: gap.from, to: gap.to } : null;
     setError(null);
     try {
       await onOpen(range);
     } catch (e) {
+      anchor.current = null;
       setError(said(e));
       return;
     }
-    requestAnimationFrame(() => {
-      // A scroll while the lines loaded supersedes the position held at the click.
-      if (!pane || pane.scrollTop !== scrollTop || before === undefined || !band.current) return;
-      pane.scrollTop += band.current.getBoundingClientRect().top - before;
-    });
+
   }
 
   return (
     <div
       ref={band}
+      data-new-from={gap.from} data-new-to={gap.to}
+      data-old-from={gap.from + gap.shift} data-old-to={gap.to + gap.shift}
       className="gap flex items-center gap-1 bg-sunken px-3 py-1 text-xs text-ink-muted"
     >
       {fitsInOneStep(gap) ? (
@@ -133,3 +142,5 @@ type GapProps = {
 };
 
 type PullProps = { label: string; onPull: () => void; children: React.ReactNode };
+
+type GapAnchor = { pane: HTMLElement; scrollTop: number; top: number; from: number; to: number };

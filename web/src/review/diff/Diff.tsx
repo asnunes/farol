@@ -19,7 +19,7 @@ import type { CommentView, FileDiff, FileView } from "@/api";
  * are the part nobody asked for yet: they draw as one band with the controls
  * that open them, and what comes back sits in the reading order it has in the
  * file, above or below whatever is still closed. */
-export function Diff({ diff, file, view, comments, actions }: DiffProps) {
+export function Diff({ diff, file, view, comments, actions, excerpt = false }: DiffProps) {
   const { opened, open } = useOpened(file.path);
 
   // One selection per file: the reader writes one comment at a time, and a
@@ -56,7 +56,7 @@ export function Diff({ diff, file, view, comments, actions }: DiffProps) {
     select,
   };
 
-  const gaps = gapsOf(diff);
+  const gaps = excerpt ? [] : gapsOf(diff);
   const last = diff.hunks.at(-1);
   const below =
     last && gaps.find((g) => g.from === last.newStart + last.newLines);
@@ -178,6 +178,7 @@ const TAB = 8;
 const empty: Opening<OpenedRange> = { above: [], closed: null };
 
 type DiffProps = {
+  excerpt?: boolean;
   diff: FileDiff;
   file: FileView;
   view: DiffView;

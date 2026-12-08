@@ -196,6 +196,15 @@ impl ReviewScopeSource for FakeDiffSource {
 }
 
 impl FileDiffSource for FakeDiffSource {
+    fn side_hash(&self, path: &str, side: crate::diff::domain::Side) -> Result<Option<String>> {
+        let hash = self.content_hash(path)?;
+        Ok(Some(if side == crate::diff::domain::Side::Old {
+            format!("old-{hash}")
+        } else {
+            hash
+        }))
+    }
+
     fn file_diff(&self, path: &str) -> Result<FileDiff> {
         // The real source refuses a path outside the window; a fake that did
         // not would let tests pass over behaviour that does not exist.
@@ -505,6 +514,7 @@ pub fn fake_ports(paths: &[&str]) -> (tempfile::TempDir, crate::cmd::Ports) {
         progress: Arc::new(InMemoryProgressRepository::default()),
         lens_catalog: Arc::new(InMemoryLensCatalog::default()),
         lens_answers: Arc::new(InMemoryLensAnswers::default()),
+        review_definitions: Arc::new(InMemoryReviewDefinitions::default()),
         modes: Arc::new(InMemoryModeStore::default()),
         drafts: Arc::new(InMemoryPullDrafts::default()),
         pulls: unhosted.clone(),
@@ -1222,6 +1232,10 @@ impl crate::lenses::domain::LensCatalogRepository for InMemoryLensCatalog {
 pub struct InMemoryLensAnswers(Mutex<Vec<crate::lenses::domain::LensAnswer>>);
 
 impl crate::lenses::domain::LensAnswerRepository for InMemoryLensAnswers {
+    fn replace(&self, answers: &[crate::lenses::domain::LensAnswer]) -> Result<()> {
+        *self.0.lock().unwrap() = answers.to_vec();
+        Ok(())
+    }
     fn all(&self) -> crate::error::Result<Vec<crate::lenses::domain::LensAnswer>> {
         Ok(self.0.lock().unwrap().clone())
     }
@@ -1306,5 +1320,43 @@ mod tests {
                 url: "https://example.test/1".into(),
             }
         );
+    }
+}
+
+pub fn catalog_edits(
+    repository: Arc<dyn crate::lenses::domain::LensCatalogRepository>,
+) -> crate::lenses::application::CatalogEdits {
+    crate::lenses::application::CatalogEdits::new(repository, Arc::new(FakeConfigPublisher))
+}
+
+pub struct FakeConfigPublisher;
+impl crate::lenses::domain::ConfigPublished for FakeConfigPublisher {
+    fn published(&self, _: &crate::lenses::domain::EffectiveCatalog) -> crate::error::Result<()> {
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct InMemoryReviewDefinitions(Mutex<Option<crate::lenses::domain::EffectiveCatalog>>);
+impl crate::lenses::domain::ReviewDefinitions for InMemoryReviewDefinitions {
+    fn load(&self) -> Result<Option<crate::lenses::domain::EffectiveCatalog>> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    fn save(&self, catalog: &crate::lenses::domain::EffectiveCatalog) -> Result<()> {
+        *self.0.lock().unwrap() = Some(catalog.clone());
+        Ok(())
+    }
+}
+
+pub fn submission(lens: &str, text: &str) -> crate::lenses::domain::AnswerSubmission {
+    use crate::lenses::domain::*;
+    AnswerSubmission {
+        instructions_version: LensCatalog::default()
+            .instructions_version(&LensId::parse(lens).unwrap())
+            .unwrap(),
+        text: text.into(),
+        references: vec![],
+        highlights: vec![],
+        represented_paths: Default::default(),
     }
 }

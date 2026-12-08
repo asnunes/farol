@@ -8,7 +8,7 @@ const overview: LensRow = { id: "overview", title: "Overview", group: "pr", prom
 
 beforeEach(() => {
   vi.spyOn(api, "config").mockResolvedValue(config("Answer it."));
-  vi.spyOn(api, "lenses").mockResolvedValue({ lenses: [overview] });
+  vi.spyOn(api, "authoring").mockResolvedValue({ lenses: [{ ...overview, highlights: [] }], highlights: [], problems: [] });
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -21,7 +21,7 @@ it("saves a switch as it is flipped, with no bar to press", async () => {
   await waitFor(() => expect(save).toHaveBeenCalledWith("open_browser", false));
   await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("false"));
   expect(api.config).toHaveBeenCalledTimes(1);
-  expect(api.lenses).not.toHaveBeenCalled();
+  expect(api.authoring).not.toHaveBeenCalled();
   expect(screen.queryByRole("region", { name: "Unsaved changes" })).toBeNull();
 });
 
@@ -67,38 +67,32 @@ it("keeps a draft the server refused, with the reason under it", async () => {
   expect(screen.getByText("1 unsaved change")).toBeTruthy();
 });
 
-it("flips a lens at once, but holds its words, a new lens and a deletion for Save", async () => {
-  const change = vi.spyOn(api, "saveLens").mockResolvedValue({ lenses: [overview] });
-  const batch = vi.spyOn(api, "saveLensDrafts")
-    .mockResolvedValueOnce({ resource: { lenses: [overview] }, errors: { "new:1": "Invalid title" } })
-    .mockResolvedValue({ resource: { lenses: [overview] }, errors: {} });
-  show("lenses");
+it("keeps list controls and editor drafts together until Save", async () => {
+  const save = vi.spyOn(api, "saveAuthoring").mockResolvedValue({ resource: { lenses: [{...overview, highlights: [], enabled: false, title: "Summary"}], highlights: [], problems: [] }, errors: {}, created: {}, warning: null });
+  show("authoring");
+  fireEvent.click(await screen.findByRole("switch", { name: "Enable Overview" }));
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Edit Overview" }));
+  fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Summary" } });
+  fireEvent.click(screen.getByRole("button", { name: "Back to lenses" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Save configuration" }));
+  await waitFor(() => expect(save).toHaveBeenCalledWith([{ key: "overview", change: {kind: "edit-lens", id: "overview", title: "Summary", group: "pr", prompt: "Say it.", enabled: false, highlights: []} }]));
+  expect(await screen.findByText("Configuration saved.")).toBeTruthy();
+});
 
-  fireEvent.click(await screen.findByRole("switch", { name: "Overview is on" }));
-  await waitFor(() => expect(change).toHaveBeenCalledWith("overview", { enabled: false }));
-
-  fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-  fireEvent.change(screen.getByRole("textbox", { name: "Title" }), { target: { value: "Summary" } });
-  fireEvent.click(screen.getAllByRole("button", { name: "Add lens" })[2]);
-  fireEvent.change(screen.getAllByRole("textbox", { name: "Title" })[1], { target: { value: "Migrations" } });
-  fireEvent.change(screen.getAllByRole("textbox", { name: /Prompt/ })[1], { target: { value: "What each does." } });
-  expect(screen.getByText("2 unsaved changes")).toBeTruthy();
-
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  expect(await screen.findByText("Invalid title")).toBeTruthy();
-  expect(batch.mock.calls).toEqual([[[
-    { key: "lens:overview", kind: "edit", id: "overview", title: "Summary", prompt: "Say it." },
-    { key: "new:1", kind: "add", group: "file", title: "Migrations", prompt: "What each does." },
-  ]]]);
-  expect(screen.getByText("1 unsaved change")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(screen.queryByText("1 unsaved change")).toBeNull());
-  expect(batch.mock.calls[1][0].map(change => change.key)).toEqual(["new:1"]);
-
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
-  expect(batch).toHaveBeenCalledTimes(2);
-  fireEvent.click(screen.getByRole("button", { name: "Save" }));
-  await waitFor(() => expect(batch).toHaveBeenLastCalledWith([{ key: "lens:overview", kind: "remove", id: "overview" }]));
+it("previews unsaved instructions without saving and returns to the editor", async () => {
+  const preview = vi.spyOn(api, "previewSkill").mockResolvedValue({ markdown: "# Farol\nDraft instructions" });
+  const save = vi.spyOn(api, "saveAuthoring");
+  show("authoring");
+  fireEvent.click(await screen.findByRole("button", {name: "Edit Overview"}));
+  fireEvent.change(screen.getByRole("textbox", {name: "Lens prompt"}), {target: {value: "Explain this change."}});
+  fireEvent.click(screen.getByRole("button", {name: "Open"}));
+  expect(await screen.findByText("Draft instructions")).toBeTruthy();
+  expect(preview.mock.calls[0][0][0].change).toMatchObject({prompt: "Explain this change."});
+  expect(save).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", {name: "Close"}));
+  expect((screen.getByRole("textbox", {name: "Lens prompt"}) as HTMLTextAreaElement).value).toBe("Explain this change.");
 });
 
 it("asks before leaving with something unsaved", async () => {

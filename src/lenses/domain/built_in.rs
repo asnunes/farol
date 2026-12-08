@@ -28,6 +28,17 @@ impl BuiltIn {
             title: self.title.into(),
             group: self.group,
             prompt: self.prompt.into(),
+            highlights: match self.id {
+                "summary" => vec![super::HighlightSelection {
+                    highlight_id: super::HighlightId::parse("focus").unwrap(),
+                    additional_prompt: None,
+                }],
+                "smell" => vec![super::HighlightSelection {
+                    highlight_id: super::HighlightId::parse("smell").unwrap(),
+                    additional_prompt: None,
+                }],
+                _ => vec![],
+            },
         }
     }
 }
@@ -65,7 +76,7 @@ pub(super) const BUILT_IN: &[BuiltIn] = &[
         id: "summary",
         title: "Summary",
         group: LensGroup::Block,
-        prompt: "What this block does and why, and how it is built, for a reader who has never seen its types. Start with what the block makes the code do and the decision behind it: what was chosen, the alternative dropped and what the choice costs. Then how its files fit together, starting from the file left open as the block's core and saying why the change lives there, then what the others do around it, each type or file named with what it does. Do not repeat the block's context, which is one sentence on the problem the block solves.",
+        prompt: "What this block does and why, and how it is built, for a reader who has never seen its types. Start with what the block makes the code do and the decision behind it: what was chosen, the alternative dropped and what the choice costs. Then how its files fit together, starting from the behavior that ties the files together and saying why the change lives there, then what the others do around it, each type or file named with what it does. Do not repeat the block's context, which is one sentence on the problem the block solves.",
         enabled: true,
         about_lines: 6,
     },
@@ -81,7 +92,7 @@ pub(super) const BUILT_IN: &[BuiltIn] = &[
         id: "smell",
         title: "Smell",
         group: LensGroup::File,
-        prompt: "Only for a file whose code has a smell the reviewer should see before approving: duplicated logic, a responsibility in the wrong layer, a hidden coupling, an abstraction with one use, a rule broken from CLAUDE.md or AGENTS.md. Say what the smell is and where, with its line, and always pass --open '<the smell, in a few words>'. Write an empty text for every other file; style and naming are not smells.",
+        prompt: "Only for a file whose code has a smell the reviewer should see before approving: duplicated logic, a responsibility in the wrong layer, a hidden coupling, an abstraction with one use, a rule broken from CLAUDE.md or AGENTS.md. Say what the smell is and where, with its line, using the selected highlight to explain the concern. Write an empty text for every other file; style and naming are not smells.",
         enabled: true,
         about_lines: 3,
     },

@@ -98,6 +98,20 @@ impl ReviewScopeSource for GixSource {
 }
 
 impl FileDiffSource for GixSource {
+    fn side_hash(&self, path: &str, side: crate::diff::domain::Side) -> Result<Option<String>> {
+        let change = self
+            .scope
+            .change(path)
+            .ok_or_else(|| Error::from(self.scope.reject(path)))?;
+        Ok(match side {
+            crate::diff::domain::Side::Old => self
+                .base_blobs
+                .get(change.old_path.as_deref().unwrap_or(path)),
+            crate::diff::domain::Side::New => self.head_blobs.get(path),
+        }
+        .map(Blob::hash))
+    }
+
     fn file_diff(&self, path: &str) -> Result<FileDiff> {
         let change = self
             .scope

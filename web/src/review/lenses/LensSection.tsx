@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LensState } from "@/review/lenses/LensState";
-import { LensText } from "@/review/lenses/LensText";
+import { ReportText } from "@/review/ReportText";
 import { SeenBox } from "@/review/lenses/SeenBox";
 import { ProseThreads } from "@/review/ProseThreads";
 import type { LensActions } from "@/hooks/useComments";
@@ -13,8 +13,8 @@ import type { CitationView, LensView } from "@/api";
 export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSectionProps) {
   // Seen folds it away, like a file marked read, unless the reader said
   // otherwise against the mark it has now.
-  const open = folds.isOpen(lens.key, lens.seen);
-  const setOpen = (next: boolean) => folds.set(lens.key, lens.seen, next);
+  const open = folds.isOpen(lens.key, false);
+  const setOpen = (next: boolean) => folds.set(lens.key, false, next);
 
   return (
     <section className="lens border-b border-rule bg-ground px-4 py-3 md:px-6" data-lens={lens.id} data-lens-key={lens.key} data-place data-done={lens.seen ? "true" : undefined}>
@@ -38,12 +38,9 @@ export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSecti
           <p className="mt-1 pl-7 font-sans text-sm text-ink-muted">Not written yet — written on the next map update.</p>
         ) : (
           <>
-            <LensText
-              className={`mt-1 max-w-[72ch] pl-7 font-serif text-sm leading-relaxed text-ink-soft ${lens.state === "outdated" ? "opacity-70" : ""}`}
-              text={lens.text}
-              citations={lens.citations}
-              onCite={onCite}
-            />
+            <div className="mt-2 max-w-[76ch] pl-7 font-serif text-sm leading-relaxed text-ink-soft"><ReportText lens={lens} onCite={onCite}/></div>
+            {lens.canRemoveSeenMark && !lens.seen && <button className="mt-2 pl-7 text-xs text-ink-muted underline" onClick={() => onSeen(lens, false)}>Clear previous seen mark</button>}
+
           </>
         ))}
       {/* Outside the fold: a lens folded away once seen, or not written yet,

@@ -76,8 +76,8 @@ describe("telling the files in the sidebar apart", () => {
     expect(named("src/diff/domain/mod.rs").textContent).toBe("diff/domain/mod.rs");
   });
 
-  it("keeps why a file is in focus, next to its path", async () => {
-    show(review([{ ...block("one", []), files: [file("src/gen/schema.rs", { focus: "generated" })] }]));
+  it("keeps a file note, next to its path", async () => {
+    show(review([{ ...block("one", []), files: [file("src/gen/schema.rs", { note: "generated" })] }]));
 
     fireEvent.focus(named("src/gen/schema.rs"));
 

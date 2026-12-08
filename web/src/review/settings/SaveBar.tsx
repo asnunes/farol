@@ -3,7 +3,7 @@ import { LoadingButton } from "@/components/ui/loading-button";
 
 /** One place to write what a section holds, there only while it holds
  * something: a Save beside every field was a row of buttons to hunt along. */
-export function SaveBar({ count, saving, onSave, onDiscard }: SaveBarProps) {
+export function SaveBar({ count, saving, onSave, onDiscard, label = "Save" }: SaveBarProps) {
   return (
     <div role="region" aria-label="Unsaved changes" className="savebar flex items-center justify-between gap-3 border-t border-rule bg-surface px-4 py-2.5 md:px-8">
       <span className="font-sans text-sm text-ink-muted">
@@ -14,7 +14,7 @@ export function SaveBar({ count, saving, onSave, onDiscard }: SaveBarProps) {
           Discard
         </Button>
         <LoadingButton size="sm" loading={saving} loadingLabel="Saving…" onClick={onSave}>
-          Save
+          {label}
         </LoadingButton>
       </div>
     </div>
@@ -22,6 +22,7 @@ export function SaveBar({ count, saving, onSave, onDiscard }: SaveBarProps) {
 }
 
 type SaveBarProps = {
+  label?: string;
   count: number;
   saving: boolean;
   onSave: () => void;

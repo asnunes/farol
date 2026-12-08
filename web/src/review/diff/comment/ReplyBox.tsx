@@ -27,7 +27,7 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
     <div className="replybox flex flex-col gap-2">
       <Textarea
         ref={box}
-        aria-label="Reply to this comment"
+        aria-label="Reply in this conversation"
         className="resize-y border-rule-strong bg-surface font-sans text-sm text-ink"
         rows={2}
         placeholder={

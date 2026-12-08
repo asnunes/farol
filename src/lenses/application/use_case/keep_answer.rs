@@ -1,5 +1,5 @@
 use crate::error::Result;
-use crate::lenses::application::{Aim, Said, ShowAnswer, WriteAnswer};
+use crate::lenses::application::{Aim, ShowAnswer, WriteAnswer};
 use crate::lenses::domain::{LensAnswer, LensError, LensId};
 
 /// Keep what a lens said, against the review as it is now.
@@ -20,18 +20,16 @@ impl KeepAnswer {
         Self { show, write }
     }
 
-    pub fn execute(&self, id: &LensId, aim: Aim) -> Result<LensAnswer> {
-        let Some(answer) = self.show.execute(id, aim.clone())? else {
+    pub fn execute(
+        &self,
+        id: &LensId,
+        aim: Aim,
+        instructions_version: String,
+    ) -> Result<LensAnswer> {
+        let Some(answer) = self.show.execute(id, aim.clone())?.answer else {
             return Err(LensError::NothingToKeep { id: id.to_string() }.into());
         };
-        self.write.execute(
-            id,
-            aim,
-            Said {
-                text: answer.text,
-                open: answer.open,
-            },
-        )
+        self.write.keep(id, aim, &answer, instructions_version)
     }
 }
 
@@ -56,16 +54,29 @@ mod tests {
             svc.versions,
         );
         let id = LensId::parse("overview").unwrap();
-        let mut old = write.execute(&id, Aim::Pr, "It retries.".into()).unwrap();
+        let mut old = write
+            .execute(
+                &id,
+                Aim::Pr,
+                crate::testing::submission("overview", "It retries."),
+            )
+            .unwrap();
         old.covers = vec![Covered {
             path: "a.rs".into(),
             blob: "before".into(),
         }];
         answers.write(&old).unwrap();
 
-        let kept = KeepAnswer::new(ShowAnswer::new(answers), write)
-            .execute(&id, Aim::Pr)
-            .unwrap();
+        let kept = KeepAnswer::new(
+            ShowAnswer::new(answers, Arc::new(InMemoryLensCatalog::default())),
+            write,
+        )
+        .execute(
+            &id,
+            Aim::Pr,
+            crate::testing::submission("overview", "").instructions_version,
+        )
+        .unwrap();
 
         assert_eq!(kept.text, "It retries.");
         assert_ne!(
@@ -87,10 +98,17 @@ mod tests {
             svc.versions,
         );
 
-        let error = KeepAnswer::new(ShowAnswer::new(answers), write)
-            .execute(&LensId::parse("risk").unwrap(), Aim::Pr)
-            .unwrap_err()
-            .to_string();
+        let error = KeepAnswer::new(
+            ShowAnswer::new(answers, Arc::new(InMemoryLensCatalog::default())),
+            write,
+        )
+        .execute(
+            &LensId::parse("risk").unwrap(),
+            Aim::Pr,
+            crate::testing::submission("risk", "").instructions_version,
+        )
+        .unwrap_err()
+        .to_string();
 
         assert!(error.contains("farol lens write"), "{error}");
     }

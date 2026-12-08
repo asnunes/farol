@@ -10,6 +10,8 @@ export function scrollToFile(path: string) {
     const file = document.querySelector<HTMLElement>(
       `[data-path="${CSS.escape(path)}"]`,
     );
+    const disclosure = file?.closest("details");
+    if (disclosure) disclosure.open = true;
     file?.scrollIntoView({ block: "start" });
 
     // A file that opens a block is reached through the block. The band above it
@@ -71,10 +73,19 @@ export function scrollToLens(key: string) {
 export function scrollToLine(path: string, side: "old" | "new", line: number) {
   const giveUp = Date.now() + WAITS_FOR_THREAD;
   let approached = false;
+  let openedGap = false;
   const look = () => {
     const file = document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`);
     const row = file?.querySelector<HTMLElement>(`.row[data-${side}="${line}"]`);
     if (!row) {
+      if (!openedGap && file) {
+        const gap = [...file.querySelectorAll<HTMLElement>(".gap")].find(g => Number(g.dataset[`${side}From`]) <= line && line <= Number(g.dataset[`${side}To`]));
+        if (gap) {
+          openedGap = true;
+          gap.scrollIntoView({ block: "center" });
+          [...gap.querySelectorAll<HTMLButtonElement>("button")].at(-1)?.click();
+        }
+      }
       // A long diff only draws the windows near the screen. Bring the one
       // holding the line near once, and it draws the row this is waiting for.
       const window = !approached && file ? windowHolding(file, side, line) : null;
@@ -150,6 +161,8 @@ export function isSettling() {
  * files out as one flat list, in reading order, so only the first file of a
  * block has one before it. */
 function opens(file: HTMLElement | null | undefined) {
+  const block = file?.closest<HTMLElement>(".report-block");
+  if (block?.querySelector(".filesection") === file) return block;
   // The block's lenses and the line where its code starts sit between the
   // band and its first file, and belong to the band.
   let before = file?.previousElementSibling;

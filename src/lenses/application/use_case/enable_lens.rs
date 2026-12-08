@@ -1,22 +1,22 @@
-use std::sync::Arc;
-
 use crate::error::Result;
-use crate::lenses::domain::{LensCatalog, LensCatalogRepository, LensId};
+use crate::lenses::domain::{LensCatalog, LensId};
 
 #[derive(Clone)]
 pub struct EnableLens {
-    catalog: Arc<dyn LensCatalogRepository>,
+    catalog: crate::lenses::application::CatalogEdits,
 }
 
 impl EnableLens {
-    pub fn new(catalog: Arc<dyn LensCatalogRepository>) -> Self {
+    pub fn new(catalog: crate::lenses::application::CatalogEdits) -> Self {
         Self { catalog }
     }
 
     pub fn execute(&self, id: &LensId) -> Result<LensCatalog> {
-        let mut catalog = self.catalog.read()?;
-        catalog.switch(id, true)?;
-        self.catalog.write(&catalog)?;
-        Ok(catalog)
+        self.catalog
+            .apply(|catalog| {
+                catalog.switch(id, true)?;
+                Ok(())
+            })?
+            .require_published()
     }
 }

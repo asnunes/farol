@@ -2,7 +2,7 @@
 import type { BlockView } from "./BlockView";
 import type { LensView } from "./LensView";
 
-export type ReviewView = { branch: string, base: string, generatedAt: string, commitsBehind: number, blocks: Array<BlockView>, 
+export type ReviewView = { importedDefinitions: boolean, branch: string, base: string, generatedAt: string, commitsBehind: number, blocks: Array<BlockView>, 
 /**
  * Files in the diff that no block mentions — only possible when the map is
  * behind the branch. Shown as a warning, never silently dropped.
@@ -19,7 +19,7 @@ unmapped: Array<string>, totalFiles: number, viewedFiles: number,
  * and once to wrap the key that walks to the next unread file, each with
  * its own idea of what to do when there is none left.
  */
-firstUnread: string | null, 
+firstUnread: string | null, readingOrder: Array<string>, 
 /**
  * The pull request's lenses, in order, before the first block.
  */

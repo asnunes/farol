@@ -2,7 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{Citation, LensId, stable_hash};
+use super::{LensId, stable_hash};
 use crate::map::domain::Slug;
 
 /// One lens's answer for one target.
@@ -22,15 +22,23 @@ pub struct LensAnswer {
     pub written_at: String,
     pub covers: Vec<Covered>,
     pub prompt_hash: String,
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub citations: Vec<Citation>,
-    /// Why the reader should see this file's code, when the lens says so. Only
-    /// a file lens opens its file, and only by saying what will be seen there.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub open: Option<String>,
+    pub references: Vec<super::Reference>,
+    pub highlights: Vec<super::HighlightOccurrence>,
+    pub represented_paths: std::collections::BTreeSet<String>,
+    pub reference_evidence: Vec<super::ReferenceEvidence>,
 }
 
 impl LensAnswer {
+    pub fn submission(&self, instructions_version: String) -> super::AnswerSubmission {
+        super::AnswerSubmission {
+            instructions_version,
+            text: self.text.clone(),
+            references: self.references.clone(),
+            highlights: self.highlights.clone(),
+            represented_paths: self.represented_paths.clone(),
+        }
+    }
+
     /// Whether it was written against what is under review now.
     pub fn freshness(&self, now: &[Covered], prompt_hash: &str) -> Freshness {
         let changed = self
@@ -51,14 +59,22 @@ impl LensAnswer {
     /// Identifies the words the reader saw across commits. Block reading
     /// progress also tracks the file contents accepted with those words.
     pub fn fingerprint(&self) -> String {
-        stable_hash(&self.text)
+        stable_hash(
+            &serde_json::to_string(&(
+                &self.text,
+                &self.references,
+                &self.highlights,
+                &self.represented_paths,
+            ))
+            .expect("serializable answer"),
+        )
     }
 
     /// A block check also accepts the current blobs. Rewriting the answer or
     /// changing those files must invalidate a gesture from an older page.
     pub fn read_version(&self, block_files: &[Covered]) -> String {
         stable_hash(
-            &serde_json::to_string(&(&self.text, &self.citations, &self.open, block_files))
+            &serde_json::to_string(&(&self.fingerprint(), &self.reference_evidence, block_files))
                 .expect("serializable lens content"),
         )
     }
@@ -177,8 +193,10 @@ mod tests {
             written_at: "abc".into(),
             covers,
             prompt_hash: "p".into(),
-            citations: vec![],
-            open: None,
+            references: vec![],
+            highlights: vec![],
+            represented_paths: Default::default(),
+            reference_evidence: vec![],
         }
     }
 

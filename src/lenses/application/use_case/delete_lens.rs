@@ -1,23 +1,23 @@
-use std::sync::Arc;
-
 use crate::error::Result;
-use crate::lenses::domain::{LensCatalog, LensCatalogRepository, LensId};
+use crate::lenses::domain::{LensCatalog, LensId};
 
 /// Remove a lens for good, one farol ships included.
 #[derive(Clone)]
 pub struct DeleteLens {
-    catalog: Arc<dyn LensCatalogRepository>,
+    catalog: crate::lenses::application::CatalogEdits,
 }
 
 impl DeleteLens {
-    pub fn new(catalog: Arc<dyn LensCatalogRepository>) -> Self {
+    pub fn new(catalog: crate::lenses::application::CatalogEdits) -> Self {
         Self { catalog }
     }
 
     pub fn execute(&self, id: &LensId) -> Result<LensCatalog> {
-        let mut catalog = self.catalog.read()?;
-        catalog.delete(id)?;
-        self.catalog.write(&catalog)?;
-        Ok(catalog)
+        self.catalog
+            .apply(|catalog| {
+                catalog.delete(id)?;
+                Ok(())
+            })?
+            .require_published()
     }
 }

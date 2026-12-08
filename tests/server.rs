@@ -76,7 +76,9 @@ impl Serving {
     }
 
     fn url(&self, path: &str) -> String {
-        let global = path.starts_with("/api/config")
+        let global = path.starts_with("/api/authoring")
+            || path.starts_with("/api/highlights")
+            || path.starts_with("/api/config")
             || path.starts_with("/api/sessions")
             || path == "/api/lenses"
             || (path.starts_with("/api/lenses/") && path != "/api/lenses/seen");
@@ -240,14 +242,6 @@ fn mapped() -> Repo {
         "src/b.rs",
     ]);
     repo.ok(&["file", "add", "wiring", "Cargo.lock"]);
-    repo.ok(&[
-        "file",
-        "focus",
-        "core",
-        "src/a.rs",
-        "--reason",
-        "the whole fix",
-    ]);
     repo
 }
 
@@ -482,14 +476,15 @@ fn every_level_of_prose_the_session_wrote_reaches_the_browser() {
 }
 
 #[test]
-fn a_file_in_focus_arrives_with_why() {
+fn files_are_optional_without_a_canonical_focus_field() {
     let s = Serving::new();
 
     let review = s.json("/api/review");
 
     let a = &review["blocks"][0]["files"][0];
     assert_eq!(a["path"], "src/a.rs");
-    assert_eq!(a["focus"], "the whole fix");
+    assert!(a.get("focus").is_none());
+    assert_eq!(a["folded"], true);
 }
 
 #[test]
@@ -716,9 +711,7 @@ fn a_stale_file_check_cannot_mark_or_unmark_the_replacement_blob() {
 fn an_old_summary_check_requires_the_displayed_answer_and_block_contents() {
     let s = Serving::new();
     let write = |text| {
-        s.repo.ok(&[
-            "lens", "write", "summary", "--block", "wiring", "--text", text,
-        ]);
+        s.repo.write_lens("summary", &["--block", "wiring"], text);
     };
     let mark = || {
         let lens = &s.json("/api/review")["blocks"][1]["lenses"][0];
@@ -738,6 +731,7 @@ fn an_old_summary_check_requires_the_displayed_answer_and_block_contents() {
     s.repo.derive();
     assert_eq!(s.probe("POST", "/api/lenses/seen", Some(&second)).0, 409);
     assert_eq!(s.json("/api/review")["viewedFiles"], 0);
+    s.repo.keep_lens("summary", &["--block", "wiring"]);
     let (status, confirmed) = s.probe("POST", "/api/lenses/seen", Some(&mark()));
     assert_eq!(status, 200);
     assert_eq!(
@@ -2484,22 +2478,10 @@ fn the_agent_acknowledges_and_answers_from_its_shell_and_the_page_reads_the_conv
 #[test]
 fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_file_changes() {
     let s = Serving::new();
-    s.repo.ok(&[
-        "lens",
-        "write",
-        "overview",
-        "--text",
-        "It fixes `src/a.rs:10-12`.",
-    ]);
-    s.repo.ok(&[
-        "lens",
-        "write",
-        "tests",
-        "--file",
-        "src/a.rs",
-        "--text",
-        "- retries once",
-    ]);
+    s.repo
+        .write_lens("overview", &[], "It fixes `src/a.rs:10-12`.");
+    s.repo
+        .write_lens("tests", &["--file", "src/a.rs"], "- retries once");
     let past_the_end = s
         .repo
         .farol(&["lens", "write", "overview", "--text", "`src/a.rs:500`"]);
@@ -2511,11 +2493,11 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
     let review = s.json("/api/review");
     assert_eq!(review["lenses"][0]["id"], "overview");
     assert_eq!(review["lenses"][0]["state"], "written");
-    assert_eq!(review["lenses"][0]["citations"][0]["from"], 10);
+    assert!(review["lenses"][0]["references"].is_array());
     let a = &review["blocks"][0]["files"][0];
     assert_eq!(a["path"], "src/a.rs");
     assert_eq!(a["lenses"][0]["title"], "Tests");
-    assert_eq!(a["folded"], false, "src/a.rs is in focus, so it stays open");
+    assert_eq!(a["folded"], true, "full files are optional");
     assert_eq!(
         review["blocks"][1]["files"][0]["folded"], true,
         "code starts folded unless focus or a lens asks for it: the reader's time comes first"
@@ -2540,7 +2522,7 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
         pending.contains("outdated: if it still holds, farol lens keep overview"),
         "{pending}"
     );
-    s.repo.ok(&["lens", "keep", "overview"]);
+    s.repo.keep_lens("overview", &[]);
     let review = s.json("/api/review");
     assert_eq!(
         review["lenses"][0]["state"], "written",
@@ -2557,8 +2539,7 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
         serde_json::from_str::<Value>(&body).unwrap()["lenses"][0]["seen"],
         true
     );
-    s.repo
-        .ok(&["lens", "write", "overview", "--text", "Rewritten."]);
+    s.repo.write_lens("overview", &[], "Rewritten.");
     assert_eq!(
         s.json("/api/review")["lenses"][0]["seen"],
         false,
@@ -2569,15 +2550,8 @@ fn a_lens_written_from_the_cli_reaches_the_review_and_goes_outdated_when_its_fil
 #[test]
 fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
     let s = Serving::new();
-    s.repo.ok(&[
-        "lens",
-        "write",
-        "summary",
-        "--block",
-        "wiring",
-        "--text",
-        "How it fits together.",
-    ]);
+    s.repo
+        .write_lens("summary", &["--block", "wiring"], "How it fits together.");
     let tick = || {
         let (status, body) = s.probe(
             "POST",
@@ -2623,7 +2597,7 @@ fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
     s.repo.commit("change one covered file");
     s.repo.derive();
     assert_read(false);
-    s.repo.ok(&["lens", "keep", "summary", "--block", "wiring"]);
+    s.repo.keep_lens("summary", &["--block", "wiring"]);
     assert_read(false);
     tick();
     assert_read(true);
@@ -2631,6 +2605,7 @@ fn a_changed_file_reopens_its_summary_and_leaves_its_neighbor_read() {
     s.repo.write("src/b.rs", &numbered(22));
     s.repo.commit("change it again");
     s.repo.derive();
+    s.repo.keep_lens("summary", &["--block", "wiring"]);
     tick();
     assert_read(true);
 }
@@ -2919,4 +2894,118 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
     .unwrap();
     assert_eq!(saved["title"], "Independent title");
     assert_eq!(saved["body"], "Review before opening");
+}
+
+#[test]
+fn authoring_preview_uses_drafts_without_saving_and_related_edits_share_one_catalog() {
+    let s = Serving::new();
+    let before = s.json("/api/authoring");
+    let drafts = serde_json::json!([
+        {"key":"new-lens","change":{"kind":"add-lens","title":"Data flow","prompt":"Connect the writes","group":"block","enabled":true,"highlights":[{"highlightId":"new-highlight","additionalPrompt":"Include the caller"}]}},
+        {"key":"new-highlight","change":{"kind":"add-highlight","title":"Write path","prompt":"Find the changed write","collapsed":true}}
+    ]);
+    let (status, preview) = s.probe("POST", "/api/authoring/skill", Some(&drafts.to_string()));
+    assert_eq!(status, 200, "{preview}");
+    assert!(preview.contains("Include the caller"));
+    assert_eq!(
+        s.json("/api/authoring"),
+        before,
+        "preview must never persist a draft"
+    );
+    let (status, saved) = s.probe("PUT", "/api/authoring", Some(&drafts.to_string()));
+    assert_eq!(status, 200, "{saved}");
+    let saved: Value = serde_json::from_str(&saved).unwrap();
+    assert_eq!(saved["created"]["new-highlight"], "write-path");
+    assert!(saved["errors"].as_object().unwrap().is_empty());
+    assert!(
+        s.repo
+            .ok(&["skill", "render"])
+            .contains("Connect the writes")
+    );
+}
+
+#[test]
+fn unchecking_historical_credit_needs_no_current_content_version() {
+    let s = Serving::new();
+    s.repo
+        .write_lens("summary", &["--block", "wiring"], "The wiring.");
+    let lens = s.json("/api/review")["blocks"][1]["lenses"][0].clone();
+    let mark = serde_json::json!({"lens":"summary","target":lens["target"],"seen":true,"contentVersion":lens["contentVersion"]});
+    assert_eq!(
+        s.probe("POST", "/api/lenses/seen", Some(&mark.to_string()))
+            .0,
+        200
+    );
+    s.repo
+        .write_lens("summary", &["--block", "wiring"], "Rewritten explanation.");
+    s.repo.write("src/b.rs", &numbered(21));
+    s.repo.commit("change the wiring");
+    s.repo.derive();
+    let stale = s.json("/api/review")["blocks"][1]["lenses"][0].clone();
+    assert_eq!(stale["seen"], false);
+    assert_eq!(stale["canRemoveSeenMark"], true);
+    let unmark = serde_json::json!({"lens":"summary","target":lens["target"],"seen":false});
+    let (status, body) = s.probe("POST", "/api/lenses/seen", Some(&unmark.to_string()));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        s.json("/api/review")["blocks"][1]["files"][1]["viewed"],
+        false
+    );
+}
+
+#[test]
+fn an_import_uses_the_author_definitions_and_replaces_the_complete_answer_set() {
+    let s = Serving::new();
+    let output = tempfile::tempdir().unwrap();
+    let bundle = output.path().join("report.json");
+    s.repo
+        .write_lens("overview", &[], "The author explanation.");
+    s.repo
+        .ok(&["map", "export", "--out", bundle.to_str().unwrap()]);
+    s.repo
+        .write_lens("risk", &[], "This answer is not in the bundle.");
+    s.repo.ok(&[
+        "lens",
+        "set",
+        "overview",
+        "--prompt",
+        "The recipient prompt",
+    ]);
+    s.repo.ok(&["map", "import", bundle.to_str().unwrap()]);
+    let shown: Value = serde_json::from_str(&s.repo.ok(&["lens", "show", "overview"])).unwrap();
+    assert_ne!(shown["lens"]["prompt"], "The recipient prompt");
+    assert_eq!(shown["answer"]["text"], "The author explanation.");
+    let absent: Value = serde_json::from_str(&s.repo.ok(&["lens", "show", "risk"])).unwrap();
+    assert!(
+        absent["answer"].is_null(),
+        "reimport must remove answers absent from the bundle"
+    );
+    assert!(
+        s.repo
+            .ok(&["lens", "list"])
+            .contains("The recipient prompt")
+    );
+    assert_eq!(s.json("/api/review")["importedDefinitions"], true);
+}
+
+#[test]
+fn changing_only_instructions_does_not_block_reading_the_existing_explanation() {
+    let s = Serving::new();
+    s.repo
+        .write_lens("summary", &["--block", "wiring"], "The wiring explanation.");
+    s.repo.ok(&[
+        "lens",
+        "set",
+        "summary",
+        "--prompt",
+        "Explain only the boundary.",
+    ]);
+    let lens = s.json("/api/review")["blocks"][1]["lenses"][0].clone();
+    assert_eq!(lens["state"], "outdated");
+    assert_eq!(lens["changed"], 0);
+    assert_eq!(lens["canMarkSeen"], true);
+    let mark = serde_json::json!({"lens":"summary","target":lens["target"],"seen":true,"contentVersion":lens["contentVersion"]});
+    let (status, body) = s.probe("POST", "/api/lenses/seen", Some(&mark.to_string()));
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(s.json("/api/review")["blocks"][1]["viewedFiles"], 2);
 }

@@ -124,7 +124,7 @@ describe("picking a span with the keyboard where the columns are stacked", () =>
   function write(plus: HTMLElement, body: string) {
     fireEvent.click(plus);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: body } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
   }
 
   it("reaches down the old side from the line printed once for both", () => {

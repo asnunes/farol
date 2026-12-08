@@ -58,7 +58,7 @@ function whereTheReaderIs(root: HTMLElement): string | null {
   // they sit under its header and belong to it.
   const visible = [...root.querySelectorAll<HTMLElement>(PLACES)]
     .map((el) => ({ el, box: el.getBoundingClientRect() }))
-    .filter(({ box }) => box.bottom > pane.top && box.top < pane.bottom);
+    .filter(({ box }) => box.height > 0 && box.bottom > pane.top && box.top < pane.bottom);
   if (!visible.length) return null;
 
   const passed = visible.filter(({ box }) => box.top <= line);
@@ -72,14 +72,12 @@ function whereTheReaderIs(root: HTMLElement): string | null {
  * so the reader is never left on what they just finished, nor taken to
  * something they already have. */
 export function unreadAfter(current: string | null, projected: ReviewView): string | null {
-  const places = [...document.querySelectorAll<HTMLElement>(PLACES)];
-  const at = places.findIndex((el) => placeOf(el) === current);
-  if (at < 0) return null;
-  const unreadFiles = new Set(readingOrder(projected).filter(file => !file.viewed).map(file => file.path));
-  const next = places.slice(at + 1).find(el =>
-    el.dataset.path !== undefined ? unreadFiles.has(el.dataset.path) : lensAt(projected, placeOf(el))?.lens.seen === false,
-  );
-  return next ? placeOf(next) : null;
+  const places = projected.readingOrder;
+  const at = places.indexOf(current ?? "");
+  return places.slice(at + 1).find(place => {
+    const lens = lensAt(projected, place)?.lens;
+    return lens ? !lens.seen : readingOrder(projected).some(f => f.path === place && !f.viewed);
+  }) ?? null;
 }
 
 function placeOf(el: HTMLElement): string | null {

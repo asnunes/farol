@@ -110,7 +110,7 @@ function section(path: string): HTMLElement {
 /** The block band above the diff. The sidebar carries the same titles, so a
  * bare text query would not say which one is being read. */
 function currentBlock(): string {
-  return document.querySelector(".blockbar h2")?.textContent ?? "";
+  return document.querySelector(".report-block h2")?.textContent ?? "";
 }
 
 /** Stand in for the backend: the component only ever talks to it over fetch. */
@@ -178,6 +178,7 @@ function screenIs(px: number) {
 }
 
 beforeEach(() => {
+  history.replaceState(null, "", "/");
   // jsdom has neither of these, and the page is built on both: it scrolls to
   // move and watches sections to know where the reader is.
   scrolls.length = 0;
@@ -219,7 +220,7 @@ it("offers nothing to send to a pull request in a self review", async () => {
     return aside(url) ?? new Response(JSON.stringify(url === "/api/sessions/fixture/review" ? review() : emptyDiff));
   }));
   render(<App />);
-  await screen.findByRole("progressbar");
+  await screen.findByRole("progressbar", {name: /of 3 files seen/});
   expect(screen.queryByRole("button", { name: /Submit review/ })).toBeNull();
   expect(vi.mocked(fetch).mock.calls.some(([url]) => /\/api\/(publish|token)/.test(String(url)))).toBe(false);
 });
@@ -235,7 +236,7 @@ describe("landing", () => {
       (el) => (el as HTMLElement).dataset.path,
     );
     expect(shown).toEqual(["src/a.rs", "src/b.rs", "src/c.rs"]);
-    expect([...document.querySelectorAll(".blockbar h2")].map((h) => h.textContent)).toEqual([
+    expect([...document.querySelectorAll(".report-block h2")].map((h) => h.textContent)).toEqual([
       "The change itself",
       "The wiring",
     ]);
@@ -252,7 +253,7 @@ describe("landing", () => {
     render(<App />);
     await waitForReading("a.rs");
 
-    const band = document.querySelector(".blockbar");
+    const band = document.querySelector(".report-block");
     expect(band?.querySelector("code")?.textContent).toBe("Hunk");
     expect(band?.textContent).not.toContain("`");
 
@@ -377,8 +378,8 @@ describe("keyboard navigation", () => {
     expect(screen.getByRole("dialog", { name: "Settings" })).toBeTruthy();
     expect(document.querySelector(".pane"), "the review is still there underneath").toBe(pane);
 
-    fireEvent.click(screen.getByRole("button", { name: "Lenses" }));
-    expect(location.pathname).toBe("/settings/lenses");
+    fireEvent.click(screen.getByRole("button", { name: "Review authoring" }));
+    expect(location.pathname).toBe("/settings/authoring");
 
     fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull());
@@ -396,7 +397,7 @@ describe("keyboard navigation", () => {
 
     render(<App />);
 
-    await waitFor(() => expect(document.querySelector(".done")?.textContent).toContain("3 / 3"));
+    await waitFor(() => expect(document.querySelector(".progress")?.textContent).toContain("3/3"));
   });
 
   it("n does nothing once there is nothing left unread", async () => {
@@ -553,7 +554,7 @@ it("recovers the open review after the tunnel returns and offers a changed map i
     render(<ReviewDirectory />);
     catalog();
     await waitForReading("a.rs");
-    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as seen: src/a.rs" }));
     await waitFor(() => expect(refuseConfirmation).toBeTypeOf("function"));
     fireEvent.keyDown(window, { key: "j" });
     await waitForScrollTo("b.rs");
@@ -562,7 +563,7 @@ it("recovers the open review after the tunnel returns and offers a changed map i
     act(() => { stream.onerror?.call(stream, new Event("error")); });
     expect(screen.getByText(/Connection to Farol interrupted/)).toBeTruthy();
     await act(async () => { refuseConfirmation(new Error("Connection lost")); });
-    await screen.findByRole("button", { name: "Mark as read: src/a.rs" });
+    await screen.findByRole("button", { name: "Mark as seen: src/a.rs" });
 
     markViewed(state.review, "src/a.rs", true);
     markViewed(state.review, "src/b.rs", true);
@@ -572,7 +573,7 @@ it("recovers the open review after the tunnel returns and offers a changed map i
     comments.mockResolvedValue({ files: {}, lenses: {}, blocks: { first: [saved] }, drifted: [], unreadable: [], recipients: [], actionAgents: {}, agent: null });
     const looks = [readReview.mock.calls.length, comments.mock.calls.length, github.mock.calls.length];
     catalog();
-    await screen.findByRole("button", { name: "Mark as unread: src/a.rs" });
+    await screen.findByRole("button", { name: "Mark as unseen: src/a.rs" });
     await screen.findByText(saved.body);
     expect(github.mock.calls.length).toBe(looks[2] + 1);
     expect(screen.queryByText(/Connection to Farol interrupted/)).toBeNull();
@@ -639,14 +640,14 @@ describe("refreshing an open review", () => {
     render(<App />);
     await waitForReading("a.rs");
     state.review.blocks[0].files[0].contentVersion = "new-blob";
-    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as seen: src/a.rs" }));
     expect(await screen.findByText("Refresh the review before marking.")).toBeTruthy();
     const refresh = await screen.findByRole("button", { name: "review updated" });
-    await screen.findByRole("button", { name: "Mark as read: src/a.rs" });
+    await screen.findByRole("button", { name: "Mark as seen: src/a.rs" });
     fireEvent.click(refresh);
     await waitFor(() => expect(screen.queryByRole("button", { name: "review updated" })).toBeNull());
     expect(versions).toEqual(["displayed-blob"]);
-    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as seen: src/a.rs" }));
     await waitFor(() => expect(versions).toEqual(["displayed-blob", "new-blob"]));
   });
 
@@ -953,10 +954,10 @@ describe("open and closed", () => {
     await waitForReading("a.rs");
     await waitFor(() => expect(section("src/a.rs").querySelector(".diff")).toBeTruthy());
 
-    fireEvent.click(screen.getByRole("button", { name: "Mark as read: src/a.rs" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark as seen: src/a.rs" }));
 
     await waitFor(() => expect(calls).toEqual([{ path: "src/a.rs", viewed: true, contentVersion: "displayed-blob" }]));
-    await waitFor(() => expect(screen.getByRole("button", { name: "Mark as unread: src/a.rs" })).toBeTruthy());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Mark as unseen: src/a.rs" })).toBeTruthy());
     expect(section("src/a.rs").querySelector(".diff")).toBeTruthy();
     expect(document.querySelector(".pane")?.getAttribute("data-current")).toBe("src/a.rs");
   });
@@ -985,7 +986,7 @@ describe("open and closed", () => {
     expect(scrolls.at(-1)).toContain("second");
   });
 
-  it.each(["pane", "keyboard", "sidebar"])("marks all twelve covered files before the %s gesture is confirmed", async source => {
+  it.each(["pane", "keyboard", "sidebar"])("keeps coverage unchanged until the %s gesture is confirmed", async source => {
     const summary = lens({ id: "summary", title: "Summary", key: "block:core:summary", target: { kind: "block", slug: "core" } });
     const paths = Array.from({ length: 12 }, (_, i) => fileView({ path: `file-${i}.rs`, missingBlockLenses: ["summary"], folded: true }));
     const state = reviewOf([block("core", paths, { lenses: [summary] }), block("next", ["remaining.rs"])]);
@@ -1006,8 +1007,9 @@ describe("open and closed", () => {
     } else {
       fireEvent.click(screen.getByRole("checkbox", { name: "Mark Summary as seen" }));
     }
-    await waitFor(() => expect(paths.every(file => section(file.path).dataset.done === "true")).toBe(true));
-    expect(screen.getByRole("progressbar", { name: "12 of 13 read" })).toBeTruthy();
+    await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
+    expect(paths.every(file => section(file.path).dataset.done === undefined)).toBe(true);
+    expect(screen.getByRole("progressbar", { name: "0 of 13 files seen" })).toBeTruthy();
     expect(section("remaining.rs").dataset.done).toBeUndefined();
     if (source === "sidebar") {
       expect(reading()).toBe("file-0.rs");
@@ -1021,7 +1023,7 @@ describe("open and closed", () => {
     const position = reading();
     await act(async () => reject(new Error("Mark refused")));
     await waitFor(() => expect(paths.every(file => section(file.path).dataset.done !== "true")).toBe(true));
-    expect(screen.getByRole("progressbar", { name: "0 of 13 read" })).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "0 of 13 files seen" })).toBeTruthy();
     expect(reading()).toBe(position);
     if (source === "sidebar") expect(section("file-0.rs").querySelector(".diff")).toBeTruthy();
   });
@@ -1254,9 +1256,9 @@ it("shows a saved question while delivery is pending and resends the same thread
   render(<App />);
   await waitForReading("a.rs");
   const block = within(document.querySelector<HTMLElement>('[data-block="first"]')!);
-  fireEvent.click(block.getByRole("button", { name: "Comment" }));
+  fireEvent.click(block.getByRole("button", { name: "Discuss with AI" }));
   fireEvent.change(block.getByRole("textbox"), { target: { value: saved.body } });
-  const ask = await block.findByRole("button", { name: "Ask Codex" });
+  const ask = await block.findByRole("button", { name: "Send to Codex" });
   fireEvent.click(ask);
   fireEvent.click(ask);
   await block.findByRole("button", { name: "Sending…", busy: true });
@@ -1271,7 +1273,7 @@ it("shows a saved question while delivery is pending and resends the same thread
   expect(lists).toHaveBeenCalledTimes(1);
   await act(async () => { fail(new Error("Agent unavailable")); });
   expect(await screen.findByText("Agent unavailable")).toBeTruthy();
-  fireEvent.click(block.getByRole("button", { name: "Ask Codex" }));
+  fireEvent.click(block.getByRole("button", { name: "Send to Codex" }));
   await waitFor(() => expect(send.mock.calls).toEqual([[saved.id], [saved.id]]));
   expect(create).toHaveBeenCalledTimes(1);
   expect(block.getAllByText(saved.body)).toHaveLength(1);
@@ -1477,10 +1479,10 @@ describe("when the backend fails", () => {
   });
 });
 
-describe("a file in focus", () => {
+describe("a file with a note", () => {
   it("carries why in the tooltip, so it can be read without leaving the list", async () => {
     const r = review();
-    r.blocks[0].files[0] = file("src/a.rs", { focus: "the whole retry rule" });
+    r.blocks[0].files[0] = file("src/a.rs", { note: "the whole retry rule" });
     serve({ review: r });
     render(<App />);
 

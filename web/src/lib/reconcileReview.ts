@@ -37,7 +37,7 @@ export function reconcileReview(displayed: ReviewView, latest: ReviewView) {
   const review = {
     ...displayed, blocks, progressRevision: latest.progressRevision, lenses: reconcileLenses(displayed.lenses, latest.lenses),
     viewedFiles: rows.filter(file => file.viewed).length,
-    firstUnread: rows.find(file => !file.viewed)?.path ?? null,
+    firstUnread: JSON.stringify(displayed.readingOrder) === JSON.stringify(latest.readingOrder) ? latest.firstUnread : displayed.firstUnread,
   };
   // With only progress fields copied, equality means no new layout needs approval.
   const updated = replaceEqualDeep(review, latest) !== review;
@@ -47,9 +47,13 @@ export function reconcileReview(displayed: ReviewView, latest: ReviewView) {
 function reconcileLenses(displayed: LensView[], latest: LensView[]) {
   return displayed.map(lens => {
     const saved = latest.find(candidate => candidate.key === lens.key);
-    if (!saved || lens.seen === saved.seen) return lens;
-    const marked = { ...lens, seen: saved.seen };
-    // A mark belongs to this answer, including when the author rewrites it at the same commit.
-    return replaceEqualDeep(marked, saved) === marked ? marked : lens;
+    if (!saved) return lens;
+    const sameContent = lens.contentVersion === saved.contentVersion && lens.text === saved.text;
+    return {
+      ...lens,
+      seen: sameContent ? saved.seen : lens.seen,
+      canRemoveSeenMark: saved.canRemoveSeenMark,
+      canMarkSeen: sameContent && saved.canMarkSeen,
+    };
   });
 }

@@ -20,7 +20,7 @@ export function withReadMark(review: ReviewView, mark: ReadMark): ReviewView {
       return replaceBlock(review, {
         ...block,
         lenses: block.lenses.map(markLens),
-        files: block.files.map(file => withBlockLens(file, mark.id, mark.read)),
+
       });
     }
   }
@@ -38,21 +38,5 @@ function updateFile(review: ReviewView, path: string, update: (file: FileView) =
 }
 
 function replaceBlock(review: ReviewView, updated: BlockView): ReviewView {
-  const viewedFiles = updated.files.filter(file => file.viewed).length;
-  const blocks = review.blocks.map(block => block.slug === updated.slug ? { ...updated, viewedFiles } : block);
-  return {
-    ...review, blocks,
-    viewedFiles: blocks.reduce((count, block) => count + block.viewedFiles, 0),
-    firstUnread: blocks.flatMap(block => block.files).find(file => !file.viewed)?.path ?? null,
-  };
-}
-
-function withBlockLens(file: FileView, id: string, seen: boolean): FileView {
-  const missing = file.missingBlockLenses;
-  if (missing === null) return file;
-  const alreadySeen = !missing.includes(id);
-  if (seen === alreadySeen) return file;
-  const missingBlockLenses = seen ? missing.filter(other => other !== id) : [...missing, id];
-  const covered = missingBlockLenses.length === 0;
-  return { ...file, missingBlockLenses, covered, viewed: file.directlyViewed || covered };
+  return { ...review, blocks: review.blocks.map(block => block.slug === updated.slug ? updated : block) };
 }

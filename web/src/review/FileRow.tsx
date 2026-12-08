@@ -28,7 +28,7 @@ export function FileRow({
           reader: it says the file was read, nothing more. */}
       <Check
         done={file.viewed}
-        label={`${file.viewed ? "Mark as unread" : "Mark as read"}: ${file.path}`}
+        label={`${file.viewed ? "Mark as unseen" : "Mark as seen"}: ${file.path}`}
         onClick={onCheck}
       >
         {/* A mark on both sides, not a tick against an empty slot: the
@@ -73,17 +73,6 @@ export function FileRow({
               {name}
             </span>
 
-            {/* Said by a badge, not by a brighter name: the map puts this one in
-                focus, and the reader should see that from the list. */}
-            {file.focus && (
-              <Badge
-                variant="outline"
-                className="focus ml-auto shrink-0 border-highlight px-1 font-mono text-[0.625rem] font-normal text-highlight"
-              >
-                focus
-              </Badge>
-            )}
-
             {/* Blue because that is the reader's own voice here, the same one
                 the comment wears down in the diff. A number rather than a run
                 of marks: a count that stops counting is one to distrust. */}
@@ -92,7 +81,7 @@ export function FileRow({
                 className={cn(
                   "asked grid h-4 min-w-4 shrink-0 place-items-center rounded-full",
                   "bg-comment-dim px-1 font-mono text-[0.625rem] text-comment-ink",
-                  !file.focus && "ml-auto",
+                  "ml-auto",
                 )}
               >
                 {comments}
@@ -107,8 +96,8 @@ export function FileRow({
             row it covered the neighbour the reader was reaching for. */}
         <TooltipContent side="right" sideOffset={8} className="max-w-[28rem]">
           <div className="font-mono text-[0.6875rem]">{file.path}</div>
+          {file.note && <div className="font-sans opacity-80">{file.note}</div>}
           <div className="font-sans opacity-80">{statusName(file.status)}</div>
-          {file.focus && <div className="font-sans opacity-80">{file.focus}</div>}
           {/* The button is labelled with the path, which is what a screen
               reader reads instead of the row — so the count only reaches one
               from here. */}

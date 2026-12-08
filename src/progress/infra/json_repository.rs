@@ -21,7 +21,13 @@ impl ProgressRepository for JsonProgressRepository {
             Ok(p) if p.version == PROGRESS_VERSION => Ok(p),
             // Losing read-state is an inconvenience, not a disaster: worst case
             // the reviewer re-ticks what they already read.
-            _ => Ok(Progress::new()),
+            _ => {
+                eprintln!(
+                    "warning: discarding incompatible progress at {} including direct file marks. Mark the current review again.",
+                    self.store.state_file().display()
+                );
+                Ok(Progress::new())
+            }
         }
     }
 

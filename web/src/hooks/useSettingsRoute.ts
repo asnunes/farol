@@ -49,7 +49,7 @@ export function useSettingsRoute(confirmLeave: () => boolean) {
 
 export type SettingsSection = (typeof SECTIONS)[number] | "agents/providers";
 
-export const SECTIONS = ["general", "agents", "instructions", "lenses"] as const;
+export const SECTIONS = ["general", "agents", "instructions", "authoring"] as const;
 
 function sectionOf(path: string): SettingsSection | null {
   if (path === "/settings" || path === "/settings/") return "general";

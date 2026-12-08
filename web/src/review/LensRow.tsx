@@ -14,6 +14,8 @@ export function LensRow({ lens, current, onPick, onCheck }: LensRowProps) {
           moving to it — the same as a file's mark beside it. */}
       <Check
         done={lens.seen}
+        disabled={!lens.seen && !lens.canMarkSeen}
+        description={!lens.canMarkSeen ? "Update the explanation for the current code before marking it seen." : `Marks these files seen: ${lens.representedPaths.join(", ") || "remaining block files when all block lenses are seen"}`}
         label={`${lens.seen ? "Mark as not seen" : "Mark as seen"}: ${lens.title}`}
         onClick={() => onCheck(lens)}
       >

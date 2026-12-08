@@ -12,19 +12,21 @@ import { Prose } from "@/review/Prose";
 import { FileLenses } from "@/review/lenses/FileLenses";
 import type { DiffActions, LensActions } from "@/hooks/useComments";
 import type { DiffView } from "@/hooks/useDiffView";
-import type { CitationView, CommentView, FileView } from "@/api";
+import type { CitationView, CommentView, FileView, LensView } from "@/api";
 
 /** One file on the long page: its header, the prose the session wrote about it,
  * and the diff. */
 export function FileSection({
   file,
   view,
+  onView,
   open,
   onToggleOpen,
   onToggleViewed,
   comments,
   commentActions,
   onCite,
+  onSeen,
 }: FileSectionProps) {
   const visible = usePageVisible();
   const gone = file.status === "deleted";
@@ -72,6 +74,8 @@ export function FileSection({
   return (
     <div ref={box} className="filesection" data-path={file.path} data-done={file.viewed ? "true" : undefined}>
       <FileHeader
+        view={view}
+        onView={onView}
         file={file}
         open={open}
         onToggleOpen={onToggleOpen}
@@ -80,7 +84,7 @@ export function FileSection({
       />
 
       {/* Drawn with the diff folded too: they are what lets it stay folded. */}
-      <FileLenses file={file} open={open} onToggleOpen={onToggleOpen} onCite={onCite} comments={commentActions} />
+      <FileLenses file={file} open={open} onToggleOpen={onToggleOpen} onCite={onCite} onSeen={onSeen} comments={commentActions} />
 
       {!open ? null : (
         <>
@@ -149,6 +153,7 @@ const BIG = 500;
 type FileSectionProps = {
   file: FileView;
   view: DiffView;
+  onView: (view: DiffView) => void;
   open: boolean;
   onToggleOpen: () => void;
   onToggleViewed: () => void;
@@ -157,4 +162,5 @@ type FileSectionProps = {
   comments: CommentView[];
   commentActions: DiffActions & LensActions;
   onCite: (citation: CitationView) => void;
+  onSeen: (lens: LensView, seen: boolean) => void;
 };

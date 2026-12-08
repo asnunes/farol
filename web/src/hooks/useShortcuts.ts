@@ -80,7 +80,7 @@ export function useShortcuts({
           e.preventDefault();
           const here = lensAt(review, current);
           if (here) {
-            void toggleSeen(here.lens, !here.lens.seen);
+            if (here.lens.seen || here.lens.canMarkSeen) void toggleSeen(here.lens, !here.lens.seen);
             break;
           }
           const file = order[index];
@@ -97,7 +97,8 @@ export function useShortcuts({
           const here = blockAt(review, current);
           if (!here) break;
           const target = review.blocks[here.index + (e.key === "]" ? 1 : -1)];
-          if (target?.files[0]) goTo(target.files[0].path);
+          if (target?.lenses[0]) goTo(`lens:${target.lenses[0].key}`);
+          else if (target?.files[0]) goTo(target.files[0].path);
           break;
         }
         case "?":
@@ -118,7 +119,7 @@ export function useShortcuts({
 
 type Shortcuts = {
   review: ReviewView | null;
-  order: FileView[];
+  order: Pick<FileView, "path" | "viewed" | "covered">[];
   index: number;
   current: string | null;
   goTo: (path: string) => void;

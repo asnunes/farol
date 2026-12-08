@@ -15,3 +15,6 @@ pub use github::*;
 pub use lenses::*;
 pub use review::*;
 pub use threads::*;
+
+mod authoring;
+pub use authoring::*;

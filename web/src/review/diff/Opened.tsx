@@ -31,6 +31,7 @@ export function Opened({ range, file, view, shift }: OpenedProps) {
       key={from}
       rows={Math.min(WINDOW_LINES, range.lines.length - from)}
       layout={view}
+      spans={{ new: [range.from + from, range.from + Math.min(from + WINDOW_LINES, range.lines.length) - 1], old: [range.from + from + shift, range.from + Math.min(from + WINDOW_LINES, range.lines.length) - 1 + shift] }}
     >
       <OpenedChunk
         range={range}

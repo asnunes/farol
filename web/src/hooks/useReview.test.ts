@@ -108,13 +108,15 @@ it("shows both marks immediately, ignores repeat gestures and only rolls back th
     void result.current.toggleViewed(b.path, true);
   });
   expect(await repeat).toBe(false);
-  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(2));
-  expect(result.current.review?.blocks[0].viewedFiles).toBe(2);
-  expect(result.current.review?.firstUnread).toBeNull();
+  await waitFor(() => expect(result.current.review?.blocks[0].files.every(f => f.viewed)).toBe(true));
+  expect(result.current.review?.viewedFiles).toBe(0);
+  expect(result.current.review?.blocks[0].viewedFiles).toBe(0);
+  expect(result.current.review?.firstUnread).toBe(a.path);
   expect(save.mock.calls).toEqual([[a.path, true, a.contentVersion]]);
 
   await act(async () => first.reject(new Error("save refused")));
-  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
+  await waitFor(() => expect(result.current.review?.blocks[0].files[0].viewed).toBe(false));
+  expect(result.current.review?.viewedFiles).toBe(0);
   expect(result.current.review?.firstUnread).toBe(a.path);
   expect(result.current.review?.blocks[0].files.map(f => f.viewed)).toEqual([false, true]);
   expect(save.mock.calls).toEqual([[a.path, true, a.contentVersion], [b.path, true, b.contentVersion]]);
@@ -168,7 +170,7 @@ it("unmarks only files that depended on the lens and restores their counts on re
   const files = [
     file({ path: "manual", viewed: true, directlyViewed: true, covered: true, missingBlockLenses: [] }),
     file({ path: "by-lens", viewed: true, directlyViewed: false, covered: true, missingBlockLenses: [] }),
-    file({ path: "focus", focus: "Read the code" }),
+    file({ path: "focus", note: "Read the code" }),
     file({ path: "own", lenses: [lens()] }),
   ];
   const initial = reviewOf([block("core", files, { lenses: [summary] })]);
@@ -178,11 +180,9 @@ it("unmarks only files that depended on the lens and restores their counts on re
   const { result } = renderHook(() => useReview());
   await waitFor(() => expect(result.current.review).toEqual(initial));
   act(() => { void result.current.toggleSeen(summary, false); });
-  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
-  expect(result.current.review?.blocks[0].viewedFiles).toBe(1);
-  expect(result.current.review?.blocks[0].files.map(f => f.viewed)).toEqual([true, false, false, false]);
-  expect(result.current.review?.blocks[0].files.every(f => !f.covered)).toBe(true);
-  expect(result.current.review?.firstUnread).toBe("by-lens");
+  await waitFor(() => expect(result.current.review?.blocks[0].lenses[0].seen).toBe(false));
+  expect(result.current.review?.viewedFiles).toBe(2);
+  expect(result.current.review?.blocks[0].files).toEqual(files);
   await act(async () => save.reject(new Error("Save refused")));
   await waitFor(() => expect(result.current.review).toEqual(initial));
 });
@@ -200,15 +200,18 @@ it("combines two pending block lenses and rolls back only the refused one", asyn
   const { result } = renderHook(() => useReview());
   await waitFor(() => expect(result.current.review).toEqual(initial));
   act(() => { void result.current.toggleSeen(summary, true); });
-  await waitFor(() => expect(result.current.review?.blocks[0].files[0].missingBlockLenses).toEqual(["risk"]));
+  await waitFor(() => expect(result.current.review?.blocks[0].lenses[0].seen).toBe(true));
+  expect(result.current.review?.blocks[0].files[0].missingBlockLenses).toEqual(["summary", "risk"]);
   expect(result.current.review?.viewedFiles).toBe(0);
   act(() => { void result.current.toggleSeen(risk, true); });
-  await waitFor(() => expect(result.current.review?.viewedFiles).toBe(1));
+  await waitFor(() => expect(result.current.review?.blocks[0].lenses[1].seen).toBe(true));
+  expect(result.current.review?.viewedFiles).toBe(0);
   expect(save).toHaveBeenCalledTimes(1);
-  expect(result.current.review?.firstUnread).toBe("focus");
   await act(async () => first.reject(new Error("Save refused")));
-  await waitFor(() => expect(result.current.review).toEqual(afterRisk));
+  await waitFor(() => expect(result.current.review?.blocks[0].lenses[0].seen).toBe(false));
+  expect(result.current.review?.blocks[0].files).toEqual(initial.blocks[0].files);
   await act(async () => second.resolve());
+  await waitFor(() => expect(result.current.review).toEqual(afterRisk));
 });
 
 function deferredSave() {

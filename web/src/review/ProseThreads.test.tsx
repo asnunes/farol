@@ -14,7 +14,7 @@ it("starts a thread on a lens, with no comment for the pull request on offer", a
     />,
   );
 
-  fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+  fireEvent.click(screen.getByRole("button", { name: "Discuss with AI" }));
   expect(screen.getByLabelText("Thread on the Overview lens")).toBeTruthy();
   expect(
     screen.queryByRole("button", { name: "Add as pending comment" }),
@@ -22,7 +22,7 @@ it("starts a thread on a lens, with no comment for the pull request on offer", a
   ).toBeNull();
 
   fireEvent.change(screen.getByLabelText("Thread on the Overview lens"), { target: { value: "This misses the cache." } });
-  fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save locally" }));
   expect(actions.add).toHaveBeenCalledWith({ lens: "overview", target: { kind: "pr" } }, "This misses the cache.");
 });
 
@@ -37,7 +37,7 @@ it("still shows a lens's threads where no new one can be started", () => {
   );
 
   expect(screen.getByText("Still open.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Comment" }), "a folded or empty lens starts no thread").toBeNull();
+  expect(screen.queryByRole("button", { name: "Discuss with AI" }), "a folded or empty lens starts no thread").toBeNull();
 });
 
 it("draws a thread on a lens with no place label and no gutter indent", () => {

@@ -2,20 +2,12 @@ use crate::diff::application::ReviewScope;
 use crate::error::Result;
 use crate::map::application::MapVersions;
 
-/// About how many files a block opens before it stops choosing: its core,
-/// rarely more. A guide the check mentions, never a limit — a pull request
-/// has as many cores as it has blocks.
-pub const FOCUS_PER_BLOCK: usize = 2;
-
 /// What the self-test found.
 #[derive(Debug, Default)]
 pub struct CheckReport {
     pub uncovered: Vec<String>,
     pub pending_orphans: usize,
     pub commits_behind: u32,
-    /// Blocks that open nothing, or a lot. Hints, not failures: the map is
-    /// still readable, it is just showing too little or too much.
-    pub focus_hints: Vec<String>,
 }
 
 impl CheckReport {
@@ -54,22 +46,8 @@ impl CheckMap {
                 .collect(),
             pending_orphans: map.orphans().len(),
             commits_behind: self.versions.behind(&map),
-            focus_hints: focus_hints(&map),
         })
     }
-}
-
-/// A block that opens many files has stopped choosing. One that opens none is
-/// not flagged: focus is for code worth checking, and asking for it everywhere
-/// put a markdown file in focus to satisfy the hint.
-fn focus_hints(map: &crate::map::domain::ReviewMap) -> Vec<String> {
-    map.blocks()
-        .iter()
-        .filter_map(|b| {
-            let open = b.files.iter().filter(|f| f.focus.is_some()).count();
-            (open > FOCUS_PER_BLOCK).then(|| format!("block '{}' opens {open} files", b.slug))
-        })
-        .collect()
 }
 
 #[cfg(test)]
@@ -174,43 +152,6 @@ mod tests {
                 ..Default::default()
             }
             .passed()
-        );
-    }
-
-    #[test]
-    fn a_block_that_opens_nothing_or_many_files_is_a_hint_and_not_a_failure() {
-        let paths = ["a.rs", "b.rs", "c.rs", "d.rs"];
-        let (svc, scope) = use_case_setup(&paths);
-        svc.editor
-            .edit(|map| {
-                for (block, path, core) in [
-                    ("wide", "a.rs", true),
-                    ("wide", "b.rs", true),
-                    ("wide", "c.rs", true),
-                    ("bare", "d.rs", false),
-                ] {
-                    if map.block(&slug(block)).is_none() {
-                        map.add_block(&slug(block), "t", "c", crate::map::domain::Position::End)?;
-                    }
-                    map.add_file(&slug(block), path, None, None)?;
-                    if core {
-                        map.focus(&slug(block), path, Some("why".into()))?;
-                    }
-                }
-                Ok::<_, MapError>(())
-            })
-            .unwrap();
-
-        let report = CheckMap::new(svc.versions, scope).execute().unwrap();
-
-        assert_eq!(
-            report.focus_hints,
-            vec!["block 'wide' opens 3 files"],
-            "a block with nothing in focus is fine: focus is a recommendation"
-        );
-        assert!(
-            report.passed(),
-            "a hint about what is open never blocks the skill"
         );
     }
 }

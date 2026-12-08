@@ -1,6 +1,7 @@
 import { readingPosition, saveReadingPosition } from "@/lib/readingPosition";
 import { useEffect, useRef } from "react";
-import { scrollToFile } from "@/lib/scroll";
+import { lensKeyOf } from "@/api";
+import { scrollToLens, scrollToFile } from "@/lib/scroll";
 
 /** Take the reader to where they stopped, once, when the review arrives.
  *
@@ -40,6 +41,7 @@ export function useResumeAt(path: string | null, first: boolean) {
     // Straight away, not on the next frame: this is what claims the settling
     // window, and until it is claimed the scroll-derived current file is free
     // to name whatever happens to be at the top of an unscrolled pane.
+    if (lensKeyOf(path)) { scrollToLens(lensKeyOf(path)!); return; }
     if (offset === undefined) scrollToFile(path);
 
     let frames = 0;

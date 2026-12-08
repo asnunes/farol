@@ -192,3 +192,44 @@ pub fn numbered(lines: usize) -> String {
         .map(|i| format!("line {i}\n"))
         .collect::<String>()
 }
+
+impl Repo {
+    pub fn submit_lens(&self, lens: &str, target: &[&str], mut input: serde_json::Value) -> Output {
+        let mut show = vec!["lens", "show", lens];
+        show.extend_from_slice(target);
+        let shown: serde_json::Value = serde_json::from_str(&self.ok(&show)).unwrap();
+        input["instructionsVersion"] = shown["instructionsVersion"].clone();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("answer.json");
+        std::fs::write(&path, serde_json::to_vec(&input).unwrap()).unwrap();
+        let mut args = vec!["lens", "write", lens];
+        args.extend_from_slice(target);
+        args.extend(["--input", path.to_str().unwrap()]);
+        self.farol(&args)
+    }
+
+    pub fn write_lens(&self, lens: &str, target: &[&str], text: &str) {
+        let output = self.submit_lens(
+            lens,
+            target,
+            serde_json::json!({"text":text,"references":[],"highlights":[],"representedPaths":[]}),
+        );
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+
+    pub fn keep_lens(&self, lens: &str, target: &[&str]) {
+        let mut args = vec!["lens", "show", lens];
+        args.extend_from_slice(target);
+        let shown: serde_json::Value = serde_json::from_str(&self.ok(&args)).unwrap();
+        args[1] = "keep";
+        args.extend([
+            "--instructions-version",
+            shown["instructionsVersion"].as_str().unwrap(),
+        ]);
+        self.ok(&args);
+    }
+}

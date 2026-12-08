@@ -76,7 +76,7 @@ describe("a comment on the page", () => {
     const actions = { ...noComments(), agent: "Claude Code" };
     render(<Comment comment={comment()} actions={actions} />);
 
-    fireEvent.click(screen.getByLabelText("Ask Claude Code"));
+    fireEvent.click(screen.getByLabelText("Send to Claude Code"));
 
     expect(actions.send).toHaveBeenCalledWith("18cb-3731");
     expect(await screen.findByLabelText("Sent to Claude Code")).toBeTruthy();
@@ -86,7 +86,7 @@ describe("a comment on the page", () => {
     const actions = { ...noComments(), agent: "Codex", send: vi.fn().mockResolvedValue(false) };
     render(<Comment comment={comment()} actions={actions} />);
 
-    fireEvent.click(screen.getByLabelText("Ask Codex"));
+    fireEvent.click(screen.getByLabelText("Send to Codex"));
 
     await waitFor(() => expect(actions.send).toHaveBeenCalled());
     expect(screen.queryByLabelText("Sent to Codex")).toBeNull();
@@ -149,7 +149,7 @@ describe("a comment on the page", () => {
     );
 
     expect(screen.getByRole("status").textContent).toContain("not sent to Codex");
-    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Codex" }));
     await waitFor(() => expect(actions.send).toHaveBeenCalledWith("18cb-3731"));
   });
 
@@ -185,7 +185,7 @@ describe("a comment on the page", () => {
     const { rerender } = render(
       <Comment comment={comment({ waiting: { on: "Claude Code", stage: "working", purpose: "answer", since: "100" , position: null } })} actions={actions} />,
     );
-    const send = () => screen.queryByLabelText("Ask Claude Code");
+    const send = () => screen.queryByLabelText("Send to Claude Code");
     expect(send()).toBeNull();
 
     rerender(
@@ -215,7 +215,7 @@ describe("a comment on the page", () => {
     render(<Comment comment={comment()} actions={actions} />);
 
     fireEvent.click(screen.getByRole("button", { name: "Reply" }));
-    fireEvent.change(screen.getByRole("textbox", { name: "Reply to this comment" }), {
+    fireEvent.change(screen.getByRole("textbox", { name: "Reply in this conversation" }), {
       target: { value: "And the new one?" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Reply & send" }));

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use crate::diff::application::ReviewScope;
+use crate::diff::application::{FileDiffs, ReviewScope};
 use crate::error::Result;
-use crate::lenses::application::covered_now;
+use crate::lenses::application::{ReferenceEvidenceReader, dependencies_now};
 use crate::lenses::domain::{
     Freshness, LensAnswerRepository, LensCatalogRepository, LensDefinition, LensGroup, LensTarget,
 };
@@ -21,6 +21,7 @@ pub struct PendingAnswers {
     answers: Arc<dyn LensAnswerRepository>,
     scope: ReviewScope,
     versions: MapVersions,
+    diffs: FileDiffs,
 }
 
 impl PendingAnswers {
@@ -29,17 +30,21 @@ impl PendingAnswers {
         answers: Arc<dyn LensAnswerRepository>,
         scope: ReviewScope,
         versions: MapVersions,
+        diffs: FileDiffs,
     ) -> Self {
         Self {
             catalog,
             answers,
             scope,
             versions,
+            diffs,
         }
     }
 
     pub fn execute(&self) -> Result<Vec<Pending>> {
-        let lenses = self.catalog.read()?.enabled();
+        let catalog = self.catalog.read()?;
+        let lenses = catalog.effective()?.lenses;
+        let evidence = ReferenceEvidenceReader::new(self.scope.clone(), self.diffs.clone());
         let map = self.versions.require_current()?;
         let scope = self.scope.get()?;
         let blocks: Vec<Slug> = map
@@ -66,17 +71,22 @@ impl PendingAnswers {
                     .collect(),
             };
             for target in targets {
-                let covers = covered_now(&target, &map, scope);
                 let why = match self.answers.find(&lens.id, &target)? {
                     None => Some(Why::Missing),
                     Some(answer) if answer.target != target => Some(Why::Missing),
-                    Some(answer) => match answer.freshness(&covers, &lens.prompt_hash()) {
+                    Some(answer) if !evidence.matches(&answer) => Some(Why::Outdated),
+                    Some(answer) => match answer.freshness(
+                        &dependencies_now(&answer, &map, scope),
+                        &catalog.instructions_version(&lens.id)?,
+                    ) {
                         Freshness::Written => None,
                         Freshness::Outdated { .. } => Some(Why::Outdated),
                     },
                 };
                 if let Some(why) = why {
                     out.push(Pending {
+                        instructions_version: catalog.instructions_version(&lens.id)?,
+                        highlights: catalog.highlights(),
                         lens: lens.clone(),
                         target,
                         why,
@@ -90,6 +100,8 @@ impl PendingAnswers {
 
 /// One answer the session owes.
 pub struct Pending {
+    pub instructions_version: String,
+    pub highlights: Vec<crate::lenses::domain::HighlightDefinition>,
     pub lens: LensDefinition,
     pub target: LensTarget,
     pub why: Why,
@@ -118,6 +130,9 @@ mod tests {
             answers.clone(),
             scope.clone(),
             svc.versions.clone(),
+            crate::diff::application::FileDiffs::new(Arc::new(
+                crate::testing::FakeDiffSource::with_paths(&["a.rs", "b.rs"]),
+            )),
         );
         let before = pending.execute().unwrap();
         // overview, risk, evidence once; summary for the block; tests and smell for each of the two files.
@@ -135,7 +150,7 @@ mod tests {
         .execute(
             &LensId::parse("tests").unwrap(),
             Aim::File(scope.path("a.rs").unwrap()),
-            String::new().into(),
+            crate::testing::submission("tests", ""),
         )
         .unwrap();
 

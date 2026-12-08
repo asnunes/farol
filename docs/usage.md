@@ -26,7 +26,7 @@ farol open
 ```
 
 Choose line ranges that exist in the file. Add more files with `farol file add`,
-or put a file in focus with `farol file focus`. `map check` fails
+or select global highlights for a lens in Settings → Review authoring. `map check` fails
 until all changed files are assigned and pending note decisions are resolved.
 
 ## Lenses
@@ -59,17 +59,17 @@ settings, for every repository.
 farol lens list                                   # the catalog
 farol lens add --group file --title Migrations --prompt '…'
 farol lens pending                                # what the session owes
-farol lens write tests --file src/retry.rs --text '…'
-farol lens keep overview                          # still holds after a commit
+farol lens write tests --file src/retry.rs --input answer.json
+farol lens keep overview --instructions-version <version-from-show>
 ```
 
 ## Read and comment
 
 | Key | Action |
 |---|---|
-| `j` / `k` or arrow keys | Move between files |
-| `n` | Next unread file |
-| `;` or Space | Mark the current file read |
+| `j` / `k` or arrow keys | Move between report sections |
+| `n` | Next unseen section |
+| `;` or Space | Mark the current lens or file seen |
 | `[` / `]` | Move between blocks |
 | `?` | Show shortcuts |
 | `Shift` + `↑` / `↓` on a `+` | Reach for another line to comment on |

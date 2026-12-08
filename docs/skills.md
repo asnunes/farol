@@ -1,37 +1,40 @@
 # Farol skills
 
 Install the executable first using the [installation guide](install.md).
-Skill installation uses Node/npm through `npx`; PR context and publication additionally require
-Git, an authenticated GitHub CLI (`gh`), and Bash.
+The binary generates the Farol skill from your personal authoring configuration.
+PR context and publication also use Git, an authenticated GitHub CLI (`gh`), and Bash.
 
 ## Install the complete set
 
-Run this inside the project you want to review:
+Choose the skills root used by your agent, for example:
 
 ```bash
-npx skills add https://github.com/asnunes/farol/tree/main/skills --skill '*'
+farol skill install --dir ~/.agents/skills
 ```
 
-The source is the `skills/` directory, so the maintainer's `farol-release` skill
-is not included. All seven user skills are installed together, including their
-prerequisites. No automatic dependency resolution by the installer is assumed.
+This installs the generated `farol/SKILL.md`, the companion skills and the executable
+checkout helper together. It replaces only Farol's named artifacts. A symlink at
+one of those destinations is replaced without editing its target.
 
-The command installs at project scope. Add `-g` for a user-wide installation,
-or `--agent codex`, `--agent claude-code`, or another supported agent to choose
-explicitly. Agent selection and installation locations are managed by
-[npx skills](https://github.com/vercel-labs/skills).
-
-In a Farol source checkout, the same set can be installed from a local path:
+Configure lenses, global highlights and lens-specific additions in **Settings →
+Review authoring**. The `SKILL.md` document at the bottom previews unsaved changes.
+Saving updates registered installations. To inspect or refresh them from the CLI:
 
 ```bash
-npx skills add ./skills --skill '*'
+farol skill render
+farol skill refresh
 ```
+
+A failed refresh reports the saved configuration and the destination to fix. It
+does not undo the configuration. Run the suggested install command after correcting
+the destination. A running agent may have already loaded older instructions;
+`farol lens pending` and `farol lens show` provide the current instruction version.
 
 ## Choose a workflow
 
 | Skill | Use it for | Skill prerequisites |
 |---|---|---|
-| `farol` | Shared map principles, context, reading order, files in focus, lenses, and server handling | None |
+| `farol` | Shared map principles, context, reading order, configured highlights, lenses, and server handling | None |
 | `farol-maintain-map` | Creating or updating a map in the implementation session | `farol` |
 | `farol-pr-context` | Factual PR context inside a Farol workflow | Included checkout script; Git, gh, Bash |
 | `farol-map-from-review` | Preparing a map when the reviewer received a PR without one | `farol`, `farol-pr-context`; delegates to import when a map exists |
@@ -77,5 +80,5 @@ This version installs no AI hooks or language-configuration mechanism. Those
 remain separate decisions. Skills do not fix the output language to Portuguese;
 provide the desired output language in the task when needed.
 
-Installation support follows the agents supported by `npx skills`. Successful
+Choose a skills root supported by your agent. Successful
 file installation does not establish equivalent model behavior in every agent.

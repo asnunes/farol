@@ -153,8 +153,6 @@ export default function App() {
       >
         <TopBar
           review={review}
-          view={view}
-          onView={setView}
           stale={stale}
           onRefresh={refresh}
           unreadable={comments.unreadable}
@@ -195,6 +193,7 @@ export default function App() {
             key={generation}
             review={review}
             view={view}
+            onView={setView}
             current={current}
             onCurrent={setCurrent}
             onToggleViewed={(path, viewed) => void mark(path, viewed)}

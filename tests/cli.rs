@@ -676,7 +676,7 @@ fn a_malformed_block_name_is_refused_wherever_one_is_named() {
             "Not A Slug",
         ],
         vec!["block", "move", "core", "--after", "Not A Slug"],
-        vec!["file", "focus", "Not A Slug", "src/a.rs", "--reason", "r"],
+        vec!["file", "remove", "Not A Slug", "src/a.rs"],
     ] {
         let err = repo.fails(&args);
         assert!(
@@ -896,24 +896,15 @@ fn notes_can_be_rewritten_and_withdrawn() {
 }
 
 #[test]
-fn a_file_in_focus_says_why_and_can_be_taken_out() {
+fn focus_is_a_configured_highlight_instead_of_a_file_command() {
     let repo = Repo::new();
-    repo.feature();
-    repo.derive();
-    repo.core_block(&["src/a.rs"]);
-    repo.ok(&[
-        "file",
-        "focus",
-        "core",
-        "src/a.rs",
-        "--reason",
-        "the whole rule",
-    ]);
-    assert!(repo.ok(&["map", "show"]).contains("focus: the whole rule"));
-
-    repo.ok(&["file", "unfocus", "core", "src/a.rs"]);
-
-    assert!(!repo.ok(&["map", "show"]).contains("focus:"));
+    assert!(repo.ok(&["highlight", "list"]).contains("focus"));
+    assert!(
+        !repo
+            .farol(&["file", "focus", "core", "src/a.rs", "--reason", "rule"])
+            .status
+            .success()
+    );
 }
 
 #[test]
@@ -1556,8 +1547,131 @@ fn a_lens_aimed_at_the_wrong_target_is_refused_with_the_way_out() {
     repo.derive();
     repo.core_block(&["src/a.rs"]);
 
-    let out = repo.farol(&["lens", "write", "tests", "--text", "x"]);
+    let out = repo.submit_lens(
+        "tests",
+        &[],
+        serde_json::json!({"text":"x","references":[],"highlights":[],"representedPaths":[]}),
+    );
 
     assert!(!out.status.success());
     assert!(String::from_utf8_lossy(&out.stderr).contains("--file <path>"));
+}
+
+#[test]
+fn installed_skills_follow_configuration_and_preserve_unrelated_files() {
+    let repo = Repo::new();
+    let root = tempfile::tempdir().unwrap();
+    std::fs::write(root.path().join("other-skill.txt"), "keep me").unwrap();
+    repo.ok(&["skill", "install", "--dir", root.path().to_str().unwrap()]);
+    let before = std::fs::read_to_string(root.path().join("farol/SKILL.md")).unwrap();
+    repo.ok(&[
+        "highlight",
+        "set",
+        "focus",
+        "--prompt",
+        "Follow the commit boundary",
+    ]);
+    let after = std::fs::read_to_string(root.path().join("farol/SKILL.md")).unwrap();
+    assert_ne!(before, after);
+    assert!(after.contains("Follow the commit boundary"));
+    assert_eq!(
+        std::fs::read_to_string(root.path().join("other-skill.txt")).unwrap(),
+        "keep me"
+    );
+    assert!(root.path().join("farol-maintain-map/SKILL.md").is_file());
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_ne!(
+            std::fs::metadata(
+                root.path()
+                    .join("farol-pr-context/scripts/ensure_pr_checkout.sh")
+            )
+            .unwrap()
+            .permissions()
+            .mode()
+                & 0o111,
+            0
+        );
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn installation_replaces_a_named_symlink_without_modifying_its_target() {
+    let repo = Repo::new();
+    let root = tempfile::tempdir().unwrap();
+    let elsewhere = tempfile::tempdir().unwrap();
+    std::fs::write(elsewhere.path().join("SKILL.md"), "Shared original").unwrap();
+    std::os::unix::fs::symlink(elsewhere.path(), root.path().join("farol")).unwrap();
+    repo.ok(&["skill", "install", "--dir", root.path().to_str().unwrap()]);
+    assert_eq!(
+        std::fs::read_to_string(elsewhere.path().join("SKILL.md")).unwrap(),
+        "Shared original"
+    );
+    assert!(
+        !std::fs::symlink_metadata(root.path().join("farol"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
+
+#[test]
+fn excerpts_cover_old_gaps_and_keep_refuses_new_coordinates_that_changed() {
+    let repo = Repo::new();
+    let original = (1..=40)
+        .map(|n| format!("line {n}\r\n"))
+        .collect::<String>();
+    repo.write("src/code.rs", &original);
+    repo.commit("base file");
+    repo.git(&["checkout", "-qb", "feature/excerpts"]);
+    repo.write(
+        "src/code.rs",
+        &original
+            .replace("line 5\r", "changed 5\r")
+            .replace("line 30\r", "changed 30\r"),
+    );
+    repo.commit("two separated edits");
+    repo.derive();
+    repo.core_block(&["src/code.rs"]);
+    let input = |side: &str, from: u32, to: u32| {
+        serde_json::json!({
+            "text":"The [passage](ref:passage) explains the behavior.",
+            "references":[{"id":"passage","target":{"kind":"lines","path":"src/code.rs","side":side,"from":from,"to":to},"display":"excerpt"}],
+            "highlights":[],"representedPaths":["src/code.rs"]
+        })
+    };
+    let old = repo.submit_lens("overview", &[], input("old", 3, 32));
+    assert!(
+        old.status.success(),
+        "{}",
+        String::from_utf8_lossy(&old.stderr)
+    );
+    let new = repo.submit_lens("overview", &[], input("new", 12, 14));
+    assert!(
+        new.status.success(),
+        "{}",
+        String::from_utf8_lossy(&new.stderr)
+    );
+    let before: serde_json::Value =
+        serde_json::from_str(&repo.ok(&["lens", "show", "overview"])).unwrap();
+    repo.write("src/code.rs", &("inserted\r\n".to_string() + &original));
+    repo.commit("shift the cited lines");
+    repo.derive();
+    let kept = repo.farol(&[
+        "lens",
+        "keep",
+        "overview",
+        "--instructions-version",
+        before["instructionsVersion"].as_str().unwrap(),
+    ]);
+    assert!(!kept.status.success());
+    assert!(String::from_utf8_lossy(&kept.stderr).contains("different code"));
+    let after: serde_json::Value =
+        serde_json::from_str(&repo.ok(&["lens", "show", "overview"])).unwrap();
+    assert_eq!(
+        before["answer"], after["answer"],
+        "a rejected keep leaves the previous evidence intact"
+    );
 }

@@ -71,7 +71,7 @@ export function file(over: Partial<FileView> = {}): FileView {
     missingBlockLenses: null,
     note: null,
     lineNotes: [],
-    focus: null,
+    highlights: [],
     lenses: [],
     folded: false,
     covered: false,
@@ -103,6 +103,7 @@ export function review(blocks: BlockView[], over: Partial<ReviewView> = {}): Rev
   const files = blocks.flatMap((b) => b.files);
   return {
     branch: "feature/x",
+    importedDefinitions: false,
     base: "main",
     baseSha: "abc0000",
     headSha: "abc1234",
@@ -112,6 +113,7 @@ export function review(blocks: BlockView[], over: Partial<ReviewView> = {}): Rev
     unmapped: [],
     totalFiles: files.length,
     viewedFiles: files.filter((f) => f.viewed).length,
+    readingOrder: [...(over.lenses ?? []).map(l => `lens:${l.key}`), ...blocks.flatMap(b => b.lenses.length ? b.lenses.map(l => `lens:${l.key}`) : b.files.map(f => f.path))],
     firstUnread: files.find((f) => !f.viewed)?.path ?? null,
     lenses: [],
     ...over,
@@ -126,15 +128,14 @@ export function lens(over: Partial<LensView> = {}): LensView {
     id,
     key: `pr:${id}`,
     contentVersion: "displayed-answer",
+    canMarkSeen: true, canRemoveSeenMark: false, representedPaths: [], references: [],
     title: id,
     state: "written",
     text: "x",
     writtenAt: "abc1234",
     changed: 0,
-    citations: [],
     target: { kind: "pr" },
     seen: false,
-    open: null,
     ...over,
   };
 }

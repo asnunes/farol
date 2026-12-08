@@ -44,16 +44,6 @@ impl Display for MapSummary<'_> {
             });
         }
 
-        let looks = map
-            .blocks()
-            .iter()
-            .flat_map(|b| b.files.iter())
-            .filter(|file| file.focus.is_some())
-            .count();
-        if looks > 0 {
-            parts.push(format!("{looks} in focus"));
-        }
-
         writeln!(f, "{}", parts.join(" · "))
     }
 }
@@ -122,15 +112,5 @@ mod tests {
         let out = summary(&mapped());
 
         assert_eq!(out.trim(), "1 block (core) · 1 file");
-    }
-
-    #[test]
-    fn files_in_focus_are_counted() {
-        let mut m = mapped();
-        let path = m.blocks()[0].files[0].path.clone();
-        m.focus(&slug("core"), &path, Some("dense".into())).unwrap();
-
-        let out = summary(&m);
-        assert!(out.contains("1 in focus"), "{out}");
     }
 }

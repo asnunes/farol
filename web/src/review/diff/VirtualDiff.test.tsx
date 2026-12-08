@@ -136,7 +136,7 @@ it("keeps a draft and its selected range while the editor is offscreen", () => {
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
     "Keep this draft",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save locally" }));
   expect(actions.add).toHaveBeenCalledWith(
     { path: "sample.rs", side: "new", from: 79, to: 81 },
     "Keep this draft",

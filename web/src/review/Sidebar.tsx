@@ -1,3 +1,4 @@
+import { FilesDisclosure } from "./FilesDisclosure";
 import { useMemo } from "react";
 import { cn } from "@/lib/utils";
 import { fileLabels } from "@/lib/path";
@@ -116,10 +117,9 @@ function Block({
         {block.lenses.map((lens) => (
           <LensRow key={lens.id} lens={lens} current={current} onPick={onPick} onCheck={onCheckLens} />
         ))}
-        {/* A rule between what the block says and the files it reads. */}
-        {block.lenses.length > 0 && block.files.length > 0 && (
-          <li aria-hidden="true" className="mx-2 my-1 border-t border-rule" />
-        )}
+      </ul>
+      <div className="mt-2 px-2"><FilesDisclosure title="Files" label={`Files in ${block.title}`} seen={block.viewedFiles} total={block.totalFiles} className="sidebar-files">
+      <ul className="mt-2">
         {block.files.map((f) => (
           <FileRow
             key={f.path}
@@ -132,6 +132,7 @@ function Block({
           />
         ))}
       </ul>
+      </FilesDisclosure></div>
     </section>
   );
 }

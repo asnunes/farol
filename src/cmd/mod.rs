@@ -6,6 +6,7 @@ mod block;
 mod config;
 mod file;
 mod github;
+mod highlight;
 mod lens;
 mod line;
 mod map;
@@ -13,6 +14,7 @@ mod open;
 mod pending;
 mod reviews;
 mod scope;
+mod skill;
 mod thread;
 mod wiring;
 
@@ -123,6 +125,16 @@ impl Reporting for Ctx {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Global highlight definitions.
+    Highlight {
+        #[command(subcommand)]
+        action: highlight::HighlightAction,
+    },
+    /// Generate, install and refresh configured agent skills.
+    Skill {
+        #[command(subcommand)]
+        action: skill::SkillAction,
+    },
     /// Preferences shared by all repositories on this machine.
     Config {
         #[command(subcommand)]
@@ -195,6 +207,8 @@ enum Command {
 impl Command {
     fn run(self) -> Result<()> {
         match self {
+            Self::Highlight { action } => action.run(),
+            Self::Skill { action } => action.run(),
             Command::Config { action } => action.run(),
             // Open is the one that does not fit: it takes its refs
             // positionally and hands the use cases to a long-lived server.
@@ -263,7 +277,7 @@ mod tests {
             vec!["scope", "--direct"],
             vec!["map", "show", "--direct"],
             vec!["block", "remove", "core", "--direct"],
-            vec!["file", "unfocus", "core", "a.rs", "--base", "develop"],
+            vec!["file", "remove", "core", "a.rs", "--base", "develop"],
         ] {
             parse(&group);
         }

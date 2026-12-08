@@ -38,8 +38,8 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
           variant="default"
           size="xs"
           className="sender max-w-44 bg-comment-ink text-surface hover:bg-comment-ink/90"
-          aria-label={sent ? `Sent to ${sent}` : `Ask ${agent}`}
-          title={`Ask ${agent}`}
+          aria-label={sent ? `Sent to ${sent}` : `Send to ${agent}`}
+          title={`Send to ${agent}`}
           loading={pending}
           loadingLabel="Sending…"
           onClick={() => void press()}
@@ -48,7 +48,7 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
             <Check className="size-3.5 text-add-ink" aria-hidden="true" />
           ) : (
             <>
-              Ask <HarnessMark harness={agent} className="text-current" />
+              Send to <span aria-hidden="true"><HarnessMark harness={agent} className="text-current" /></span> {agent}
             </>
           )}
         </LoadingButton>

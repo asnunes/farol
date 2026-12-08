@@ -1,5 +1,6 @@
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AgentsSection } from "./AgentsSection";
-import { api, type AgentDraft, type LensDraft } from "@/api";
+import { api, type AgentDraft } from "@/api";
 import { useSettingsResource } from "@/hooks/useSettingsResource";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
@@ -9,11 +10,11 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { useConfig } from "@/hooks/useConfig";
 import { useDrafts } from "@/hooks/useDrafts";
-import { useLenses } from "@/hooks/useLenses";
+import { useAuthoring } from "@/hooks/useAuthoring";
 import { SECTIONS, type SettingsSection } from "@/hooks/useSettingsRoute";
 import { GeneralSection } from "./GeneralSection";
 import { InstructionsSection, type InstructionDraft } from "./InstructionsSection";
-import { LensesSection } from "./LensesSection";
+import { AuthoringSection } from "./authoring/AuthoringSection";
 import { SaveBar } from "./SaveBar";
 import type { BooleanSetting, Setting, TextSetting } from "@/api";
 
@@ -25,14 +26,13 @@ import type { BooleanSetting, Setting, TextSetting } from "@/api";
  * were. It outgrew the dialog it started as once the lens catalog moved in. */
 export function SettingsPage({ section, onSection, onClose, guard }: SettingsPageProps) {
   const config = useConfig(section === "general" || section === "instructions");
-  const lenses = useLenses(section === "lenses");
+  const authoring = useAuthoring(section === "authoring");
   const settings = config.config?.settings ?? [];
   const texts = settings.filter(isText);
   const instructions = useDrafts<InstructionDraft>(changes => config.saveInstructions(changes.map(draft => ({
     key: draft.key,
     value: draft.value === texts.find(setting => setting.key === draft.key)?.default ? null : draft.value,
   }))));
-  const lensDrafts = useDrafts<LensDraft>(lenses.saveDrafts);
   const inAgents = section === "agents" || section === "agents/providers";
   const agents = useSettingsResource(["agent-settings"], api.agents, inAgents);
   const client = useQueryClient();
@@ -43,8 +43,8 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
     }
     return errors;
   });
-  const unsaved = instructions.count + lensDrafts.count + agentDrafts.count;
-  const saving = config.saving || lenses.saving || agents.saving;
+  const unsaved = instructions.count + authoring.count + agentDrafts.count;
+  const saving = config.saving || authoring.saving || agents.saving;
 
   // Read by whoever closes Settings, which is the address as much as the X.
   guard.current = () => unsaved === 0 || window.confirm("You have unsaved changes. Leave anyway?");
@@ -58,16 +58,16 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector('[data-slot="dialog-content"]')) onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const drafts = section === "instructions" ? instructions : section === "lenses" ? lensDrafts : section === "agents" ? agentDrafts : null;
+  const drafts = section === "instructions" ? instructions : section === "authoring" ? authoring : section === "agents" ? agentDrafts : null;
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="settings fixed inset-0 z-50 flex flex-col bg-ground">
+    <TooltipProvider><div role="dialog" aria-modal="true" aria-labelledby="settings-title" className="settings fixed inset-0 z-50 flex flex-col bg-ground">
       <header className="flex items-start justify-between gap-4 border-b border-rule bg-surface px-4 py-3 md:px-6">
         <div>
           <h1 id="settings-title" className="font-sans text-base font-semibold text-ink">Settings</h1>
@@ -122,16 +122,16 @@ export function SettingsPage({ section, onSection, onClose, guard }: SettingsPag
                 />
               )}
               {section === "instructions" && <InstructionsSection settings={texts} drafts={instructions} saving={saving} />}
-              {section === "lenses" && <LensesSection lenses={lenses} drafts={lensDrafts} />}
+              {section === "authoring" && <AuthoringSection authoring={authoring}/> }
               {config.error && section === "general" && <p role="alert" className="text-sm text-del-ink">{config.error}</p>}
             </div>
           </div>
           {drafts && drafts.count > 0 && (
-            <SaveBar count={drafts.count} saving={saving} onSave={() => void drafts.save()} onDiscard={drafts.discard} />
+            <SaveBar label={section === "authoring" ? "Save configuration" : "Save"} count={drafts.count} saving={saving} onSave={() => void drafts.save()} onDiscard={drafts.discard} />
           )}
         </div>
       </div>
-    </div>
+    </div></TooltipProvider>
   );
 }
 
@@ -139,7 +139,7 @@ const SECTION_ITEMS = {
   general: { label: "General", icon: SlidersHorizontal },
   agents: { label: "Agents", icon: Bot },
   instructions: { label: "Instructions", icon: BookOpen },
-  lenses: { label: "Lenses", icon: ScanSearch },
+  authoring: { label: "Review authoring", icon: ScanSearch },
 } as const;
 
 function isText(setting: Setting): setting is TextSetting {

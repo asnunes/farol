@@ -88,9 +88,9 @@ function Key({ children }: KeyProps) {
 
 /** The keys of the reading itself, which say nothing about the screen. */
 const SHORTCUTS: { keys: (string | { Icon: typeof ArrowUp })[]; what: string }[] = [
-  { keys: ["j", "k", { Icon: ArrowUp }, { Icon: ArrowDown }], what: "file" },
-  { keys: ["n"], what: "next unread" },
-  { keys: [";", { Icon: Space }], what: "mark read" },
+  { keys: ["j", "k", { Icon: ArrowUp }, { Icon: ArrowDown }], what: "section" },
+  { keys: ["n"], what: "next unseen" },
+  { keys: [";", { Icon: Space }], what: "mark seen" },
   { keys: ["[", "]"], what: "block" },
   { keys: ["."], what: "activity" },
   { keys: ["?"], what: "help" },

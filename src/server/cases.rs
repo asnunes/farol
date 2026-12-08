@@ -78,6 +78,10 @@ pub trait ServerUseCaseFactory: Send + Sync {
 
 #[derive(Clone)]
 pub struct ConfigUseCases {
+    pub set_highlight: crate::lenses::application::SetHighlight,
+    pub select_highlight: crate::lenses::application::SelectHighlight,
+    pub edit_catalog: crate::lenses::application::EditCatalog,
+    pub render_skill: crate::skill::application::RenderSkill,
     pub get_agents: crate::config::application::GetAgentSettings,
     pub set_action: crate::config::application::SetAgentAction,
     pub refresh_provider: crate::config::application::RefreshProvider,

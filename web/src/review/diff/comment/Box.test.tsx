@@ -9,7 +9,7 @@ describe("the box a comment is written in", () => {
   it("offers only Comment when no agent session is connected", () => {
     render(<Box active={null} label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent={null} onSaveAndSend={vi.fn()} />);
 
-    expect(screen.queryByRole("button", { name: "Ask Claude Code" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Send to Claude Code" })).toBeNull();
   });
 
   it("saves and sends in one press when a session can take it", () => {
@@ -18,7 +18,7 @@ describe("the box a comment is written in", () => {
     render(<Box active={null} label={threadOn(span)} onSave={onSave} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={onSaveAndSend} />);
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ask Claude Code" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Claude Code" }));
 
     expect(onSaveAndSend).toHaveBeenCalledWith("Why this order?");
     expect(onSave).not.toHaveBeenCalled();
@@ -28,18 +28,18 @@ describe("the box a comment is written in", () => {
     const props = { label: threadOn(span), onSave: vi.fn(), onCancel: vi.fn(), agent: "Codex", onSaveAndSend: vi.fn() };
     const { rerender } = render(<Box {...props} active={null} />);
     const field = screen.getByRole<HTMLTextAreaElement>("textbox");
-    const ask = screen.getByRole("button", { name: "Ask Codex" });
+    const ask = screen.getByRole("button", { name: "Send to Codex" });
     fireEvent.change(field, { target: { value: "Why?" } });
     rerender(<Box {...props} active="send" />);
     expect(field.disabled).toBe(true);
     expect(screen.getByRole("button", { name: "Sending…", busy: true })).toBe(ask);
-    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Comment", busy: false }).disabled).toBe(true);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: "Save locally", busy: false }).disabled).toBe(true);
     fireEvent.click(ask);
     expect(props.onSaveAndSend).not.toHaveBeenCalled();
 
     rerender(<Box {...props} active={null} />);
 
-    expect(screen.getByRole("button", { name: "Ask Codex", busy: false })).toBe(ask);
+    expect(screen.getByRole("button", { name: "Send to Codex", busy: false })).toBe(ask);
     expect(field.disabled).toBe(false);
     expect(field.value).toBe("Why?");
   });
@@ -47,10 +47,10 @@ describe("the box a comment is written in", () => {
   it("labels the primary action with the connected agent", () => {
     render(<Box active={null} label={threadOn(span)} onSave={vi.fn()} onCancel={vi.fn()} agent="Claude Code" onSaveAndSend={vi.fn()} />);
 
-    const ask = screen.getByRole("button", { name: "Ask Claude Code" });
-    expect(screen.getByText("Ask", { selector: "button" })).toBe(ask);
-    expect(within(ask).getByRole("img", { name: "Claude Code" })).toBeTruthy();
-    expect(screen.getByRole("button", {name:"Comment"})).toBeTruthy();
+    const ask = screen.getByRole("button", { name: "Send to Claude Code" });
+    expect(ask.textContent).toContain("Send to");
+    expect(ask.textContent).toContain("Claude Code");
+    expect(screen.getByRole("button", {name:"Save locally"})).toBeTruthy();
   });
 
   it("hands focus back without moving the page", () => {

@@ -41,7 +41,7 @@ export function ProseThreads({ about, label, threads, actions }: ProseThreadsPro
           onClick={() => setWriting(true)}
         >
           <MessageSquarePlus className="size-3.5" aria-hidden="true" />
-          Comment
+          Discuss with AI
         </Button>
       )}
     </div>

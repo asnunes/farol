@@ -40,6 +40,7 @@ pub trait ReviewScopeSource: Send + Sync {
 
 /// The changes themselves.
 pub trait FileDiffSource: Send + Sync {
+    fn side_hash(&self, path: &str, side: super::Side) -> Result<Option<String>>;
     /// Full diff of one file across the review window.
     fn file_diff(&self, path: &str) -> Result<FileDiff>;
 

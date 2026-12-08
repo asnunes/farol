@@ -12,12 +12,13 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
   return (
     <ToggleGroup
       type="single"
+      aria-label="Diff layout for all files"
       value={view}
       // A group of one choice, so letting go of the pressed one would leave the
       // diff with no layout at all. Pressing the current one again does
       // nothing, which is what the reader expects from a segmented control.
       onValueChange={(next) => next && onChange(next as DiffView)}
-      className="viewtoggle rounded border border-rule p-0.5"
+      className="viewtoggle shrink-0 rounded border border-rule p-0.5"
     >
       {LAYOUTS.map(({ option, Icon, says }) => (
         <ToggleGroupItem
@@ -25,7 +26,7 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
           value={option}
           size="sm"
           aria-label={says}
-          title={says}
+          title={says + " — applies to all diffs"}
           className="size-6 min-w-0 text-ink-muted hover:text-ink data-[state=on]:bg-sunken data-[state=on]:text-ink"
         >
           <Icon className="size-3.5" aria-hidden="true" />

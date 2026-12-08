@@ -1,3 +1,7 @@
+import type { AuthoringView } from "./wire/AuthoringView";
+import type { AuthoringSaved } from "./wire/AuthoringSaved";
+import type { CatalogDraft } from "./wire/CatalogDraft";
+import type { SkillPreviewView } from "./wire/SkillPreviewView";
 import type { Recipient } from "@/wire/Recipient";
 import type { AgentsView } from "./wire/AgentsView";
 import type { AgentTarget } from "./wire/AgentTarget";
@@ -21,10 +25,12 @@ import type { ReviewMode } from "./wire/ReviewMode";
 
 /** Everything the browser asks the server for. */
 export const api = {
+  authoring: () => fetch("/api/authoring").then(json<AuthoringView>),
+  saveAuthoring: (drafts: CatalogDraft[]) => writeJson<AuthoringSaved>("/api/authoring", "PUT", drafts),
+  previewSkill: (drafts: CatalogDraft[]) => writeJson<SkillPreviewView>("/api/authoring/skill", "POST", drafts),
   agents: () => fetch("/api/config/agents").then(json<AgentsView>),
   saveAgentActions: (changes: AgentDraft[]) => batch<AgentsView>("/api/config/agents/actions", changes),
   saveInstructions: (changes: InstructionChange[]) => batch<Config>("/api/config/instructions", changes),
-  saveLensDrafts: (changes: LensDraft[]) => batch<LensCatalogView>("/api/lenses", changes),
   refreshProvider: (id: string) => writeJson<AgentsView>(`/api/config/agents/providers/${encodeURIComponent(id)}/refresh`, "POST"),
   config: () => fetch("/api/config").then(json<Config>),
   setSetting: (key: string, value: SettingValue) => writeJson<Config>("/api/config", "PUT", { key, value }),

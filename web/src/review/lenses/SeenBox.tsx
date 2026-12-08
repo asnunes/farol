@@ -9,9 +9,10 @@ export function SeenBox({ lens, onSeen }: SeenBoxProps) {
     <Checkbox
       className="seenbox size-4 border-rule-strong hover:border-highlight data-[state=checked]:border-highlight data-[state=checked]:bg-highlight data-[state=checked]:text-surface"
       checked={lens.seen}
+      disabled={!lens.seen && !lens.canMarkSeen}
       onCheckedChange={(checked) => onSeen(lens, checked === true)}
       aria-label={`Mark ${lens.title} as seen`}
-      title="Mark as seen"
+      title={!lens.canMarkSeen ? "The code changed. Update the explanation before marking it seen." : `Marks these files seen: ${lens.representedPaths.join(", ") || "remaining block files when all block lenses are seen"}`}
     />
   );
 }

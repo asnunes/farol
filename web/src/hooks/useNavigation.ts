@@ -13,16 +13,11 @@ import { scrollToFile, scrollToLens, scrollToThread } from "@/lib/scroll";
  * reader moves through it; and testable on its own, where it used to be
  * reachable only through the whole page. */
 export function useNavigation({ review, current, setCurrent, toggleViewed, toggleSeen, files, comments }: NavigationInputs) {
-  const order = review ? readingOrder(review) : [];
-  // On a lens, the keys count from just before what it opens: the block's
-  // first file, or the first file of all for the pull request's.
-  const onLens = review ? lensAt(review, current) : null;
-  const index = onLens
-    ? order.findIndex((f) => f.path === onLens.block?.files[0]?.path)
-      - (onLens.block ? 1 : 0)
-    : order.findIndex((f) => f.path === current);
-  const reading = useRef(order);
-  reading.current = order;
+  const allFiles = review ? readingOrder(review) : [];
+  const order = (review?.readingOrder ?? []).map(path => ({ path, viewed: lensAt(review!, path)?.lens.seen ?? allFiles.find(f => f.path === path)?.viewed ?? false, covered: allFiles.find(f => f.path === path)?.covered ?? false }));
+  const index = order.findIndex(point => point.path === current);
+  const reading = useRef(allFiles);
+  reading.current = allFiles;
 
   // Moving names the file *and* scrolls to it. Naming it only through the
   // scroll would mean waiting for the observer to answer, and two presses in a
@@ -30,6 +25,8 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
   const goTo = useCallback(
     (path: string, asked = false) => {
       setCurrent(path);
+      const lensKey = lensKeyOf(path);
+      if (lensKey) { scrollToLens(lensKey); return; }
       // Going to a file opens it. Being taken to one that stayed folded away
       // because it had been read would look like arriving nowhere.
       //
@@ -42,7 +39,7 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
       // Unless the reader asked for the file by name: then it is the code
       // they want to see.
       const file = reading.current.find((f) => f.path === path);
-      if (file && (asked || !(file.folded && !file.viewed))) files.set(file, true);
+      if (file) files.set(file, true);
       scrollToFile(path);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

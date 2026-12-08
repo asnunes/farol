@@ -67,7 +67,7 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
         aria-describedby={keys}
         className="resize-y border-rule-strong bg-surface font-sans text-sm text-ink"
         rows={3}
-        placeholder={keysText}
+        placeholder="Write a question or feedback about this change."
         value={text}
         disabled={saving}
         onChange={(e) => setText(e.target.value)}
@@ -108,7 +108,7 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
           disabled={!text.trim() || saving}
           onClick={() => void save("comment")}
         >
-          Comment
+          Save locally
         </LoadingButton>
         {onAddAsPending && (
           <LoadingButton
@@ -131,17 +131,17 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-              title={`Start the thread and send it to ${agent}`}
+              title={`Send this message to ${agent}`}
               loading={active === "send"}
               loadingLabel="Sending…"
               disabled={!text.trim() || saving}
               onClick={() => void save("send")}
             >
-              Ask <HarnessMark harness={agent} className="text-current" />
+              Send to <span aria-hidden="true"><HarnessMark harness={agent} className="text-current" /></span> {agent}
             </LoadingButton>
           )}
           <RecipientMenu
-            label="Ask"
+            label="Send"
             standalone={!agent}
             disabled={!text.trim() || saving}
             onChoose={(to) => void save("send", to)}
@@ -163,7 +163,7 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
 
 /** How the box is worked, which is a description of it and never its name. */
 function keysFor(agent: string | null, pending: boolean): string {
-  const main = agent ? `⌘↵ asks ${agent}` : "⌘↵ saves";
+  const main = agent ? `⌘↵ sends to ${agent}` : "⌘↵ saves";
   const shifted = pending ? "⇧⌘↵ adds as pending comment" : agent ? "⇧⌘↵ only saves" : null;
   return `Markdown. ${[main, shifted, "esc closes."].filter(Boolean).join(" · ")}`;
 }

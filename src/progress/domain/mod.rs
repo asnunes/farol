@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +33,7 @@ pub struct Progress {
 /// changed comes back unread.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SeenLens {
+    pub represented_paths: BTreeSet<String>,
     pub key: String,
     pub fingerprint: String,
     pub at: String,
@@ -99,10 +100,12 @@ impl Progress {
         key: &str,
         fingerprint: &str,
         covered: BTreeMap<String, String>,
+        represented_paths: BTreeSet<String>,
         at: &str,
     ) {
         self.lenses.retain(|l| l.key != key);
         self.lenses.push(SeenLens {
+            represented_paths,
             key: key.into(),
             fingerprint: fingerprint.into(),
             at: at.into(),

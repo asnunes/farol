@@ -13,6 +13,7 @@ use crate::map::application::ReviewSnapshot;
 #[serde(rename_all = "camelCase")]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct ReviewView {
+    pub imported_definitions: bool,
     pub branch: String,
     pub base: String,
     pub generated_at: String,
@@ -33,6 +34,7 @@ pub struct ReviewView {
     /// and once to wrap the key that walks to the next unread file, each with
     /// its own idea of what to do when there is none left.
     pub first_unread: Option<String>,
+    pub reading_order: Vec<String>,
     /// The pull request's lenses, in order, before the first block.
     pub lenses: Vec<LensView>,
     // Diffs cached for one comparison need a reader-approved refresh when either tree moves.
@@ -103,11 +105,31 @@ impl ReviewView {
 
         let total_files = placed.len();
         let viewed_files = in_reading_order().filter(|f| f.viewed).count();
-        let first_unread = in_reading_order()
-            .find(|f| !f.viewed)
-            .map(|f| f.path.clone());
+        let pr_lenses = LensView::all(lenses, snapshot, &LensTarget::Pr);
+        let mut places: Vec<(String, bool)> = pr_lenses
+            .iter()
+            .map(|l| (format!("lens:{}", l.key), l.seen))
+            .collect();
+        for block in &blocks {
+            if block.lenses.is_empty() {
+                places.extend(block.files.iter().map(|f| (f.path.clone(), f.viewed)));
+            } else {
+                places.extend(
+                    block
+                        .lenses
+                        .iter()
+                        .map(|l| (format!("lens:{}", l.key), l.seen)),
+                );
+            }
+        }
+        let first_unread = places
+            .iter()
+            .find(|(_, seen)| !seen)
+            .map(|(place, _)| place.clone());
+        let reading_order = places.into_iter().map(|(place, _)| place).collect();
 
         ReviewView {
+            imported_definitions: lenses.imported,
             branch: scope.branch.clone(),
             base: scope.base_ref.clone(),
             base_sha: scope.base_sha.clone(),
@@ -122,7 +144,8 @@ impl ReviewView {
             total_files,
             viewed_files,
             first_unread,
-            lenses: LensView::all(lenses, snapshot, &LensTarget::Pr),
+            reading_order,
+            lenses: pr_lenses,
         }
     }
 }
@@ -159,13 +182,10 @@ pub struct FileView {
     /// The note the block wrote for this file.
     pub note: Option<String>,
     pub line_notes: Vec<LineNoteView>,
-    /// Why the map puts this file in focus, when it does.
-    pub focus: Option<String>,
     /// The file's own lenses, drawn under its header.
     pub lenses: Vec<LensView>,
-    /// Whether its diff starts folded: always, unless the map puts the file in
-    /// focus or a lens asks for it to be seen. The reader's time is what the
-    /// screen spends, and code nobody pointed at is not worth spending it on.
+    pub highlights: Vec<super::ReferenceView>,
+    /// Full-file inspection is optional; references carry the relevant excerpts.
     pub folded: bool,
     // A manual tick survives taking back a block lens.
     pub directly_viewed: bool,
@@ -185,7 +205,6 @@ impl FileView {
 
         let file = map.block_of(path).and_then(|block| block.file(path));
         let note = file.and_then(|f| f.note.clone());
-        let focus = file.and_then(|f| f.focus.clone());
         let mut line_notes: Vec<LineNoteView> = file
             .map(|f| {
                 f.line_notes
@@ -201,7 +220,7 @@ impl FileView {
         line_notes.sort_by_key(|n| (n.from, n.to));
 
         let missing_block_lenses = lenses.missing_block_lenses(map, progress, change);
-        let covered = missing_block_lenses.as_ref().is_some_and(Vec::is_empty);
+        let covered = lenses.covers(map, progress, change);
         let directly_viewed = progress.is_current(path, &change.content_hash);
 
         let file_lenses = LensView::all(
@@ -223,9 +242,9 @@ impl FileView {
             covered,
             note,
             line_notes,
-            folded: focus.is_none() && file_lenses.iter().all(|l| l.open.is_none()),
-            focus,
+            folded: true,
             lenses: file_lenses,
+            highlights: lenses.answers.iter().flat_map(|(answer, freshness)| super::ReferenceView::all(answer, lenses, matches!(freshness, crate::lenses::domain::Freshness::Outdated { changed } if *changed > 0))).filter(|r| r.highlight.is_some() && r.target.path() == path).collect(),
         }
     }
 }
@@ -419,14 +438,12 @@ mod tests {
     }
 
     #[test]
-    fn with_lenses_written_only_a_file_in_focus_starts_open() {
+    fn files_remain_optional_with_their_lenses_available() {
         use crate::lenses::application::LensReading;
         use crate::lenses::domain::{
             Covered, Freshness, LensAnswer, LensCatalog, LensId, LensTarget,
         };
-        let mut map = map_of(&[("core", "a.rs"), ("core", "b.rs"), ("core", "c.rs")]);
-        map.focus(&slug("core"), "b.rs", Some("dense".into()))
-            .unwrap();
+        let map = map_of(&[("core", "a.rs"), ("core", "b.rs"), ("core", "c.rs")]);
         let source = FakeDiffSource::with_paths(&["a.rs", "b.rs", "c.rs"]);
         let scope = source.scope().unwrap().clone();
         let blob = |p: &str| scope.change(p).unwrap().content_hash.clone();
@@ -442,8 +459,10 @@ mod tests {
                 blob: blob("a.rs"),
             }],
             prompt_hash: "p".into(),
-            citations: vec![],
-            open: None,
+            references: vec![],
+            highlights: vec![],
+            represented_paths: Default::default(),
+            reference_evidence: vec![],
         };
         let smell = LensAnswer {
             lens: LensId::parse("smell").unwrap(),
@@ -451,7 +470,7 @@ mod tests {
                 path: "c.rs".into(),
             },
             text: "- duplicated rule".into(),
-            open: Some("the rule is written twice".into()),
+
             covers: vec![Covered {
                 path: "c.rs".into(),
                 blob: blob("c.rs"),
@@ -459,6 +478,8 @@ mod tests {
             ..tests.clone()
         };
         let reading = LensReading {
+            imported: false,
+            highlights: vec![],
             lenses: LensCatalog::default().enabled(),
             answers: vec![(tests, Freshness::Written), (smell, Freshness::Written)],
         };
@@ -478,16 +499,10 @@ mod tests {
             files[0].folded,
             "once lenses are written a file is not shown until it is opened"
         );
-        assert!(!files[1].folded, "unless the map puts it in focus");
         assert!(
-            !files[2].folded,
-            "a lens that asks for the file to be seen opens it, as focus does"
+            files[1].folded && files[2].folded,
+            "file inspection is optional"
         );
-        assert_eq!(
-            files[2].lenses[0].open.as_deref(),
-            Some("the rule is written twice")
-        );
-        assert_eq!(files[1].focus.as_deref(), Some("dense"));
         assert_eq!(files[0].lenses[0].title, "Tests");
         let pr: Vec<_> = view
             .lenses

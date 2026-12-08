@@ -1,14 +1,12 @@
+import { SeenProgress } from "./SeenProgress";
 import { ReviewSelector } from "./ReviewSelector";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Progress } from "@/components/ui/progress";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { RefreshReason } from "@/hooks/useReview";
 import { Refresh } from "@/review/Refresh";
-import { ViewToggle } from "@/review/ViewToggle";
 import { MOD } from "@/hooks/useShortcuts";
-import type { DiffView } from "@/hooks/useDiffView";
 import { GitHubMark } from "@/components/GitHubMark";
 import { Connection } from "@/review/Connection";
 import { ReviewMode } from "@/review/ReviewMode";
@@ -26,8 +24,6 @@ import type { CommentView, ReviewView, Unreadable as UnreadableView } from "@/ap
 /** Where you are and how far through you are. */
 export function TopBar({
   review,
-  view,
-  onView,
   stale,
   onRefresh,
   unreadable,
@@ -41,7 +37,6 @@ export function TopBar({
   stop,
   onTold,
 }: TopBarProps) {
-  const done = review.totalFiles > 0 && review.viewedFiles === review.totalFiles;
   const pull = github.pull;
   const peer = pull?.mode.mode === "peer";
   const pending = pull ? goingOut(pull, threads).count : 0;
@@ -85,34 +80,17 @@ export function TopBar({
       <div className="acts flex min-w-0 flex-wrap items-center gap-2 gap-y-2 max-md:w-full md:justify-end md:gap-4">
         {unreadable.length > 0 && <Unreadable broken={unreadable} />}
         {stale && <Refresh reason={stale} onRefresh={onRefresh} />}
-        <ViewToggle view={view} onChange={onView} />
         <div className="progress flex items-center gap-2 font-mono text-xs text-ink-muted">
-          {done ? (
-            // The only celebration in the app, and only once there is nothing
-            // left to read. Beside the count, not instead of it: how many files
-            // the review had is still worth knowing at the end.
-            <span className="done flex items-center gap-1 px-1" title="Everything read">
-              <span aria-hidden="true">🎉</span>
-              {review.viewedFiles} / {review.totalFiles}
-            </span>
-          ) : (
-            // The count is what is left, so pressing it goes to what is left:
-            // the same walk as `n`, for the reader who is on the mouse.
-            <Button
-              variant="ghost"
-              size="xs"
-              className="next-unread h-auto px-1 font-mono text-xs font-normal text-ink-muted hover:text-ink"
-              title="Go to the next unread file — n"
-              onClick={onNextUnread}
-            >
-              {review.viewedFiles} / {review.totalFiles}
-            </Button>
-          )}
-          <Progress
-            className="meter h-1.5 w-10 bg-sunken md:w-28"
-            value={review.totalFiles ? (review.viewedFiles / review.totalFiles) * 100 : 0}
-            aria-label={`${review.viewedFiles} of ${review.totalFiles} read`}
-          />
+          {review.totalFiles > 0 && review.viewedFiles === review.totalFiles && <span className="done" title="Everything read" aria-label="Everything seen">🎉</span>}
+          <Button
+            variant="ghost"
+            size="xs"
+            className="next-unread h-auto px-1 hover:bg-transparent"
+            title="Go to the next unseen lens — n"
+            onClick={onNextUnread}
+          >
+            <SeenProgress seen={review.viewedFiles} total={review.totalFiles}/>
+          </Button>
           {/* Beside the count it sends: in any mode, since a review is not
               always there to carry the marks, and on your own pull request
               there is none at all. */}
@@ -215,8 +193,6 @@ function SidebarToggle({ open, onToggle, toggleRef }: SidebarToggleProps) {
 
 type TopBarProps = {
   review: ReviewView;
-  view: DiffView;
-  onView: (view: DiffView) => void;
   stale: RefreshReason | null;
   onRefresh: () => Promise<void>;
   /** Comment files that could not be parsed, in the reviewer's terms. */
