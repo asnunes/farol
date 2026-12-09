@@ -20,7 +20,10 @@ Do not assume their repository contains Farol's build commands.
    For an explanation that still holds, use `farol lens keep <lens> --block
    <block> --instructions-version <version> --base <base>`. If a reference's
    original coordinates contain different code, revise it deliberately.
-6. Run `farol map check --base <base>` and `farol lens pending --base <base>`.
+6. Edit the report for reading cost: answer each configured question directly,
+   remove repeated explanations and keep only details that change understanding
+   or a review decision. Run `farol map check --base <base>` and
+   `farol lens pending --base <base>`.
    Finish with `farol open <base>` and give the review URL. Respect the existing
    browser preference unless the user explicitly requested an override.
 

@@ -38,15 +38,41 @@ Write for someone arriving without the implementation conversation.
 
 ## Writing the report
 
-Explain the change and its decisions before its mechanics. Within each lens,
-connect successive paragraphs through the behavior being described. Mention files
-where they support that reasoning. Keep supporting links discreet; attach a
-concrete reason when using a selected highlight. Do not turn every file into a
-heading or repeat the same explanation across lenses and notes.
+Every passage must help the reviewer understand the change, make a decision,
+or safely skip another reading. Remove passages that do none of these. Explain
+each fact once, where it helps most.
 
-The block context names its problem in one sentence. The lens answers carry its
-explanation. File and line notes supply local context when needed. Separate
-explanations from judgments; follow lenses that ask for a judgment explicitly.
+Start with one short paragraph that answers the configured question. Expand only
+when a concrete decision, consequence or risk would otherwise be missed. Preserve
+complete sentences and causal connections; reduce content through selection,
+not compressed wording. Treat length guidance as a signal to edit, never a
+target to fill or a rigid limit.
+
+Keep each answer within its purpose:
+
+- An overall explanation states the behavior change and why it matters. Leave
+  implementation mechanics and local design decisions to the relevant blocks.
+- A block explanation connects its behavior to the decision that matters there.
+  Cite the decisive code instead of narrating every file or layer.
+- A risk assessment names concrete failure modes and consequences. Passing-test
+  inventories and implementation tours do not belong in it.
+- When a findings question has no findings, say so in one sentence. Do not append
+  an inventory of safeguards to justify that sentence.
+- When validation evidence is requested, give decisive checks and material gaps.
+  Routine success lists and raw test counts earn space only when informative.
+
+Do not move content from a disabled lens into another answer. Omit report
+introductions, section inventories, repeated commit metadata and commentary
+about having recovered session context. Carry the relevant decision itself.
+
+Before submitting, reread the complete report once for repeated information and
+paragraphs that can be removed without losing a reviewer decision. Keep necessary
+context self-contained. Hiding excess prose in folds does not make it concise.
+
+Keep references within the connected explanation and place relevant excerpts
+where they support it. A Highlight supplies a concrete reason to inspect code;
+a supporting link stays discreet. The block context names its problem in one
+sentence. Local details belong in file or line notes when they are needed there.
 
 ## Runtime context
 
