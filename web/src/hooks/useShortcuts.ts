@@ -1,3 +1,4 @@
+import { scrollToBlock } from "@/lib/scroll";
 import { useEffect } from "react";
 import { blockAt, lensAt, type FileView, type LensView, type ReviewView } from "@/api";
 
@@ -98,7 +99,10 @@ export function useShortcuts({
           if (!here) break;
           const target = review.blocks[here.index + (e.key === "]" ? 1 : -1)];
           if (target?.lenses[0]) goTo(`lens:${target.lenses[0].key}`);
-          else if (target?.files[0]) goTo(target.files[0].path);
+          else if (target?.files[0]) {
+            goTo(target.files[0].path);
+            scrollToBlock(target.slug);
+          }
           break;
         }
         case "?":

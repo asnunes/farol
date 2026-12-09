@@ -90,9 +90,7 @@ async function waitForReading(name: string) {
   await waitFor(() => expect(reading()).toContain(name));
 }
 
-/** Where navigation took the reader. Moving is scrolling now, so this is what
- * a key or a click actually does. A file that opens a block reports the block,
- * because that is where the reader is put down. */
+/** Record whether navigation reaches a file, a block heading or a lens. */
 const scrolls: string[] = [];
 
 async function waitForScrollTo(name: string) {
@@ -183,7 +181,7 @@ beforeEach(() => {
   // move and watches sections to know where the reader is.
   scrolls.length = 0;
   Element.prototype.scrollIntoView = function (this: HTMLElement) {
-    scrolls.push(this.dataset.path ?? this.dataset.block ?? "");
+    scrolls.push(this.dataset.path ?? this.dataset.block ?? this.dataset.lensKey ?? "");
   };
 
   // Radix measures what it is about to place, and jsdom has no observer to
@@ -285,6 +283,57 @@ describe("landing", () => {
 });
 
 describe("keyboard navigation", () => {
+  it("moves from the last PR lens to the block heading, then to its next lens", async () => {
+    const overview = lens({id:"overview",title:"Overview"});
+    const summary = lens({id:"summary",title:"Summary",key:"block:core:summary",target:{kind:"block",slug:"core"}});
+    const architecture = lens({id:"architecture",title:"Architecture",key:"block:core:architecture",target:{kind:"block",slug:"core"}});
+    const state = reviewOf([block("core", ["src/a.rs"], {title:"The behavior", context:"Why it changes.", lenses:[summary,architecture]})], {lenses:[overview],firstUnread:"lens:pr:overview"});
+    serve({review:state});
+    vi.spyOn(api,"review").mockResolvedValue(state);
+    render(<App/>);
+    await waitForReading("lens:pr:overview");
+    await waitForScrollTo("pr:overview");
+
+    fireEvent.keyDown(window,{key:"j"});
+    await waitForScrollTo("core");
+    expect(reading()).toBe("lens:block:core:summary");
+
+    fireEvent.keyDown(window,{key:"j"});
+    await waitForScrollTo("block:core:architecture");
+    expect(reading()).toBe("lens:block:core:architecture");
+  });
+
+  it.each(["sidebar","reference"])("opens the full file from the %s without returning to the explanation", async source => {
+    const summary = lens({id:"summary",title:"Summary",key:"block:core:summary",target:{kind:"block",slug:"core"},text:"The behavior lives in [implementation](ref:implementation).",references:[{id:"implementation",target:{kind:"file",path:"src/a.rs"},display:"link",highlight:null,initialCollapsed:true,changed:false}]});
+    const state = reviewOf([block("core", [file("src/a.rs",{folded:true})], {title:"The behavior",lenses:[summary]})], {firstUnread:"lens:block:core:summary"});
+    serve({review:state});
+    vi.spyOn(api,"review").mockResolvedValue(state);
+    render(<App/>);
+    await waitForReading("lens:block:core:summary");
+    await waitForScrollTo("core");
+    const report = document.querySelector<HTMLElement>(".report-block")!;
+    const explanation = report.querySelector<HTMLElement>(".report-lens")!;
+    const fullFile = section("src/a.rs");
+    const fileScroll = vi.spyOn(fullFile,"scrollIntoView");
+    const reportScroll = vi.spyOn(report,"scrollIntoView");
+    const lensScroll = vi.spyOn(explanation,"scrollIntoView");
+    expect(fullFile.closest("details")!.open).toBe(false);
+
+    if (source === "sidebar") {
+      const sidebar = within(document.querySelector<HTMLElement>(".sidebar")!);
+      fireEvent.click(sidebar.getByRole("button",{name:"Files in The behavior"}));
+      fireEvent.click(sidebar.getByRole("button",{name:"src/a.rs"}));
+    } else {
+      fireEvent.click(within(explanation).getByRole("button",{name:"implementation"}));
+    }
+
+    await waitFor(() => expect(fileScroll).toHaveBeenCalledWith({block:"start"}));
+    await waitFor(() => expect(fullFile.querySelector(".diff")).toBeTruthy());
+    expect(fullFile.closest("details")!.open).toBe(true);
+    expect(reportScroll).not.toHaveBeenCalled();
+    expect(lensScroll).not.toHaveBeenCalled();
+  });
+
   it("j and k walk the reading order across block boundaries", async () => {
     serve({ review: review() });
     render(<App />);
@@ -293,10 +342,9 @@ describe("keyboard navigation", () => {
     fireEvent.keyDown(window, { key: "j" });
     await waitForScrollTo("b.rs");
 
-    // Third file lives in the second block: order is flat across blocks. It
-    // opens that block, so the reader is put down on the band above it.
+    // A file destination stays on that file even when it is first in its block.
     fireEvent.keyDown(window, { key: "j" });
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(reading()).toContain("c.rs");
 
     fireEvent.keyDown(window, { key: "k" });
@@ -314,7 +362,7 @@ describe("keyboard navigation", () => {
     await waitForScrollTo("b.rs");
 
     fireEvent.keyDown(window, { key: "ArrowUp" });
-    await waitForScrollTo("first");
+    await waitForScrollTo("a.rs");
     expect(reading()).toContain("a.rs");
   });
 
@@ -327,7 +375,7 @@ describe("keyboard navigation", () => {
     await waitForReading("a.rs");
 
     fireEvent.keyDown(window, { key: "n" });
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(reading()).toContain("c.rs");
   });
 
@@ -348,8 +396,8 @@ describe("keyboard navigation", () => {
 
     fireEvent.keyDown(window, { key: "n" });
 
-    // a.rs opens the first block, so the reader is put down on the band.
-    await waitForScrollTo("first");
+    // The next unread destination is the file, not its report heading.
+    await waitForScrollTo("a.rs");
   });
 
   it("pressing the progress count walks to the next unread file, like n", async () => {
@@ -361,7 +409,7 @@ describe("keyboard navigation", () => {
     await waitForReading("a.rs");
 
     fireEvent.click(document.querySelector(".next-unread")!);
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(reading()).toContain("c.rs");
   });
 
@@ -414,10 +462,9 @@ describe("keyboard navigation", () => {
     expect(scrolls).toEqual([]);
   });
 
-  it("puts the reader on the block when the file opens one", async () => {
-    // The band carries the title and the paragraph saying what the next few
-    // files are for, written to be read before them. Landing on the file
-    // scrolls straight past it, and the reader only meets it by going back up.
+  it("lands on the first file itself when the destination is a file", async () => {
+    // File navigation reaches the optional file view; lens navigation owns
+    // entry through the report heading.
     serve({ review: review() });
     render(<App />);
     await waitForReading("a.rs");
@@ -426,7 +473,7 @@ describe("keyboard navigation", () => {
     await waitForScrollTo("b.rs");
 
     fireEvent.keyDown(window, { key: "j" }); // c.rs — opens the second block
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(reading()).toContain("c.rs");
   });
 
@@ -862,7 +909,7 @@ describe("the diff itself", () => {
 });
 
 describe("open and closed", () => {
-  it("lands on the next block when marking read carries the reader into one", async () => {
+  it("lands on the next file when marking read crosses a block boundary", async () => {
     // Ticking the last file of a block moves to the first of the next, which
     // is exactly where the band is. This is where a reader meets most of them.
     const r = review();
@@ -873,7 +920,7 @@ describe("open and closed", () => {
 
     fireEvent.keyDown(window, { key: ";" });
 
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(reading()).toContain("c.rs");
   });
 
@@ -979,11 +1026,11 @@ describe("open and closed", () => {
     fireEvent.keyDown(window, { key: ";" });
     await waitForScrollTo("b.rs");
     fireEvent.keyDown(window, { key: "j" });
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
 
     await act(async () => { finish(); });
     expect(reading()).toContain("c.rs");
-    expect(scrolls.at(-1)).toContain("second");
+    expect(scrolls.at(-1)).toContain("c.rs");
   });
 
   it.each(["pane", "keyboard", "sidebar"])("keeps coverage unchanged until the %s gesture is confirmed", async source => {
@@ -1015,7 +1062,7 @@ describe("open and closed", () => {
       expect(reading()).toBe("file-0.rs");
       expect(section("file-0.rs").querySelector(".diff")).toBeTruthy();
     } else {
-      await waitForScrollTo("next");
+      await waitForScrollTo("remaining.rs");
       expect(reading()).toBe("remaining.rs");
     }
     expect(save).toHaveBeenCalledOnce();
@@ -1043,7 +1090,7 @@ describe("open and closed", () => {
     render(<App />);
     const check = await screen.findByRole("checkbox", { name: "Mark summary as seen" });
     fireEvent.click(check);
-    await waitForScrollTo("first");
+    await waitForScrollTo("a.rs");
     expect(reading()).toBe("src/a.rs");
 
     // The block intro is still visible above its first file at the landing position.
@@ -1072,7 +1119,7 @@ describe("open and closed", () => {
     render(<App />);
     const check = await screen.findByRole("checkbox", { name: "Mark overview as seen" });
     fireEvent.click(check);
-    await waitForScrollTo("first");
+    await waitForScrollTo("a.rs");
     expect(reading()).toBe("src/a.rs");
     fireEvent.keyDown(window, { key: "j" });
     await waitForScrollTo("b.rs");
@@ -1545,7 +1592,7 @@ describe("the sidebar", () => {
     );
     fireEvent.click(target!);
 
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(reading()).toContain("c.rs");
   });
 
@@ -1680,7 +1727,7 @@ describe("the sidebar on a screen too narrow to hold it", () => {
     row.focus();
     fireEvent.click(row);
 
-    await waitForScrollTo("second");
+    await waitForScrollTo("c.rs");
     expect(document.querySelector(".sidebar")).toBeTruthy();
     expect(document.activeElement).toBe(row);
   });

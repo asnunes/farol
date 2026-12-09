@@ -45,12 +45,12 @@ export function useResumeAt(path: string | null, first: boolean) {
     if (offset === undefined) scrollToFile(path);
 
     let frames = 0;
-    let wasAt = document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)?.offsetTop ?? -1;
+    let wasAt = document.querySelector<HTMLElement>(`.pane .filesection[data-path="${CSS.escape(path)}"]`)?.offsetTop ?? -1;
 
     const aim = () => {
       if (taken.current || frames++ > HOLD_FOR) return;
 
-      const target = document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`);
+      const target = document.querySelector<HTMLElement>(`.pane .filesection[data-path="${CSS.escape(path)}"]`);
       if (target) {
         // Where the file sits in the page, not where it sits on the screen: the
         // screen position is what is being corrected, so it cannot be what is

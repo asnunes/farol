@@ -8,19 +8,12 @@ export function scrollToFile(path: string) {
   settling = Date.now() + SETTLES_IN;
   requestAnimationFrame(() => {
     const file = document.querySelector<HTMLElement>(
-      `[data-path="${CSS.escape(path)}"]`,
+      `.pane .filesection[data-path="${CSS.escape(path)}"]`,
     );
     const disclosure = file?.closest("details");
     if (disclosure) disclosure.open = true;
     file?.scrollIntoView({ block: "start" });
-
-    // A file that opens a block is reached through the block. The band above it
-    // carries the title and the paragraph saying what the next few files are
-    // for, and it was written to be read before them — landing on the file
-    // scrolls straight past it, and the reader only meets it by going back up.
-    const anchor = opens(file) ?? file;
-    anchor?.scrollIntoView({ block: "start" });
-    if (anchor) holdPosition(anchor);
+    if (file) holdPosition(file);
   });
 }
 
@@ -55,13 +48,24 @@ export function scrollToLens(key: string) {
   stopAnchoring?.();
   settling = Date.now() + SETTLES_IN;
   requestAnimationFrame(() => {
-    const lens = document.querySelector<HTMLElement>(`[data-lens-key="${CSS.escape(key)}"]`);
-    // The first lens of a block is reached through the block, like its first
-    // file: the band above says what the block is for, and is read first.
-    const before = lens?.previousElementSibling;
-    const anchor = before?.classList.contains("blockbar") ? (before as HTMLElement) : lens;
+    const lens = document.querySelector<HTMLElement>(`.pane [data-lens-key="${CSS.escape(key)}"]`);
+    const block = lens?.closest<HTMLElement>(".report-block");
+    // The first lens introduces its block; later lenses are destinations of their own.
+    const anchor = block?.querySelector(".report-lens") === lens ? block : lens;
     anchor?.scrollIntoView({ block: "start" });
     if (anchor) holdPosition(anchor);
+  });
+}
+
+/** Block navigation also works when the block has no lens to lead into it. */
+export function scrollToBlock(slug: string) {
+  stopAnchoring?.();
+  settling = Date.now() + SETTLES_IN;
+  requestAnimationFrame(() => {
+    stopAnchoring?.();
+    const block = document.querySelector<HTMLElement>(`.pane .report-block[data-block="${CSS.escape(slug)}"]`);
+    block?.scrollIntoView({ block: "start" });
+    if (block) holdPosition(block);
   });
 }
 
@@ -75,7 +79,7 @@ export function scrollToLine(path: string, side: "old" | "new", line: number) {
   let approached = false;
   let openedGap = false;
   const look = () => {
-    const file = document.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`);
+    const file = document.querySelector<HTMLElement>(`.pane .filesection[data-path="${CSS.escape(path)}"]`);
     const row = file?.querySelector<HTMLElement>(`.row[data-${side}="${line}"]`);
     if (!row) {
       if (!openedGap && file) {
@@ -153,25 +157,6 @@ function holdPosition(anchor: HTMLElement) {
  * another. Whoever asked for the move wins until it settles. */
 export function isSettling() {
   return Date.now() < settling;
-}
-
-/** The block band this file opens, if it opens one.
- *
- * The band is the section's own previous sibling: the pane lays blocks and
- * files out as one flat list, in reading order, so only the first file of a
- * block has one before it. */
-function opens(file: HTMLElement | null | undefined) {
-  const block = file?.closest<HTMLElement>(".report-block");
-  if (block?.querySelector(".filesection") === file) return block;
-  // The block's lenses and the line where its code starts sit between the
-  // band and its first file, and belong to the band.
-  let before = file?.previousElementSibling;
-  while (before && (before.classList.contains("lens") || before.classList.contains("codebar"))) {
-    before = before.previousElementSibling;
-  }
-  return before?.classList.contains("blockbar")
-    ? (before as HTMLElement)
-    : null;
 }
 
 let settling = 0;
