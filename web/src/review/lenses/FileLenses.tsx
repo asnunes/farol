@@ -11,20 +11,55 @@ import type { CitationView, FileView, LensView } from "@/api";
  *
  * No tick of their own. They are about the file, so the file's tick is the one
  * that says they were read, and marking it folds them away with the code. */
-export function FileLenses({ file, open, onToggleOpen, onCite, onSeen, comments }: FileLensesProps) {
+export function FileLenses({
+  file,
+  open,
+  onToggleOpen,
+  onCite,
+  onSeen,
+  comments,
+}: FileLensesProps) {
   if (!speaksAbout(file) || (file.viewed && !open)) return null;
   return (
     <div className="file-lenses border-b border-rule bg-surface px-4 pt-0.5 pb-2 md:px-6">
-      {file.highlights.map((reference, index) => <div key={`${reference.id}-${index}`} className="py-2 text-xs text-highlight">
-        {reference.changed ? "Highlight needs an updated explanation." : <><strong>{reference.highlight?.title}</strong>: {reference.highlight?.reason}</>}
-        {reference.target.kind === "lines" && <button className="ml-2 underline" onClick={() => { if (reference.target.kind === "lines") onCite({ ...reference.target, text: reference.id }); }}>Lines {reference.target.from}–{reference.target.to}</button>}
-      </div>)}
+      {file.highlights.map((reference, index) => (
+        <div
+          key={`${reference.id}-${index}`}
+          className="py-2 text-xs text-highlight"
+        >
+          {reference.changed ? (
+            "Highlight needs an updated explanation."
+          ) : (
+            <>
+              <strong>{reference.highlight?.title}</strong>:{" "}
+              {reference.highlight?.reason}
+            </>
+          )}
+          {reference.target.kind === "lines" && (
+            <button
+              className="ml-2 underline"
+              onClick={() => {
+                if (reference.target.kind === "lines")
+                  onCite({ ...reference.target, text: reference.id });
+              }}
+            >
+              Lines {reference.target.from}–{reference.target.to}
+            </button>
+          )}
+        </div>
+      ))}
       {/* One rail for all of them, with a dot at each title: a timeline
           down the file, read top to bottom before the code. */}
       {file.lenses.length > 0 && (
         <div className="timeline border-l-2 border-rule-strong">
           {file.lenses.map((lens) => (
-            <FileLens key={lens.id} lens={lens} onCite={onCite} onSeen={onSeen} comments={comments} />
+            <FileLens
+              key={lens.id}
+              lens={lens}
+              onCite={onCite}
+              onSeen={onSeen}
+              comments={comments}
+            />
           ))}
         </div>
       )}
@@ -36,7 +71,11 @@ export function FileLenses({ file, open, onToggleOpen, onCite, onSeen, comments 
           aria-expanded={open}
           onClick={onToggleOpen}
         >
-          {open ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronRight className="size-3.5" aria-hidden="true" />}
+          {open ? (
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="size-3.5" aria-hidden="true" />
+          )}
           {open ? "Hide code" : "Show code"}
         </Button>
       )}

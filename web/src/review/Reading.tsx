@@ -35,16 +35,22 @@ export function Reading({
 }: ReadingProps) {
   const pane = useRef<HTMLElement>(null);
   const sourceLink = useRef<HTMLElement | null>(null);
-  const openFile = (path: string, origin: HTMLElement, citation?: CitationView) => {
-    const file = readingOrder(review).find(f => f.path === path);
+  const openFile = (
+    path: string,
+    origin: HTMLElement,
+    citation?: CitationView,
+  ) => {
+    const file = readingOrder(review).find((f) => f.path === path);
     if (!file) return;
     sourceLink.current = origin;
-    const el = pane.current?.querySelector<HTMLElement>('.filesection[data-path="' + CSS.escape(path) + '"]');
-    const group = el?.closest('details');
+    const el = pane.current?.querySelector<HTMLElement>(
+      '.filesection[data-path="' + CSS.escape(path) + '"]',
+    );
+    const group = el?.closest("details");
     if (group) group.open = true;
     files.set(file, true);
     requestAnimationFrame(() => {
-      el?.scrollIntoView({block: "start"});
+      el?.scrollIntoView({ block: "start" });
       if (citation) scrollToLine(path, citation.side, citation.from);
     });
   };
@@ -54,7 +60,9 @@ export function Reading({
   const cite = (citation: CitationView) => {
     const file = readingOrder(review).find((f) => f.path === citation.path);
     if (!file) return;
-    const section = pane.current?.querySelector<HTMLElement>('.filesection[data-path="' + CSS.escape(file.path) + '"]');
+    const section = pane.current?.querySelector<HTMLElement>(
+      '.filesection[data-path="' + CSS.escape(file.path) + '"]',
+    );
     const disclosure = section?.closest("details");
     if (disclosure) disclosure.open = true;
     files.set(file, true);
@@ -77,22 +85,59 @@ export function Reading({
   // empty block bars over files that would never load.
   if (review.totalFiles === 0 && review.unmapped.length === 0) {
     return (
-      <main ref={pane} className="pane grid place-items-center bg-ground" data-current="">
-        <p className="empty font-serif text-sm text-ink-muted">No changes in this comparison.</p>
+      <main
+        ref={pane}
+        className="pane grid place-items-center bg-ground"
+        data-current=""
+      >
+        <p className="empty font-serif text-sm text-ink-muted">
+          No changes in this comparison.
+        </p>
       </main>
     );
   }
 
   return (
-    <main ref={pane} className="pane overflow-y-auto bg-ground" data-current={current ?? ""}>
-      {review.importedDefinitions && <p className="px-6 py-3 text-xs text-ink-muted">This report uses the author’s lenses and highlights.</p>}
-      <PassageContext.Provider value={{review, view, onView, comments, openFile}}>
-        <ReviewLenses lenses={review.lenses} onCite={cite} onSeen={onSeen} comments={comments} folds={lenses} />
-        {review.blocks.map(block => (
-          <ReportBlock key={block.slug} block={block} onCite={cite} onSeen={onSeen} comments={comments}>
-            <BlockFiles block={block} view={view} onView={onView} files={files}
-              comments={comments} drifted={drifted.lastOf} sourceLink={sourceLink}
-              onCite={cite} onSeen={onSeen} onToggleViewed={onToggleViewed} />
+    <main
+      ref={pane}
+      className="pane overflow-y-auto bg-ground"
+      data-current={current ?? ""}
+    >
+      {review.importedDefinitions && (
+        <p className="px-6 py-3 text-xs text-ink-muted">
+          This report uses the author’s lenses and highlights.
+        </p>
+      )}
+      <PassageContext.Provider
+        value={{ review, view, onView, comments, openFile }}
+      >
+        <ReviewLenses
+          lenses={review.lenses}
+          onCite={cite}
+          onSeen={onSeen}
+          comments={comments}
+          folds={lenses}
+        />
+        {review.blocks.map((block) => (
+          <ReportBlock
+            key={block.slug}
+            block={block}
+            onCite={cite}
+            onSeen={onSeen}
+            comments={comments}
+          >
+            <BlockFiles
+              block={block}
+              view={view}
+              onView={onView}
+              files={files}
+              comments={comments}
+              drifted={drifted.lastOf}
+              sourceLink={sourceLink}
+              onCite={cite}
+              onSeen={onSeen}
+              onToggleViewed={onToggleViewed}
+            />
           </ReportBlock>
         ))}
       </PassageContext.Provider>
@@ -134,7 +179,9 @@ function unplaced(review: ReviewView, threads: CommentView[]): CommentView[] {
   ]);
   const blocks = new Set(review.blocks.map((b) => b.slug));
   return threads.filter(
-    (t) => (t.about.kind === "lens" && !lenses.has(t.about.key)) || (t.about.kind === "block" && !blocks.has(t.about.slug)),
+    (t) =>
+      (t.about.kind === "lens" && !lenses.has(t.about.key)) ||
+      (t.about.kind === "block" && !blocks.has(t.about.slug)),
   );
 }
 

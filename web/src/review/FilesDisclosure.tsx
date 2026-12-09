@@ -2,7 +2,14 @@ import { useId, useState, type ReactNode } from "react";
 import { ChevronRight, Folder, FolderOpen } from "lucide-react";
 import { SeenProgress } from "./SeenProgress";
 
-export function FilesDisclosure({ title, label, seen, total, className, children }: FilesDisclosureProps) {
+export function FilesDisclosure({
+  title,
+  label,
+  seen,
+  total,
+  className,
+  children,
+}: FilesDisclosureProps) {
   const [open, setOpen] = useState(false);
   const id = useId();
   const Icon = open ? FolderOpen : Folder;
@@ -15,16 +22,26 @@ export function FilesDisclosure({ title, label, seen, total, className, children
           aria-label={label}
           aria-expanded={open}
           aria-controls={id}
-          onClick={() => setOpen(value => !value)}
+          onClick={() => setOpen((value) => !value)}
         >
-          <ChevronRight className={`size-3.5 shrink-0 ${open ? "rotate-90" : ""}`} aria-hidden="true" />
+          <ChevronRight
+            className={`size-3.5 shrink-0 ${open ? "rotate-90" : ""}`}
+            aria-hidden="true"
+          />
           <Icon className="size-3.5 shrink-0" aria-hidden="true" />
           <span>{title}</span>
         </button>
-        <SeenProgress seen={seen} total={total}/>
+        <SeenProgress seen={seen} total={total} />
       </div>
-      <details id={id} className={className} open={open} onToggle={event=>setOpen(event.currentTarget.open)}>
-        <summary hidden aria-hidden="true" tabIndex={-1}>{title}</summary>
+      <details
+        id={id}
+        className={className}
+        open={open}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+      >
+        <summary hidden aria-hidden="true" tabIndex={-1}>
+          {title}
+        </summary>
         {children}
       </details>
     </div>
