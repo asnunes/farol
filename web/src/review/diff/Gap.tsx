@@ -1,7 +1,7 @@
 import { said } from "@/lib/utils";
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, UnfoldVertical } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { GapButton } from "./GapButton";
 import { fitsInOneStep, fromAbove, fromBelow } from "./gaps";
 import type { Gap as Stretch, Range } from "./gaps";
 
@@ -90,30 +90,30 @@ export function Gap({ gap, onOpen, children }: GapProps) {
       className="gap flex items-center gap-1 bg-sunken px-3 py-1 text-xs text-ink-muted"
     >
       {fitsInOneStep(gap) ? (
-        <Pull
+        <GapButton
           label={`Open the ${gap.to - gap.from + 1} lines hidden here`}
           onPull={() => pull(whole)}
         >
           <UnfoldVertical className="size-3.5" aria-hidden="true" />
-        </Pull>
+        </GapButton>
       ) : (
         <>
           {gap.over && (
-            <Pull label={up(gap)} onPull={() => pull(fromBelow(gap))}>
+            <GapButton label={up(gap)} onPull={() => pull(fromBelow(gap))}>
               <ChevronUp className="size-3.5" aria-hidden="true" />
-            </Pull>
+            </GapButton>
           )}
           {gap.under && (
-            <Pull label={down(gap)} onPull={() => pull(fromAbove(gap))}>
+            <GapButton label={down(gap)} onPull={() => pull(fromAbove(gap))}>
               <ChevronDown className="size-3.5" aria-hidden="true" />
-            </Pull>
+            </GapButton>
           )}
-          <Pull
+          <GapButton
             label={`Open all ${gap.to - gap.from + 1} lines hidden here`}
             onPull={() => pull(whole)}
           >
             <UnfoldVertical className="size-3.5" aria-hidden="true" />
-          </Pull>
+          </GapButton>
         </>
       )}
       {error && <span role="alert">{error}</span>}
@@ -137,33 +137,12 @@ function down(gap: Stretch): string {
   return `Open lines ${from}–${to}, down from the hunk above`;
 }
 
-function Pull({ label, onPull, children }: PullProps) {
-  return (
-    <Button
-      size="icon-xs"
-      variant="ghost"
-      className="text-faint hover:bg-surface hover:text-ink"
-      aria-label={label}
-      title={label}
-      onClick={() => void onPull()}
-    >
-      {children}
-    </Button>
-  );
-}
-
 type GapProps = {
   gap: Stretch;
   onOpen: (range: Range) => Promise<void>;
   /** What the band says beside the controls, which between hunks is the `@@`
    * header the diff came with. */
   children?: React.ReactNode;
-};
-
-type PullProps = {
-  label: string;
-  onPull: () => void;
-  children: React.ReactNode;
 };
 
 type GapAnchor = {

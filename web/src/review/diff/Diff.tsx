@@ -1,13 +1,12 @@
 import { useMemo } from "react";
 import { useOpened } from "@/hooks/useOpened";
-import { DiffHunk } from "./DiffHunk";
+import { DiffSection } from "./DiffSection";
 import { Gap } from "./Gap";
-import { Opened } from "./Opened";
+import { OpenedRanges } from "./OpenedRanges";
 import { Loose } from "./comment/Loose";
 import { gapsOf, opening } from "./gaps";
 import { useLineSelection } from "./useLineSelection";
 import type { Opened as OpenedRange } from "@/hooks/useOpened";
-import type { Gap as GapRange, Opening } from "./gaps";
 import type { DiffActions } from "@/hooks/useComments";
 import type { DiffView } from "@/hooks/useDiffView";
 import type { CommentView, FileDiff, FileView } from "@/api";
@@ -69,16 +68,6 @@ export function Diff({
   const below =
     last && gaps.find((g) => g.from === last.newStart + last.newLines);
 
-  const stretch = (range: OpenedRange, gap: GapRange) => (
-    <Opened
-      key={`open-${range.from}`}
-      range={range}
-      file={file}
-      view={view}
-      shift={gap.shift}
-    />
-  );
-
   // The stretch after the last hunk, which has no band of its own to hide in.
   const tail = below ? opening(below, opened) : null;
 
@@ -113,50 +102,27 @@ export function Diff({
         {onFile.map((one) => (
           <Loose key={one.id} one={one} actions={actions} />
         ))}
-        {diff.hunks.map((hunk, i) => {
-          // The gap above this hunk: the leading one for the first hunk, and the
-          // one between neighbours after that.
-          const gap = gaps.find((g) => g.to === hunk.newStart - 1);
-          const { above, closed } = gap ? opening(gap, opened) : empty;
-
-          // Still closed and reaching down to this hunk, so its controls belong
-          // in the hunk's own band rather than in a second one right above it.
-          const joined = closed !== null && closed.to === gap?.to;
-
-          return (
-            <div key={i}>
-              {gap && (
-                <>
-                  {above
-                    .filter((range) => !closed || range.to < closed.from)
-                    .map((range) => stretch(range, gap))}
-
-                  {closed && !joined && <Gap gap={closed} onOpen={open} />}
-
-                  {above
-                    .filter(
-                      (range) => closed !== null && range.from > closed.to,
-                    )
-                    .map((range) => stretch(range, gap))}
-                </>
-              )}
-
-              <DiffHunk
-                hunk={hunk}
-                file={file}
-                view={view}
-                commentary={commentary}
-                gap={
-                  joined && closed ? { gap: closed, onOpen: open } : undefined
-                }
-              />
-            </div>
-          );
-        })}
+        {diff.hunks.map((hunk, i) => (
+          <DiffSection
+            key={i}
+            hunk={hunk}
+            gap={gaps.find((gap) => gap.to === hunk.newStart - 1)}
+            opened={opened}
+            file={file}
+            view={view}
+            commentary={commentary}
+            onOpen={open}
+          />
+        ))}
 
         {below && tail && (
           <>
-            {tail.above.map((range) => stretch(range, below))}
+            <OpenedRanges
+              ranges={tail.above}
+              file={file}
+              view={view}
+              shift={below.shift}
+            />
             {tail.closed && <Gap gap={tail.closed} onOpen={open} />}
           </>
         )}
@@ -190,9 +156,6 @@ function columns(line: string): number {
 
 /** The browser's default `tab-size`, which the diff does not change. */
 const TAB = 8;
-
-/** A hunk with no gap above it: nothing opened, nothing left closed. */
-const empty: Opening<OpenedRange> = { above: [], closed: null };
 
 type DiffProps = {
   excerpt?: boolean;

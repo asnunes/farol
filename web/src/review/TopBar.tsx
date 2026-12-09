@@ -1,6 +1,6 @@
 import { SeenProgress } from "./SeenProgress";
 import { ReviewSelector } from "./ReviewSelector";
-import { PanelLeft, PanelLeftClose } from "lucide-react";
+import { SidebarToggle } from "./SidebarToggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +10,6 @@ import {
 } from "@/components/ui/tooltip";
 import type { RefreshReason } from "@/hooks/useReview";
 import { Refresh } from "@/review/Refresh";
-import { MOD } from "@/hooks/useShortcuts";
 import { GitHubMark } from "@/components/GitHubMark";
 import { Connection } from "@/review/Connection";
 import { ReviewMode } from "@/review/ReviewMode";
@@ -226,30 +225,6 @@ export function TopBar({
   );
 }
 
-/** Show or hide the sidebar, for the reader who wants the width back. */
-function SidebarToggle({ open, onToggle, toggleRef }: SidebarToggleProps) {
-  const what = `${open ? "Hide" : "Show"} the sidebar — ${MOD}B`;
-
-  return (
-    <Button
-      ref={toggleRef}
-      variant="ghost"
-      size="icon-xs"
-      className="sidebartoggle shrink-0 text-faint hover:bg-transparent hover:text-ink max-md:size-9"
-      aria-expanded={open}
-      aria-label={what}
-      title={what}
-      onClick={onToggle}
-    >
-      {open ? (
-        <PanelLeftClose className="size-4" aria-hidden="true" />
-      ) : (
-        <PanelLeft className="size-4" aria-hidden="true" />
-      )}
-    </Button>
-  );
-}
-
 type TopBarProps = {
   review: ReviewView;
   stale: RefreshReason | null;
@@ -270,10 +245,4 @@ type TopBarProps = {
   agent: string | null;
   /** Say that something the reader asked for went through. */
   onTold: (what: string) => void;
-};
-
-type SidebarToggleProps = {
-  open: boolean;
-  onToggle: () => void;
-  toggleRef: React.Ref<HTMLButtonElement>;
 };

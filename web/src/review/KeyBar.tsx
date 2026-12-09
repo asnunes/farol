@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Settings, Space } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
+import { ShortcutKey } from "./ShortcutKey";
 import { MOD } from "@/hooks/useShortcuts";
 import { ThemeSwitch } from "@/review/ThemeSwitch";
 import type { Theme } from "@/hooks/useTheme";
@@ -61,7 +61,7 @@ export function KeyBar({
         className="keyhelp gap-1.5 font-sans text-xs font-normal text-ink-muted hover:bg-sunken hover:text-ink md:hidden"
         onClick={onHelp}
       >
-        <Key>?</Key>
+        <ShortcutKey>?</ShortcutKey>
         keys
       </Button>
 
@@ -75,29 +75,19 @@ export function KeyBar({
             className="flex items-center gap-1 whitespace-nowrap"
           >
             {keys.map((key, i) => (
-              <Key key={i}>
+              <ShortcutKey key={i}>
                 {typeof key === "string" ? (
                   key
                 ) : (
                   <key.Icon className="size-3" />
                 )}
-              </Key>
+              </ShortcutKey>
             ))}
             <span className="ml-0.5">{what}</span>
           </span>
         ))}
       </div>
     </nav>
-  );
-}
-
-function Key({ children }: KeyProps) {
-  return (
-    // `min-w` with padding rather than a fixed square: every other key on the
-    // bar is one character, and `Ctrl+B` is six.
-    <Kbd className="h-[1.35rem] min-w-[1.35rem] justify-center rounded border border-rule-strong bg-sunken px-1 text-[0.6875rem] text-ink-soft">
-      {children}
-    </Kbd>
   );
 }
 
@@ -122,5 +112,3 @@ type KeyBarProps = {
   onHelp: () => void;
   onSettings: () => void;
 };
-
-type KeyProps = { children: React.ReactNode };
