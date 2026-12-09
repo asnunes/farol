@@ -44,10 +44,15 @@ export function DiffWindow({
     const measure = () => {
       const available = pane?.clientWidth ?? 0;
       if (mounted) {
-        const contentWidth = Math.max(
-          available,
-          el.firstElementChild?.scrollWidth ?? 0,
-        );
+        const content = el.firstElementChild;
+        // scrollWidth rounds to whole pixels; writing that back can create
+        // overflow when the code fits a fractional-width panel.
+        const contentWidth = content
+          ? Math.max(
+              content.getBoundingClientRect().width,
+              content.scrollWidth > content.clientWidth ? content.scrollWidth : 0,
+            )
+          : 0;
         const changed =
           width.current !== available || canvas.current !== contentWidth;
         height.current = el.getBoundingClientRect().height;
@@ -115,7 +120,7 @@ export function DiffWindow({
       }}
       style={{
         height: mounted ? undefined : (height.current ?? estimate),
-        minWidth: canvas.current || undefined,
+        minWidth: mounted ? undefined : (canvas.current || undefined),
       }}
     >
       {/* As wide as the code, so a note or a comment between its lines can

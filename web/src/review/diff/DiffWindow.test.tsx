@@ -131,3 +131,55 @@ it("shares the observer and releases every observed element when the review clos
   expect(callbacks.size).toBe(0);
   expect(disconnect).toHaveBeenCalledTimes(1);
 });
+
+
+it("does not turn a rounded width measurement into horizontal overflow", () => {
+  const { container } = render(
+    <div className="diff">
+      <DiffWindow rows={3} layout="unified"><p>Short code</p></DiffWindow>
+    </div>,
+  );
+  const box = container.querySelector<HTMLElement>(".diff-window")!;
+  const pane = container.querySelector(".diff")!;
+  vi.spyOn(pane, "clientWidth", "get").mockReturnValue(701);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(701);
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(701);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 700.625, height: 60 } as DOMRect);
+
+  near(box, true);
+  expect(box.style.minWidth).toBe("");
+  near(box, false);
+  expect(box.style.minWidth).toBe("700.625px");
+  near(box, true);
+  expect(box.style.minWidth).toBe("");
+});
+
+it("remeasures visible code after the panel shrinks while retaining offscreen overflow", () => {
+  let available = 1000;
+  let content = 1000;
+  const { container } = render(
+    <div className="diff">
+      <DiffWindow rows={3} layout="unified"><p>Code</p></DiffWindow>
+    </div>,
+  );
+  const box = container.querySelector<HTMLElement>(".diff-window")!;
+  const pane = container.querySelector(".diff")!;
+  vi.spyOn(pane, "clientWidth", "get").mockImplementation(() => available);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => content);
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => Math.max(content, parseFloat(box.style.minWidth) || 0));
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({width: Math.max(content, parseFloat(box.style.minWidth) || 0), height: 60}) as DOMRect);
+
+  near(box, true);
+  available = 600;
+  content = 600;
+  near(box, false);
+  near(box, true);
+  near(box, false);
+  expect(box.style.minWidth).toBe("600px");
+
+  content = 900;
+  near(box, true);
+  expect(box.style.minWidth).toBe("");
+  near(box, false);
+  expect(box.style.minWidth).toBe("900px");
+});
