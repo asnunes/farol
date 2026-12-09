@@ -197,6 +197,10 @@ to GitHub. Publication belongs to its own workflow.
 
 ## Verify and hand over
 
+Run the editor and reviewer loop in the shared `farol` skill for new or
+rewritten explanations. Resolve the reviewer’s questions in the report itself
+and hand over the accepted version.
+
 Finish with:
 
     farol map check

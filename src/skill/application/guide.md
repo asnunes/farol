@@ -70,14 +70,45 @@ Do not move content from a disabled lens into another answer. Omit report
 introductions, section inventories and commentary about having recovered session
 context. Carry the relevant decision itself.
 
-Before submitting, reread the complete report once for repeated information and
-paragraphs that can be removed without losing a reviewer decision. Keep necessary
-context self-contained. Hiding excess prose in folds does not make it concise.
+Keep necessary context self-contained. Hiding excess prose in folds does not
+make it concise. Use the editor and reviewer loop below to check the complete
+reader-facing draft before delivery.
 
 Keep references within the connected explanation and place relevant excerpts
 where they support it. A Highlight supplies a concrete reason to inspect code;
 a supporting link stays discreet. The block context names its problem in one
 sentence. Local details belong in file or line notes when they are needed there.
+
+## Editor and reviewer loop
+
+Before delivering new or rewritten explanations, use two agents: an editor and
+an independent reviewer acting as the reader. The implementing agent may be the
+editor. The reviewer's acceptance concerns the writing, not the implementation.
+
+1. The editor prepares a complete draft grounded in the implementation and the
+   available decisions.
+2. Start the reviewer with fresh context. Give it the reader-facing draft,
+   including headings, lens answers, Highlight reasons, code excerpts and optional
+   file notes, together with the relevant lens prompts and the writing rules
+   above. Do not provide the implementation conversation, plan or private
+   explanations. The reviewer must not fill gaps by consulting hidden context.
+3. The reviewer briefly states what it understood, then reports comprehension
+   questions and writing-rule violations separately. Each objection quotes the
+   passage and explains what was unclear or which rule was broken. It checks for
+   missing concepts, unclear subjects or conditions, disconnected reasoning and
+   truncated phrasing. Optional stylistic suggestions stay separate.
+4. The editor resolves the feedback in the draft itself. Answering the reviewer
+   only in the agents' conversation does not fix the report. Establish missing
+   facts from the implementation or ask the user; never invent an explanation to
+   close a question.
+5. The reviewer reads the revised draft again. Continue until no material
+   comprehension question or writing-rule violation remains. Do not substitute
+   a word quota or a fixed number of rounds for this acceptance.
+
+Submit the accepted version. If its meaning changes afterward, send the changed
+text back to the reviewer in the context of the report. If an independent
+reviewer is unavailable, tell the user this step could not be completed; do not
+present self-review as independent acceptance.
 
 ## Runtime context
 

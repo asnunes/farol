@@ -43,5 +43,6 @@ Construct the map following the general `farol` guidance. Use the
 context gathered by `farol-pr-context` without claiming access to decisions
 that were not documented.
 
-Finish with the general skill's map-verification and server-handling
-workflow, then hand the map to the reviewer.
+Run the editor and reviewer loop in the shared `farol` skill. Resolve its
+questions in the report itself before handing it over. Then finish with the
+general skill’s map-verification and server-handling workflow.

@@ -13,17 +13,17 @@ Do not assume their repository contains Farol's build commands.
 3. Run `farol lens pending --base <base>` for applicable lenses, prompts, targets
    and required instruction versions. Inspect an answer with
    `farol lens show <lens> --block <block> --base <base>`.
-4. Submit JSON with `farol lens write <lens> --block <block> --input <answer.json>
+4. Draft the explanations and complete the editor and reviewer loop before
+   submitting them. Submit the accepted text as JSON with
+   `farol lens write <lens> --block <block> --input <answer.json>
    --base <base>`. Use `--file <path>` for file lenses and neither target flag for
    PR lenses. Obtain actual IDs and versions from the CLI, not from this example.
 5. After code changes, inspect pending answers. Rewrite changed explanations.
    For an explanation that still holds, use `farol lens keep <lens> --block
    <block> --instructions-version <version> --base <base>`. If a reference's
    original coordinates contain different code, revise it deliberately.
-6. Edit the report for reading cost: answer each configured question directly,
-   remove repeated explanations and keep only details that change understanding
-   or a review decision. Run `farol map check --base <base>` and
-   `farol lens pending --base <base>`.
+6. Confirm that the report contains the version accepted by the reviewer. Run
+   `farol map check --base <base>` and `farol lens pending --base <base>`.
    Finish with `farol open <base>` and give the review URL. Respect the existing
    browser preference unless the user explicitly requested an override.
 
