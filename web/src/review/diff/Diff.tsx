@@ -86,7 +86,10 @@ export function Diff({ diff, file, view, comments, actions, excerpt = false }: D
 
   return (
     <div
-      className="diff @container overflow-x-auto font-mono text-xs leading-relaxed md:text-[0.8125rem]"
+      className={`diff @container overflow-x-auto font-mono text-xs leading-relaxed md:text-[0.8125rem]${excerpt ? " excerpt-scroll min-w-0 max-w-full focus-visible:outline-2 focus-visible:outline-highlight" : ""}`}
+      tabIndex={excerpt ? 0 : undefined}
+      role={excerpt ? "region" : undefined}
+      aria-label={excerpt ? `Code excerpt for ${file.path}` : undefined}
       style={{
         "--longest-line": widest,
         "--line-number-width": `${String(highest).length}ch`,

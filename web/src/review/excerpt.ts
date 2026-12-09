@@ -1,3 +1,4 @@
+import { splitRows } from "./diff/split";
 import type { FileDiff, Hunk as DiffHunk, DiffLine } from "@/api";
 import type { ReferenceTarget } from "@/wire/ReferenceTarget";
 
@@ -31,7 +32,7 @@ export async function excerpt(full: FileDiff, target: LinesTarget, load: LoadLin
       if (line.kind === "context") { if (inRange(line)) lines.push(line); i++; continue; }
       const run: DiffLine[] = [];
       while (i < original.lines.length && original.lines[i].kind !== "context") run.push(original.lines[i++]);
-      if (run.some(inRange)) lines.push(...run);
+      lines.push(...referencedChanges(run, side, inRange));
     }
     if (lines.length) hunks.push(hunk(lines.map(line => ({ ...line, content: line.content.replace(/\r$/, "") }))));
     cursor = Math.max(cursor, end + 1);
@@ -39,6 +40,17 @@ export async function excerpt(full: FileDiff, target: LinesTarget, load: LoadLin
   }
   await gap(to);
   return { ...full, hunks };
+}
+
+function referencedChanges(run: DiffLine[], side: "old" | "new", inRange: (line: DiffLine) => boolean): DiffLine[] {
+  const rows = splitRows(run);
+  const key = side === "old" ? "left" : "right";
+  const selected = rows.filter(row => row[key] !== null && inRange(run[row[key]!]));
+  const last = rows.map(row => row[key]).filter(index => index !== null).at(-1);
+  // Extra opposite-side lines belong to the final line of a shorter replacement.
+  if (selected.some(row => row[key] === last)) selected.push(...rows.filter(row => row[key] === null));
+  const indices = new Set(selected.flatMap(row => [row.left, row.right].filter(index => index !== null)));
+  return run.filter((_, index) => indices.has(index));
 }
 
 function hunk(lines: DiffLine[]): DiffHunk {

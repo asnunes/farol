@@ -199,6 +199,20 @@
   --gutter: max(2.75rem, calc(var(--line-number-width) + 0.75rem));
 }
 
+/* Keep the horizontal affordance visible inside short report excerpts, including
+   platforms whose native overlay scrollbar otherwise disappears. */
+.excerpt-scroll::-webkit-scrollbar {
+  height: 10px;
+}
+.excerpt-scroll::-webkit-scrollbar-track {
+  background: var(--color-sunken);
+}
+.excerpt-scroll::-webkit-scrollbar-thumb {
+  background: var(--color-ink-muted);
+  border: 2px solid var(--color-sunken);
+  border-radius: 999px;
+}
+
 /* The one thing utilities cannot express: the diff is a two-column grid whose
    gutter stays the same width down the whole file, however long the line
    numbers get.

@@ -38,3 +38,24 @@ const diff: FileDiff = {
     ]},
   ],
 };
+
+it.each(["new", "old"] as const)("limits a wholly %s-side file to the cited lines", async side => {
+  const lines = Array.from({length:46},(_,i)=>({kind:side === "new" ? "added" as const : "removed" as const, oldNumber:side === "old" ? i+1 : null, newNumber:side === "new" ? i+1 : null, content:`line ${i+1}`}));
+  const full: FileDiff = {path:"a.rs",status:side === "new" ? "added" : "deleted",binary:false,additions:side === "new" ? 46 : 0,deletions:side === "old" ? 46 : 0,lineCount:side === "new" ? 46 : 0,hunks:[{oldStart:side === "old" ? 1 : 0,oldLines:side === "old" ? 46 : 0,newStart:side === "new" ? 1 : 0,newLines:side === "new" ? 46 : 0,lines}]};
+  const load = vi.fn(async()=>[]);
+  const result = await excerpt(full,{kind:"lines",path:"a.rs",side,from:28,to:30},load);
+  expect(result.hunks.flatMap(h=>h.lines).map(line=>side === "old" ? line.oldNumber : line.newNumber)).toEqual([28,29,30]);
+  expect(load).not.toHaveBeenCalled();
+});
+
+it.each(["new", "old"] as const)("keeps only the replacement pairs corresponding to the %s-side range", async side => {
+  const removed = Array.from({length:10},(_,i)=>({kind:"removed" as const,oldNumber:i+1,newNumber:null,content:`old ${i+1}`}));
+  const added = Array.from({length:10},(_,i)=>({kind:"added" as const,oldNumber:null,newNumber:i+1,content:`new ${i+1}`}));
+  const full: FileDiff = {path:"a.rs",status:"modified",binary:false,additions:10,deletions:10,lineCount:10,hunks:[{oldStart:1,oldLines:10,newStart:1,newLines:10,lines:[...removed,...added]}]};
+  const result = await excerpt(full,{kind:"lines",path:"a.rs",side,from:5,to:6},async()=>[]);
+  const lines = result.hunks.flatMap(h=>h.lines);
+  expect(lines.filter(l=>l.oldNumber!==null).map(l=>l.oldNumber)).toEqual([5,6]);
+  expect(lines.filter(l=>l.newNumber!==null).map(l=>l.newNumber)).toEqual([5,6]);
+  expect(lines.map(l=>l.kind)).toEqual(["removed","removed","added","added"]);
+  expect(splitRows(lines)).toEqual([{left:0,right:2},{left:1,right:3}]);
+});
