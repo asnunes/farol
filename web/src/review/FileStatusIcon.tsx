@@ -8,6 +8,7 @@ import type { FileStatus } from "@/api";
  * see while it sits folded; a modified one, the common case, stays quiet. */
 export function FileStatusIcon({ status, className }: FileStatusIconProps) {
   const { Icon, tone } = look(status);
+
   return (
     <Icon
       className={cn("status shrink-0", tone, className)}

@@ -21,18 +21,23 @@ export function useCurrentFile(
   onCurrent: (path: string) => void,
 ) {
   const onCurrentRef = useRef(onCurrent);
+
   onCurrentRef.current = onCurrent;
 
   useEffect(() => {
     const root = pane.current;
+
     if (!root) return;
 
     let queued = 0;
+
     const look = () => {
       if (isSettling()) return;
       const found = whereTheReaderIs(root);
+
       if (found) onCurrentRef.current(found);
     };
+
     const onScroll = () => {
       cancelAnimationFrame(queued);
       queued = requestAnimationFrame(look);
@@ -42,6 +47,7 @@ export function useCurrentFile(
     // scroll should replace its selected destination with the viewport estimate.
     look();
     root.addEventListener("scroll", onScroll, { passive: true });
+
     return () => {
       cancelAnimationFrame(queued);
       root.removeEventListener("scroll", onScroll);
@@ -58,7 +64,11 @@ function whereTheReaderIs(root: HTMLElement): string | null {
   // they sit under its header and belong to it.
   const visible = [...root.querySelectorAll<HTMLElement>(PLACES)]
     .map((el) => ({ el, box: el.getBoundingClientRect() }))
-    .filter(({ box }) => box.height > 0 && box.bottom > pane.top && box.top < pane.bottom);
+    .filter(
+      ({ box }) =>
+        box.height > 0 && box.bottom > pane.top && box.top < pane.bottom,
+    );
+
   if (!visible.length) return null;
 
   const passed = visible.filter(({ box }) => box.top <= line);
@@ -71,17 +81,27 @@ function whereTheReaderIs(root: HTMLElement): string | null {
  * or a file not read, in the order they are drawn. What marking moves on to,
  * so the reader is never left on what they just finished, nor taken to
  * something they already have. */
-export function unreadAfter(current: string | null, projected: ReviewView): string | null {
+export function unreadAfter(
+  current: string | null,
+  projected: ReviewView,
+): string | null {
   const places = projected.readingOrder;
   const at = places.indexOf(current ?? "");
-  return places.slice(at + 1).find(place => {
-    const lens = lensAt(projected, place)?.lens;
-    return lens ? !lens.seen : readingOrder(projected).some(f => f.path === place && !f.viewed);
-  }) ?? null;
+
+  return (
+    places.slice(at + 1).find((place) => {
+      const lens = lensAt(projected, place)?.lens;
+
+      return lens
+        ? !lens.seen
+        : readingOrder(projected).some((f) => f.path === place && !f.viewed);
+    }) ?? null
+  );
 }
 
 function placeOf(el: HTMLElement): string | null {
   const { path, lensKey } = el.dataset;
+
   return path ?? (lensKey ? lensPlace(lensKey) : null);
 }
 

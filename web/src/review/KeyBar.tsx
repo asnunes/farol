@@ -27,7 +27,13 @@ import type { Theme } from "@/hooks/useTheme";
  * than no row at all: it looks broken and offers nothing to press. One button
  * stands in for the whole list, which is the only way to reach the keys at all
  * on a screen with no `?` to press. */
-export function KeyBar({ theme, onTheme, sidebarOpen, onHelp, onSettings }: KeyBarProps) {
+export function KeyBar({
+  theme,
+  onTheme,
+  sidebarOpen,
+  onHelp,
+  onSettings,
+}: KeyBarProps) {
   const shortcuts = [
     { keys: [`${MOD}B`], what: sidebarOpen ? "hide sidebar" : "show sidebar" },
     ...SHORTCUTS,
@@ -64,9 +70,18 @@ export function KeyBar({ theme, onTheme, sidebarOpen, onHelp, onSettings }: KeyB
           // Centred rather than sitting on a baseline: a chip holding an icon
           // and a chip holding a letter have different baselines inside them,
           // and a row aligned that way comes out stepped.
-          <span key={what} className="flex items-center gap-1 whitespace-nowrap">
+          <span
+            key={what}
+            className="flex items-center gap-1 whitespace-nowrap"
+          >
             {keys.map((key, i) => (
-              <Key key={i}>{typeof key === "string" ? key : <key.Icon className="size-3" />}</Key>
+              <Key key={i}>
+                {typeof key === "string" ? (
+                  key
+                ) : (
+                  <key.Icon className="size-3" />
+                )}
+              </Key>
             ))}
             <span className="ml-0.5">{what}</span>
           </span>
@@ -87,7 +102,10 @@ function Key({ children }: KeyProps) {
 }
 
 /** The keys of the reading itself, which say nothing about the screen. */
-const SHORTCUTS: { keys: (string | { Icon: typeof ArrowUp })[]; what: string }[] = [
+const SHORTCUTS: {
+  keys: (string | { Icon: typeof ArrowUp })[];
+  what: string;
+}[] = [
   { keys: ["j", "k", { Icon: ArrowUp }, { Icon: ArrowDown }], what: "section" },
   { keys: ["n"], what: "next unseen" },
   { keys: [";", { Icon: Space }], what: "mark seen" },

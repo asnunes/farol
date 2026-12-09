@@ -10,23 +10,32 @@ import type { CommentView } from "@/api";
  * often because the agent's fix for the thread is what moved its lines. Only
  * the comment for the pull request is not offered, because GitHub takes one
  * only on a line of the diff. */
-export function DriftedThreads({ threads, actions, heading }: DriftedThreadsProps) {
+export function DriftedThreads({
+  threads,
+  actions,
+  heading,
+}: DriftedThreadsProps) {
   if (threads.length === 0) return null;
   const offDiff: DrawnThreadActions = { ...actions, pendingOffered: false };
 
   return (
-    <section className={heading ? "drifted standalone mt-6 md:mt-10" : "drifted"}>
+    <section
+      className={heading ? "drifted standalone mt-6 md:mt-10" : "drifted"}
+    >
       {heading ? (
         <div className="blockbar border-y border-rule bg-surface px-4 py-3 md:px-6 md:py-4">
-          <h2 className="font-sans text-lg font-semibold text-ink">{heading}</h2>
+          <h2 className="font-sans text-lg font-semibold text-ink">
+            {heading}
+          </h2>
           <p className="mt-2 max-w-[68ch] font-serif text-[0.9375rem] leading-relaxed text-ink-soft">
-            What these threads were about — a file, a lens or a block — is no longer in the review. They can
-            still be answered and closed.
+            What these threads were about — a file, a lens or a block — is no
+            longer in the review. They can still be answered and closed.
           </p>
         </div>
       ) : (
         <p className="border-b border-comment-rule bg-comment-bg px-4 pt-3 pb-1 font-sans text-xs text-comment-faint md:px-6">
-          No longer on the diff — these lines changed since the thread was opened.
+          No longer on the diff — these lines changed since the thread was
+          opened.
         </p>
       )}
       {threads.map((thread) => (

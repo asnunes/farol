@@ -26,26 +26,43 @@ export function Connection({ pull }: ConnectionProps) {
           title={`Run ${pull.login} in a terminal, then reload`}
           onClick={() => void copy(pull.login)}
         >
-          {copied ? <Check className="size-3.5 text-add-ink" /> : <CopyIcon className="size-3.5" />}
+          {copied ? (
+            <Check className="size-3.5 text-add-ink" />
+          ) : (
+            <CopyIcon className="size-3.5" />
+          )}
           Connect GitHub: <code className="font-mono">{pull.login}</code>
         </Button>
       );
     case "no-pull-request":
       return pull.openAt ? (
-        <Button asChild variant="outline" size="xs" className="no-pull font-sans text-xs">
+        <Button
+          asChild
+          variant="outline"
+          size="xs"
+          className="no-pull font-sans text-xs"
+        >
           <a href={pull.openAt} target="_blank" rel="noreferrer">
-            No pull request for this branch <ExternalLink className="size-3" aria-hidden="true" />
+            No pull request for this branch{" "}
+            <ExternalLink className="size-3" aria-hidden="true" />
           </a>
         </Button>
       ) : (
-        <Badge variant="outline" className="no-pull font-sans text-xs font-normal">
+        <Badge
+          variant="outline"
+          className="no-pull font-sans text-xs font-normal"
+        >
           No pull request for this branch: push it first
         </Badge>
       );
     case "ambiguous":
       return (
-        <Badge variant="outline" className="ambiguous font-sans text-xs font-normal">
-          More than one pull request shows this commit: {pull.numbers.map((n) => `#${n}`).join(", ")}
+        <Badge
+          variant="outline"
+          className="ambiguous font-sans text-xs font-normal"
+        >
+          More than one pull request shows this commit:{" "}
+          {pull.numbers.map((n) => `#${n}`).join(", ")}
         </Badge>
       );
     default:

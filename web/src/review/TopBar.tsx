@@ -3,7 +3,11 @@ import { ReviewSelector } from "./ReviewSelector";
 import { PanelLeft, PanelLeftClose } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { RefreshReason } from "@/hooks/useReview";
 import { Refresh } from "@/review/Refresh";
 import { MOD } from "@/hooks/useShortcuts";
@@ -19,7 +23,11 @@ import { SubmitReview } from "@/review/SubmitReview";
 import { Unreadable } from "@/review/Unreadable";
 import { goingOut } from "@/hooks/usePending";
 import type { GitHubState } from "@/hooks/useGitHub";
-import type { CommentView, ReviewView, Unreadable as UnreadableView } from "@/api";
+import type {
+  CommentView,
+  ReviewView,
+  Unreadable as UnreadableView,
+} from "@/api";
 
 /** Where you are and how far through you are. */
 export function TopBar({
@@ -56,22 +64,27 @@ export function TopBar({
         {/* Ahead of the sidebar it opens and closes, which is where every
             editor puts it and the only place it cannot be mistaken for chrome
             belonging to the diff. */}
-        <SidebarToggle open={sidebarOpen} onToggle={onToggleSidebar} toggleRef={toggleRef} />
+        <SidebarToggle
+          open={sidebarOpen}
+          onToggle={onToggleSidebar}
+          toggleRef={toggleRef}
+        />
 
         {/* The refs give way first: a branch named after a ticket and three
             words is the one thing here with no natural width, and truncating it
             costs less than pushing everything else off the bar. */}
         <div className="refs flex min-w-0 items-baseline gap-2 font-mono text-[0.8125rem]">
           <ReviewSelector>
-          <span className="head truncate font-semibold">{review.branch}</span>
-          <span className="shrink-0 text-rule-strong">→</span>
-          <span className="base truncate text-ink-muted">{review.base}</span>
+            <span className="head truncate font-semibold">{review.branch}</span>
+            <span className="shrink-0 text-rule-strong">→</span>
+            <span className="base truncate text-ink-muted">{review.base}</span>
           </ReviewSelector>
           {/* Beside the refs it qualifies: what is behind is this branch's map,
               not anything on the right-hand side of the bar. */}
           {review.commitsBehind > 0 && (
             <Badge className="stale-chip shrink-0 rounded-full border-transparent bg-highlight-dim font-mono text-xs font-normal text-highlight">
-              map {review.commitsBehind} commit{review.commitsBehind === 1 ? "" : "s"} behind
+              map {review.commitsBehind} commit
+              {review.commitsBehind === 1 ? "" : "s"} behind
             </Badge>
           )}
         </div>
@@ -81,7 +94,16 @@ export function TopBar({
         {unreadable.length > 0 && <Unreadable broken={unreadable} />}
         {stale && <Refresh reason={stale} onRefresh={onRefresh} />}
         <div className="progress flex items-center gap-2 font-mono text-xs text-ink-muted">
-          {review.totalFiles > 0 && review.viewedFiles === review.totalFiles && <span className="done" title="Everything read" aria-label="Everything seen">🎉</span>}
+          {review.totalFiles > 0 &&
+            review.viewedFiles === review.totalFiles && (
+              <span
+                className="done"
+                title="Everything read"
+                aria-label="Everything seen"
+              >
+                🎉
+              </span>
+            )}
           <Button
             variant="ghost"
             size="xs"
@@ -89,16 +111,31 @@ export function TopBar({
             title="Go to the next unseen lens — n"
             onClick={onNextUnread}
           >
-            <SeenProgress seen={review.viewedFiles} total={review.totalFiles}/>
+            <SeenProgress seen={review.viewedFiles} total={review.totalFiles} />
           </Button>
           {/* Beside the count it sends: in any mode, since a review is not
               always there to carry the marks, and on your own pull request
               there is none at all. */}
-          {pull?.connection === "ready" && <SyncReads busy={github.syncing} onSync={github.syncRead} onSynced={onTold} blocked={pull.drift !== null} synced={pull.readsSynced} />}
+          {pull?.connection === "ready" && (
+            <SyncReads
+              busy={github.syncing}
+              onSync={github.syncRead}
+              onSynced={onTold}
+              blocked={pull.drift !== null}
+              synced={pull.readsSynced}
+            />
+          )}
           {/* Right after the sync it holds back: the reason, beside what it
               is the reason for. */}
           {pull?.connection === "ready" && pull.drift && (
-            <Drift pushing={github.pushing} drift={pull.drift} mine={pull.mine} number={pull.number} branch={review.branch} onPush={github.push} />
+            <Drift
+              pushing={github.pushing}
+              drift={pull.drift}
+              mine={pull.mine}
+              number={pull.number}
+              branch={review.branch}
+              onPush={github.push}
+            />
           )}
         </div>
       </div>
@@ -116,7 +153,11 @@ export function TopBar({
               right depends on the answer, and a placeholder there would
               promise a button that may not arrive. */}
           {pull ? (
-            <ReviewMode switching={github.switchingMode} pull={pull} onChoose={github.chooseMode} />
+            <ReviewMode
+              switching={github.switchingMode}
+              pull={pull}
+              onChoose={github.chooseMode}
+            />
           ) : (
             <span
               className="review-mode-loading block h-3.5 w-32 animate-pulse rounded-sm bg-sunken"
@@ -130,7 +171,8 @@ export function TopBar({
           {/* Counted apart, because only one of the two ever leaves farol. */}
           {peer && threads.length > 0 && (
             <span className="counts font-mono text-xs text-ink-muted">
-              {threads.length} thread{threads.length === 1 ? "" : "s"} · {pending} pending
+              {threads.length} thread{threads.length === 1 ? "" : "s"} ·{" "}
+              {pending} pending
             </span>
           )}
           {pull?.url && (
@@ -144,7 +186,12 @@ export function TopBar({
                 >
                   {/* Named, not only the mark: the logo alone did not say it was
                       the pull request it opened. */}
-                  <a href={pull.url} target="_blank" rel="noreferrer" aria-label="Open PR on GitHub">
+                  <a
+                    href={pull.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Open PR on GitHub"
+                  >
                     <GitHubMark className="size-4" />
                     Pull request
                   </a>
@@ -154,12 +201,24 @@ export function TopBar({
             </Tooltip>
           )}
           {pull?.pendingOffered && (
-            <SubmitReview submittingVerdict={github.submittingVerdict} pull={pull} threads={threads} onSubmit={github.submit} />
+            <SubmitReview
+              submittingVerdict={github.submittingVerdict}
+              pull={pull}
+              threads={threads}
+              onSubmit={github.submit}
+            />
           )}
           {/* Mounted whenever GitHub has answered, and showing its button only
               while there is no pull request: the dialog saying where the new
               one went has to outlive the page learning that it exists. */}
-          {pull && <CreatePullRequest pull={pull} branch={review.branch} agent={agent} github={github} />}
+          {pull && (
+            <CreatePullRequest
+              pull={pull}
+              branch={review.branch}
+              agent={agent}
+              github={github}
+            />
+          )}
           <StopReview branch={review.branch} stop={stop} />
         </div>
       </div>

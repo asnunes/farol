@@ -8,6 +8,7 @@ afterEach(() => vi.restoreAllMocks());
 
 it("ends the review only once the reviewer confirms", async () => {
   const stop = vi.spyOn(api, "closeReview").mockResolvedValue(undefined);
+
   render(<StopDialog />);
 
   fireEvent.click(screen.getByRole("button", { name: "End review" }));

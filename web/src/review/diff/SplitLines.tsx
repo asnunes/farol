@@ -27,6 +27,7 @@ export function SplitLines({
     () => suppliedRows ?? splitRows(hunk.lines),
     [hunk, suppliedRows],
   );
+
   const stacked = useNarrow();
 
   return rows.map((row, i) => {
@@ -215,6 +216,7 @@ function Stacked({ row, hunk, coloured, marks, commentary }: StackedProps) {
 function Stack({ index, side, hunk, coloured, marks, commentary }: StackProps) {
   const line = hunk.lines[index];
   const tint = tintOf(line);
+
   const number = (
     <LineNumber
       line={line}
@@ -224,6 +226,7 @@ function Stack({ index, side, hunk, coloured, marks, commentary }: StackProps) {
       commentary={commentary}
     />
   );
+
   const empty = <div className={cn("ln blank", tint)} aria-hidden="true" />;
 
   return (

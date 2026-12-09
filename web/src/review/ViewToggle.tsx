@@ -38,7 +38,11 @@ export function ViewToggle({ view, onChange }: ViewToggleProps) {
 
 const LAYOUTS = [
   { option: "unified", Icon: Rows3, says: "Unified: one line under another" },
-  { option: "split", Icon: Columns2, says: "Split: the old side and the new one" },
+  {
+    option: "split",
+    Icon: Columns2,
+    says: "Split: the old side and the new one",
+  },
 ] as const;
 
 type ViewToggleProps = { view: DiffView; onChange: (view: DiffView) => void };

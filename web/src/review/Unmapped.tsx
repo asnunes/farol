@@ -11,7 +11,9 @@ export function Unmapped({ paths }: UnmappedProps) {
         {paths.length} file(s) changed after this map was made
       </AlertTitle>
       <AlertDescription className="text-ink-soft">
-        <p className="font-serif text-sm">Run the farol skill again to fold them in.</p>
+        <p className="font-serif text-sm">
+          Run the farol skill again to fold them in.
+        </p>
         {/* A path has no spaces to break at, so it is broken anywhere rather than
             pushing the alert — and the page under it — sideways. */}
         <ul className="font-mono text-xs break-all text-ink-muted">

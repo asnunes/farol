@@ -7,6 +7,7 @@ it("a pending comment with no thread goes by its own id, and offers nothing to a
   // Written on the pull request's page, or left by a closed thread: there is
   // no conversation to send the agent, only the comment to change or take back.
   const actions = { ...noComments(), agent: "Codex", pendingOffered: true };
+
   render(
     <Pending
       id="PRRC_9"

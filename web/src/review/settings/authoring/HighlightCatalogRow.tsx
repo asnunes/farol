@@ -10,8 +10,10 @@ export function HighlightCatalogRow({
   const usedBy = lenses.filter((lens) =>
     lens.highlights.some((selection) => selection.highlightId === highlight.id),
   );
+
   const usage = usedBy.length === 1 ? "1 lens" : `${usedBy.length} lenses`;
   const changed = JSON.stringify(highlight) !== JSON.stringify(saved);
+
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 py-4 sm:grid-cols-[minmax(0,1fr)_128px_100px_52px]">
       <div className="min-w-0">

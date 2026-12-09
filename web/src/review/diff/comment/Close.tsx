@@ -25,6 +25,7 @@ export function Close({ comment, actions }: CloseProps) {
     if (armed) {
       window.clearTimeout(disarming.current);
       void actions.close(comment.id);
+
       return;
     }
     setArmed(true);
@@ -40,7 +41,9 @@ export function Close({ comment, actions }: CloseProps) {
           ? "closer bg-comment-ink text-[0.6875rem] text-surface hover:bg-comment-ink/90 hover:text-surface"
           : "closer text-comment-faint hover:bg-sunken hover:text-comment-ink"
       }
-      aria-label={armed ? "Press again to close this thread" : "Close this thread"}
+      aria-label={
+        armed ? "Press again to close this thread" : "Close this thread"
+      }
       title={
         armed
           ? "Press again — closing removes it; a pending comment stays on the pull request"

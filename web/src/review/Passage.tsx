@@ -13,6 +13,7 @@ export function Passage({ reference, expanded, onToggle }: PassageProps) {
   const context = useContext(PassageContext);
   const generation = useContext(ReadingGeneration);
   const target = reference.target;
+
   const file =
     context && readingOrder(context.review).find((f) => f.path === target.path);
 
@@ -21,6 +22,7 @@ export function Passage({ reference, expanded, onToggle }: PassageProps) {
     queryFn: async () => {
       if (target.kind !== "lines")
         throw new Error("Excerpts need a line range.");
+
       return excerpt(await api.file(target.path), target, api.lines);
     },
     enabled:

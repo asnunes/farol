@@ -9,7 +9,9 @@ function lit(text: string, ranges: { from: number; to: number }[] | undefined) {
 describe("marking what changed inside a line", () => {
   it("lights only the part that was added to the line", () => {
     const before = "export function TopBar({ review }: TopBarProps) {";
-    const after = "export function TopBar({ review, view, onView }: TopBarProps) {";
+
+    const after =
+      "export function TopBar({ review, view, onView }: TopBarProps) {";
 
     const changed = changedRanges(before, after)!;
 
@@ -40,8 +42,12 @@ describe("marking what changed inside a line", () => {
       '    es.addEventListener("map", announce);',
     )!;
 
-    expect(lit('    es.addEventListener("map", refresh);', changed.before)).toEqual(["refresh"]);
-    expect(lit('    es.addEventListener("map", announce);', changed.after)).toEqual(["announce"]);
+    expect(
+      lit('    es.addEventListener("map", refresh);', changed.before),
+    ).toEqual(["refresh"]);
+    expect(
+      lit('    es.addEventListener("map", announce);', changed.after),
+    ).toEqual(["announce"]);
   });
 
   it("does not count the margin as something the two lines have in common", () => {
@@ -59,7 +65,9 @@ describe("marking what changed inside a line", () => {
   it("says nothing when the two lines are a rewrite rather than an edit", () => {
     // Both lines would end up lit end to end, which says less than the row
     // colour already said.
-    expect(changedRanges("const done = review.viewedFiles;", "await load(grammar);")).toBeNull();
+    expect(
+      changedRanges("const done = review.viewedFiles;", "await load(grammar);"),
+    ).toBeNull();
   });
 
   it("says nothing when the line did not change at all", () => {

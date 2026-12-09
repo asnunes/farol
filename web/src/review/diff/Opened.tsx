@@ -26,12 +26,25 @@ export function Opened({ range, file, view, shift }: OpenedProps) {
     { length: Math.ceil(range.lines.length / WINDOW_LINES) },
     (_, i) => i * WINDOW_LINES,
   );
+
   return chunks.map((from) => (
     <DiffWindow
       key={from}
       rows={Math.min(WINDOW_LINES, range.lines.length - from)}
       layout={view}
-      spans={{ new: [range.from + from, range.from + Math.min(from + WINDOW_LINES, range.lines.length) - 1], old: [range.from + from + shift, range.from + Math.min(from + WINDOW_LINES, range.lines.length) - 1 + shift] }}
+      spans={{
+        new: [
+          range.from + from,
+          range.from + Math.min(from + WINDOW_LINES, range.lines.length) - 1,
+        ],
+        old: [
+          range.from + from + shift,
+          range.from +
+            Math.min(from + WINDOW_LINES, range.lines.length) -
+            1 +
+            shift,
+        ],
+      }}
     >
       <OpenedChunk
         range={range}
@@ -53,6 +66,7 @@ function OpenedChunk({
 }: OpenedProps & { from: number }) {
   const tokenize = useHighlight(file.path);
   const to = Math.min(from + WINDOW_LINES, range.lines.length);
+
   const coloured = useMemo(
     // A whole stretch at a time, not line by line: a tokenizer carries state
     // across lines, and a block comment read one line at a time comes out as

@@ -18,11 +18,17 @@ export function useOpened(path: string) {
   const open = useCallback(
     async (range: Range) => {
       const { from, to } = range;
+
       const lines = await client.fetchQuery({
         queryKey: queryKeys.lines(generation, path, from, to),
         queryFn: () => api.lines(path, from, to),
       });
-      setOpened(was => was.some(r => r.from === from && r.to === to) ? was : [...was, { ...range, lines }]);
+
+      setOpened((was) =>
+        was.some((r) => r.from === from && r.to === to)
+          ? was
+          : [...was, { ...range, lines }],
+      );
     },
     [client, generation, path],
   );

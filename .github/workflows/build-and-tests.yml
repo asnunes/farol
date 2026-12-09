@@ -70,4 +70,5 @@ jobs:
       - run: npm ci
         working-directory: web
 
-      - run: just check-web
+      - name: Lint, test, and typecheck the frontend
+        run: just check-web

@@ -11,6 +11,7 @@ afterEach(() => {
 it("keeps the selected file in place when an earlier lazy diff expands, until reader input", () => {
   let changed: ResizeObserverCallback = () => {};
   const disconnect = vi.fn();
+
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -23,6 +24,7 @@ it("keeps the selected file in place when an earlier lazy diff expands, until re
   );
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
+
     return 1;
   });
   vi.stubGlobal("CSS", { escape: (value: string) => value });
@@ -30,8 +32,10 @@ it("keeps the selected file in place when an earlier lazy diff expands, until re
     '<main class="pane"><section></section><section class="filesection" data-path="last.rs"></section></main>';
   const pane = document.querySelector<HTMLElement>("main")!;
   const target = document.querySelector<HTMLElement>("[data-path]")!;
+
   target.scrollIntoView = vi.fn();
   let top = 50;
+
   vi.spyOn(target, "getBoundingClientRect").mockImplementation(
     () => ({ top }) as DOMRect,
   );
@@ -55,7 +59,11 @@ it("enters the first block lens through its heading after the PR lenses", () => 
       </section>
     </main>`;
   const block = document.querySelector<HTMLElement>(".report-block")!;
-  const lens = document.querySelector<HTMLElement>('[data-lens-key="block:core:summary"]')!;
+
+  const lens = document.querySelector<HTMLElement>(
+    '[data-lens-key="block:core:summary"]',
+  )!;
+
   block.scrollIntoView = vi.fn();
   lens.scrollIntoView = vi.fn();
 
@@ -74,7 +82,11 @@ it("keeps a later block lens as its own destination", () => {
       <section class="report-lens" data-lens-key="block:core:architecture"></section>
     </section></main>`;
   const block = document.querySelector<HTMLElement>(".report-block")!;
-  const lens = document.querySelector<HTMLElement>('[data-lens-key="block:core:architecture"]')!;
+
+  const lens = document.querySelector<HTMLElement>(
+    '[data-lens-key="block:core:architecture"]',
+  )!;
+
   block.scrollIntoView = vi.fn();
   lens.scrollIntoView = vi.fn();
 
@@ -101,6 +113,7 @@ it("opens Files and lands on the requested file rather than its report or citati
   const lens = document.querySelector<HTMLElement>(".report-lens")!;
   const file = document.querySelector<HTMLElement>(".filesection")!;
   const files = document.querySelector<HTMLDetailsElement>("details")!;
+
   block.scrollIntoView = vi.fn();
   lens.scrollIntoView = vi.fn();
   file.scrollIntoView = vi.fn();
@@ -108,7 +121,9 @@ it("opens Files and lands on the requested file rather than its report or citati
   scrollToFile("src/core.rs");
 
   expect(files.open).toBe(true);
-  expect(file.scrollIntoView).toHaveBeenCalledExactlyOnceWith({ block: "start" });
+  expect(file.scrollIntoView).toHaveBeenCalledExactlyOnceWith({
+    block: "start",
+  });
   expect(block.scrollIntoView).not.toHaveBeenCalled();
   expect(lens.scrollIntoView).not.toHaveBeenCalled();
 });
@@ -116,6 +131,7 @@ it("opens Files and lands on the requested file rather than its report or citati
 function immediateFrames() {
   vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
+
     return 1;
   });
   vi.stubGlobal("CSS", { escape: (value: string) => value });

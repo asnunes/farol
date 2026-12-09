@@ -16,7 +16,16 @@ const tests: LensView = lens({
 const none = () => {};
 
 it("hides and shows a file's lens with the eye, keeping its name", () => {
-  render(<FileLenses file={file({ lenses: [tests] })} open={false} onToggleOpen={none} onCite={none} onSeen={none} comments={noComments()} />);
+  render(
+    <FileLenses
+      file={file({ lenses: [tests] })}
+      open={false}
+      onToggleOpen={none}
+      onCite={none}
+      onSeen={none}
+      comments={noComments()}
+    />,
+  );
   expect(screen.getByText(/tried again/)).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "Hide Tests" }));
@@ -28,42 +37,98 @@ it("hides and shows a file's lens with the eye, keeping its name", () => {
 });
 
 it("shows the configured highlight reason in the optional file view", () => {
-  render(<FileLenses file={file({ highlights: [reference] })} open={false} onToggleOpen={none} onCite={none} onSeen={none} comments={noComments()} />);
+  render(
+    <FileLenses
+      file={file({ highlights: [reference] })}
+      open={false}
+      onToggleOpen={none}
+      onCite={none}
+      onSeen={none}
+      comments={noComments()}
+    />,
+  );
   expect(screen.getByText(/: the whole retry rule/)).toBeTruthy();
 });
 
 it("draws nothing for a file no lens speaks about", () => {
-  const { container } = render(<FileLenses file={file()} open={false} onToggleOpen={none} onCite={none} onSeen={none} comments={noComments()} />);
+  const { container } = render(
+    <FileLenses
+      file={file()}
+      open={false}
+      onToggleOpen={none}
+      onCite={none}
+      onSeen={none}
+      comments={noComments()}
+    />,
+  );
+
   expect(container.innerHTML).toBe("");
 });
 
 it("offers the lens check without requiring the full file", () => {
   const toggle = vi.fn();
-  render(<FileLenses file={file({ lenses: [tests] })} open={false} onToggleOpen={toggle} onCite={none} onSeen={none} comments={noComments()} />);
 
-  expect(screen.getByRole("checkbox", {name: "Mark Tests as seen"})).toBeTruthy();
+  render(
+    <FileLenses
+      file={file({ lenses: [tests] })}
+      open={false}
+      onToggleOpen={toggle}
+      onCite={none}
+      onSeen={none}
+      comments={noComments()}
+    />,
+  );
+
+  expect(
+    screen.getByRole("checkbox", { name: "Mark Tests as seen" }),
+  ).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Show code" }));
   expect(toggle).toHaveBeenCalled();
 });
 
 it("folds away with the code once the file is marked read", () => {
   const { container } = render(
-    <FileLenses file={file({ lenses: [tests], viewed: true })} open={false} onToggleOpen={none} onCite={none} onSeen={none} comments={noComments()} />,
+    <FileLenses
+      file={file({ lenses: [tests], viewed: true })}
+      open={false}
+      onToggleOpen={none}
+      onCite={none}
+      onSeen={none}
+      comments={noComments()}
+    />,
   );
+
   expect(container.innerHTML).toBe("");
 });
 
 it("says why a lens opens the file", () => {
   render(
     <FileLenses
-      file={file({ lenses: [{ ...tests, id: "smell", title: "Smell", text: "the rule is written twice" }] })}
+      file={file({
+        lenses: [
+          {
+            ...tests,
+            id: "smell",
+            title: "Smell",
+            text: "the rule is written twice",
+          },
+        ],
+      })}
       open
       onToggleOpen={none}
-      onCite={none} onSeen={none}
+      onCite={none}
+      onSeen={none}
       comments={noComments()}
     />,
   );
   expect(screen.getByText("the rule is written twice")).toBeTruthy();
 });
 
-const reference = { id: "rule", target: {kind: "file" as const, path: "src/a.rs"}, display: "link" as const, initialCollapsed: false, changed: false, highlight: {id: "focus", title: "Focus", reason: "the whole retry rule"} };
+const reference = {
+  id: "rule",
+  target: { kind: "file" as const, path: "src/a.rs" },
+  display: "link" as const,
+  initialCollapsed: false,
+  changed: false,
+  highlight: { id: "focus", title: "Focus", reason: "the whole retry rule" },
+};

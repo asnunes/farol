@@ -55,7 +55,12 @@ function roles(c: Palette) {
       settings: { foreground: c.name },
     },
     {
-      scope: ["variable", "meta.definition.variable", "entity.name.variable", "variable.parameter"],
+      scope: [
+        "variable",
+        "meta.definition.variable",
+        "entity.name.variable",
+        "variable.parameter",
+      ],
       settings: { foreground: c.text },
     },
     {

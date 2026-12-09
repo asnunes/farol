@@ -4,7 +4,15 @@ import type { CommentView } from "@/api";
 
 /** One line of the box, whatever it reports: a mark, what happened, where and
  * when, and the start of what was said. Pressing it is the jump. */
-export function Row({ mark, line, thread, when, excerpt, quiet, onJump }: RowProps) {
+export function Row({
+  mark,
+  line,
+  thread,
+  when,
+  excerpt,
+  quiet,
+  onJump,
+}: RowProps) {
   return (
     <li>
       <button
@@ -13,13 +21,20 @@ export function Row({ mark, line, thread, when, excerpt, quiet, onJump }: RowPro
       >
         {mark}
         <span className="min-w-0">
-          <span className={cn("flex items-center gap-1 font-sans text-[0.8125rem]", quiet ? "text-ink-muted" : "text-ink")}>
+          <span
+            className={cn(
+              "flex items-center gap-1 font-sans text-[0.8125rem]",
+              quiet ? "text-ink-muted" : "text-ink",
+            )}
+          >
             {line}
           </span>
           <span className="block font-mono text-[0.72rem] text-comment-ink">
             {where(thread)} <span className="text-faint">· {when}</span>
           </span>
-          <span className="block truncate font-sans text-xs text-ink-muted">{excerpt}</span>
+          <span className="block truncate font-sans text-xs text-ink-muted">
+            {excerpt}
+          </span>
         </span>
       </button>
     </li>

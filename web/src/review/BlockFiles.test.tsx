@@ -15,10 +15,13 @@ it.each(["reference", "block"] as const)(
   "closes files and returns to the %s explanation",
   (source) => {
     const origin = document.createElement("section");
+
     origin.dataset.lensKey = "pr:overview";
     const link = document.createElement("button");
+
     origin.append(link);
     const summary = lens({ key: "block:checkout:summary" });
+
     const { container } = render(
       <BlockFiles
         block={block("checkout", [], { title: "Checkout", lenses: [summary] })}
@@ -37,6 +40,7 @@ it.each(["reference", "block"] as const)(
 
     fireEvent.click(screen.getByRole("button", { name: "Files in Checkout" }));
     const disclosure = container.querySelector("details")!;
+
     expect(disclosure.open).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Back to behavior" }));
     expect(disclosure.open).toBe(false);

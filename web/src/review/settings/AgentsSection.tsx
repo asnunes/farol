@@ -6,7 +6,14 @@ import type { Drafts } from "@/hooks/useDrafts";
 import type { AgentsView } from "@/wire/AgentsView";
 import type { AgentDraft } from "@/api";
 
-export function AgentsSection({ page, view, drafts, refresh, busy, error }: AgentsSectionProps) {
+export function AgentsSection({
+  page,
+  view,
+  drafts,
+  refresh,
+  busy,
+  error,
+}: AgentsSectionProps) {
   return (
     <>
       {error && (
@@ -33,12 +40,17 @@ export function AgentsSection({ page, view, drafts, refresh, busy, error }: Agen
         </section>
       )}
       {view && page === "providers" && (
-        <section aria-label="Available providers" className="divide-y divide-rule border-y border-rule">
+        <section
+          aria-label="Available providers"
+          className="divide-y divide-rule border-y border-rule"
+        >
           {view.providers.map((provider) => (
             <article key={provider.id}>
               <header className="flex items-center gap-3 py-4 text-sm">
                 <HarnessMark harness={provider.harness} />
-                <span className="min-w-0 flex-1 break-words font-medium">{provider.label}</span>
+                <span className="min-w-0 flex-1 break-words font-medium">
+                  {provider.label}
+                </span>
                 <span className="text-xs text-ink-muted">
                   {provider.available ? "Installed" : "Executable unavailable"}
                 </span>
@@ -46,19 +58,31 @@ export function AgentsSection({ page, view, drafts, refresh, busy, error }: Agen
               <div className="pb-5 pl-6 text-sm">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <h3 className="font-medium">Models</h3>
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => refresh(provider.id)}>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => refresh(provider.id)}
+                  >
                     <RefreshCw className="size-3.5" />
                     Refresh models
                   </Button>
                 </div>
                 {provider.catalog.diagnostic ? (
-                  <p className="text-ink-muted">{provider.catalog.diagnostic}</p>
+                  <p className="text-ink-muted">
+                    {provider.catalog.diagnostic}
+                  </p>
                 ) : provider.catalog.models.length ? (
                   <ul className="divide-y divide-rule">
                     {provider.catalog.models.map((m) => (
-                      <li key={m.id} className="flex flex-wrap justify-between gap-x-3 py-2">
+                      <li
+                        key={m.id}
+                        className="flex flex-wrap justify-between gap-x-3 py-2"
+                      >
                         <span>{m.label}</span>
-                        <code className="break-all text-xs text-ink-muted">{m.id}</code>
+                        <code className="break-all text-xs text-ink-muted">
+                          {m.id}
+                        </code>
                       </li>
                     ))}
                   </ul>

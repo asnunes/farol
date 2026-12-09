@@ -20,40 +20,61 @@ import type { CommentView, RemotePendingView } from "@/api";
  * answer — not up with the actions on the question. While an agent owes
  * something there is no turn to take: a reply then would land in the middle of
  * its work. */
-export function Conversation({ comment, actions, remote, sending, offerUse, under }: ConversationProps) {
+export function Conversation({
+  comment,
+  actions,
+  remote,
+  sending,
+  offerUse,
+  under,
+}: ConversationProps) {
   const [replying, setReplying] = useState(false);
-  const hasRecipients=useHasRecipients();
+  const hasRecipients = useHasRecipients();
   const peer = actions.pendingOffered;
 
   return (
     // In under the question past its line label, so the turns read as answers
     // to it; with no label there is nothing to step past.
     <div className={cn("thread flex flex-col gap-2", under && "pl-6 md:pl-10")}>
-      {comment.answerNotice && <p role="status" className="text-xs text-comment-ink">{comment.answerNotice}</p>}
+      {comment.answerNotice && (
+        <p role="status" className="text-xs text-comment-ink">
+          {comment.answerNotice}
+        </p>
+      )}
       {comment.replies.length > 0 && (
         <Replies
           replies={comment.replies}
           pending={actions.pendingFor(comment.id)}
-          onUse={offerUse ? (body) => actions.writePending(comment.id, body) : undefined}
+          onUse={
+            offerUse
+              ? (body) => actions.writePending(comment.id, body)
+              : undefined
+          }
         />
       )}
       {/* A queued thread says so on its question's line, with the way past. */}
-      {comment.waiting && comment.waiting.stage !== "queued" && <Status waiting={comment.waiting} />}
+      {comment.waiting && comment.waiting.stage !== "queued" && (
+        <Status waiting={comment.waiting} />
+      )}
       {actions.agent && !sending && unsent(comment) && (
-        <Unsent
-          agent={actions.agent}
-          reply={comment.replies.length > 0}
-        />
+        <Unsent agent={actions.agent} reply={comment.replies.length > 0} />
       )}
       {comment.pending !== null && (
-        <Pending id={comment.pending.id} thread={comment} remote={remote} actions={actions} busy={comment.waiting !== null || sending} />
+        <Pending
+          id={comment.pending.id}
+          thread={comment}
+          remote={remote}
+          actions={actions}
+          busy={comment.waiting !== null || sending}
+        />
       )}
       {replying ? (
         <ReplyBox
           active={actions.replying(comment.id)}
           agent={actions.agent}
-          onReply={async (body, andSend,...to) => {
-            if (await actions.reply(comment.id, body, andSend, ...to)) setReplying(false);
+          onReply={async (body, andSend, ...to) => {
+            if (await actions.reply(comment.id, body, andSend, ...to))
+              setReplying(false);
           }}
           onCancel={() => setReplying(false)}
         />
@@ -70,13 +91,18 @@ export function Conversation({ comment, actions, remote, sending, offerUse, unde
           </Button>
           {/* Once there is a pending comment, a new one is Regenerate, on the
               comment itself. */}
-          {peer && (actions.pendingAgent || hasRecipients) && comment.pending === null && (
-            <Generate
-              pending={actions.pendingFor(comment.id)}
-              label="Generate pending comment" agent={actions.pendingAgent}
-              onGenerate={(note,...to) => actions.generate(comment.id, note,...to)}
-            />
-          )}
+          {peer &&
+            (actions.pendingAgent || hasRecipients) &&
+            comment.pending === null && (
+              <Generate
+                pending={actions.pendingFor(comment.id)}
+                label="Generate pending comment"
+                agent={actions.pendingAgent}
+                onGenerate={(note, ...to) =>
+                  actions.generate(comment.id, note, ...to)
+                }
+              />
+            )}
         </div>
       )}
       {peer && <Stage thread={comment} remote={remote} />}
@@ -93,7 +119,9 @@ export function Conversation({ comment, actions, remote, sending, offerUse, unde
 function unsent(comment: CommentView): boolean {
   if (comment.waiting || comment.answerNotice) return false;
   const last = comment.replies[comment.replies.length - 1];
+
   if (last === undefined) return comment.pending === null;
+
   return last.from === "reviewer";
 }
 

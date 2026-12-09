@@ -37,11 +37,19 @@ export function Sidebar({
       {review.lenses.length > 0 && (
         <section className="blk mb-4 px-3" data-state="lenses">
           <div className="blk-head flex items-center gap-2 px-2">
-            <div className="blk-title truncate font-sans text-[0.8125rem] font-semibold text-ink">Pull request</div>
+            <div className="blk-title truncate font-sans text-[0.8125rem] font-semibold text-ink">
+              Pull request
+            </div>
           </div>
           <ul className="blk-files mt-1">
             {review.lenses.map((lens) => (
-              <LensRow key={lens.id} lens={lens} current={current} onPick={onPick} onCheck={onCheckLens} />
+              <LensRow
+                key={lens.id}
+                lens={lens}
+                current={current}
+                onPick={onPick}
+                onCheck={onCheckLens}
+              />
             ))}
           </ul>
         </section>
@@ -60,7 +68,6 @@ export function Sidebar({
           onCheckLens={onCheckLens}
         />
       ))}
-
     </aside>
   );
 }

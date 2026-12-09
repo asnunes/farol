@@ -22,11 +22,21 @@ export function Replies({ replies, onUse, pending }: RepliesProps) {
               <HarnessMark harness={reply.name} />
             </span>
           ) : (
-            <span className="who block font-mono text-xs text-comment-ink">{reply.name}</span>
+            <span className="who block font-mono text-xs text-comment-ink">
+              {reply.name}
+            </span>
           )}
-          <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">{reply.body}</Prose>
+          <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">
+            {reply.body}
+          </Prose>
           {onUse && (
-            <div className="col-start-2"><UseAsPending body={reply.body} pending={pending} onUse={() => onUse(reply.body)} /></div>
+            <div className="col-start-2">
+              <UseAsPending
+                body={reply.body}
+                pending={pending}
+                onUse={() => onUse(reply.body)}
+              />
+            </div>
           )}
         </li>
       ))}

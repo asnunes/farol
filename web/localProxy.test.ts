@@ -8,9 +8,15 @@ import { localProxy } from "./localProxy";
 let vite: ViteDevServer;
 let origin: string;
 let target: string;
+
 const backend = httpServer((request, response) => {
   response.setHeader("Content-Type", "application/json");
-  response.end(JSON.stringify({ host: request.headers.host, origin: request.headers.origin }));
+  response.end(
+    JSON.stringify({
+      host: request.headers.host,
+      origin: request.headers.origin,
+    }),
+  );
 });
 
 beforeAll(async () => {
@@ -18,7 +24,11 @@ beforeAll(async () => {
   target = `http://127.0.0.1:${(backend.address() as AddressInfo).port}`;
   vite = await createServer({
     configFile: false,
-    server: { host: "127.0.0.1", port: 0, proxy: { "/api": localProxy(target) } },
+    server: {
+      host: "127.0.0.1",
+      port: 0,
+      proxy: { "/api": localProxy(target) },
+    },
     logLevel: "silent",
   });
   await vite.listen();
@@ -31,11 +41,20 @@ afterAll(async () => {
 });
 
 it("forwards a dev page's own origin as the backend origin", async () => {
-  const response = await fetch(`${origin}/api/review`, { headers: { Origin: origin } });
-  expect(await response.json()).toEqual({ host: new URL(target).host, origin: target });
+  const response = await fetch(`${origin}/api/review`, {
+    headers: { Origin: origin },
+  });
+
+  expect(await response.json()).toEqual({
+    host: new URL(target).host,
+    origin: target,
+  });
 });
 
 it("does not authorize an unrelated origin through the dev proxy", async () => {
-  const response = await fetch(`${origin}/api/review`, { headers: { Origin: "http://foreign.example" } });
+  const response = await fetch(`${origin}/api/review`, {
+    headers: { Origin: "http://foreign.example" },
+  });
+
   expect((await response.json()).origin).toBe("http://foreign.example");
 });

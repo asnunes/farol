@@ -14,13 +14,16 @@ export function LensCatalog({
         Add a lens to define what the agent should explain.
       </p>
     );
+
   return (
     <div className="lens-catalog flex flex-col gap-7">
       {(["pr", "block", "file"] as const).map((group) => {
         const lenses = configuration.lenses.filter(
           (lens) => lens.group === group,
         );
+
         if (!lenses.length) return null;
+
         return (
           <section key={group}>
             <div className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-end gap-4 border-b border-rule pb-2 sm:grid-cols-[minmax(0,1fr)_140px_112px_52px]">

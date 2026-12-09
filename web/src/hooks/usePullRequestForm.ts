@@ -10,7 +10,10 @@ import type { OpenedPullView, PullDraftView } from "@/api";
  * The agent's draft lands while the form is open, and replaces what is in it
  * only when the reviewer asked for one: a draft arriving on its own never
  * overwrites what they typed. */
-export function usePullRequestForm(draft: PullDraftView | null, github: GitHubState) {
+export function usePullRequestForm(
+  draft: PullDraftView | null,
+  github: GitHubState,
+) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [asked, setAsked] = useState(false);
@@ -41,7 +44,7 @@ export function usePullRequestForm(draft: PullDraftView | null, github: GitHubSt
         setBody(draft.body);
       }
     },
-    generate: async (...to:[Recipient?]) => {
+    generate: async (...to: [Recipient?]) => {
       before.current = draft ? said(draft) : null;
       setAsked(await github.generatePullDraft(...to));
     },

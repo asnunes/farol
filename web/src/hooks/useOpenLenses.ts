@@ -11,10 +11,13 @@ export function useOpenLenses() {
   const held = useHeldChoices();
 
   return {
-    isOpen: (key: string, seen: boolean) => held.isOpen(key, String(seen), !seen),
-    set: (key: string, seen: boolean, open: boolean) => held.set(key, String(seen), open),
+    isOpen: (key: string, seen: boolean) =>
+      held.isOpen(key, String(seen), !seen),
+    set: (key: string, seen: boolean, open: boolean) =>
+      held.set(key, String(seen), open),
     /** Hold the lens as it is now through the mark about to change. */
-    keep: (key: string, seen: boolean) => held.keep(key, String(seen), !seen, String(!seen)),
+    keep: (key: string, seen: boolean) =>
+      held.keep(key, String(seen), !seen, String(!seen)),
   };
 }
 

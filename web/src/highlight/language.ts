@@ -61,18 +61,24 @@ const BY_NAME: Record<string, string> = {
 /** The language, or nothing — and nothing is a normal answer. A file farol
  * cannot name is drawn the way every file was drawn before any of this: plain,
  * with no error and nothing missing from the screen. */
-export function languageOf(path: string, known: (id: string) => boolean): string | null {
+export function languageOf(
+  path: string,
+  known: (id: string) => boolean,
+): string | null {
   const file = path.split("/").pop()?.toLowerCase() ?? "";
 
   const byName = BY_NAME[file];
+
   if (byName) return known(byName) ? byName : null;
 
   const extension = file.includes(".") ? file.split(".").pop()! : "";
+
   if (!extension) return null;
 
   // The table, then the extension itself: `go`, `css`, `json`, `toml`, `lua`,
   // `swift` and a long tail besides are already the name of their grammar, and
   // listing them would be a second place to forget one.
   const guess = BY_EXTENSION[extension] ?? extension;
+
   return known(guess) ? guess : null;
 }

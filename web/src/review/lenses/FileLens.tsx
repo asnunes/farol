@@ -11,6 +11,7 @@ import type { CitationView, LensView } from "@/api";
 
 export function FileLens({ lens, onCite, onSeen, comments }: FileLensProps) {
   const [shown, setShown] = useState(true);
+
   return (
     <div
       className="file-lens relative pt-1.5 pl-3.5"

@@ -9,7 +9,9 @@ import { LoadingButton } from "@/components/ui/loading-button";
  * Announced rather than applied on its own: a map that changes while somebody
  * is halfway through moves the blocks and the file they are reading. */
 export function Refresh({ reason, onRefresh }: RefreshProps) {
-  const refreshing = useIsFetching({ queryKey: queryKeys.review, exact: true }) > 0;
+  const refreshing =
+    useIsFetching({ queryKey: queryKeys.review, exact: true }) > 0;
+
   return (
     <LoadingButton
       loading={refreshing}

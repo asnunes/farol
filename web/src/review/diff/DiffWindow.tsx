@@ -20,6 +20,7 @@ export function DiffWindow({
   const [measurement, resized] = useState(0);
   const previousLayout = useRef(layout);
   const visible = usePageVisible();
+
   if (previousLayout.current !== layout) {
     previousLayout.current = layout;
     height.current = null;
@@ -30,31 +31,41 @@ export function DiffWindow({
 
   useEffect(() => {
     const el = box.current;
+
     if (!el || typeof IntersectionObserver === "undefined") return;
+
     return observe(el, setNear);
   }, []);
 
   useLayoutEffect(() => {
     const el = box.current;
+
     if (!el) return;
     // The pane, not the parent: every wrapper inside the diff is as wide as
     // its longest line, and measuring one of those would feed the width
     // measured here back into itself.
     const pane = el.closest(".diff") ?? el.parentElement;
+
     const measure = () => {
       const available = pane?.clientWidth ?? 0;
+
       if (mounted) {
         const content = el.firstElementChild;
+
         // scrollWidth rounds to whole pixels; writing that back can create
         // overflow when the code fits a fractional-width panel.
         const contentWidth = content
           ? Math.max(
               content.getBoundingClientRect().width,
-              content.scrollWidth > content.clientWidth ? content.scrollWidth : 0,
+              content.scrollWidth > content.clientWidth
+                ? content.scrollWidth
+                : 0,
             )
           : 0;
+
         const changed =
           width.current !== available || canvas.current !== contentWidth;
+
         height.current = el.getBoundingClientRect().height;
         canvas.current = contentWidth;
         width.current = available;
@@ -68,8 +79,10 @@ export function DiffWindow({
         width.current = available;
       }
     };
+
     measure();
     if (typeof ResizeObserver === "undefined") return;
+
     const observer = new ResizeObserver((entries) => {
       if (
         entries.some(
@@ -79,8 +92,10 @@ export function DiffWindow({
       )
         measure();
     });
+
     observer.observe(el);
     if (pane) observer.observe(pane);
+
     return () => observer.disconnect();
   }, [mounted, layout, measurement]);
 
@@ -88,6 +103,7 @@ export function DiffWindow({
     const keepSelection = () => {
       const selection = window.getSelection();
       const el = box.current;
+
       setSelected(
         !!(
           el &&
@@ -97,11 +113,14 @@ export function DiffWindow({
         ),
       );
     };
+
     document.addEventListener("selectionchange", keepSelection);
+
     return () => document.removeEventListener("selectionchange", keepSelection);
   }, []);
 
   const estimate = Math.max(1, rows) * 22;
+
   return (
     <div
       ref={box}
@@ -120,7 +139,7 @@ export function DiffWindow({
       }}
       style={{
         height: mounted ? undefined : (height.current ?? estimate),
-        minWidth: mounted ? undefined : (canvas.current || undefined),
+        minWidth: mounted ? undefined : canvas.current || undefined,
       }}
     >
       {/* As wide as the code, so a note or a comment between its lines can
@@ -135,8 +154,10 @@ export function DiffWindow({
 function observe(element: Element, changed: (near: boolean) => void) {
   const root = element.closest(".pane");
   let group = observers.get(root);
+
   if (!group) {
     const callbacks = new Map<Element, (near: boolean) => void>();
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries)
@@ -144,11 +165,13 @@ function observe(element: Element, changed: (near: boolean) => void) {
       },
       { root, rootMargin: "800px 0px" },
     );
+
     group = { callbacks, observer };
     observers.set(root, group);
   }
   group.callbacks.set(element, changed);
   group.observer.observe(element);
+
   return () => {
     group.callbacks.delete(element);
     group.observer.unobserve(element);

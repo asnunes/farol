@@ -4,7 +4,13 @@ import type { Revision } from "@/wire/Revision";
  * Compare it with the confirmed cache only after that response has been applied. */
 export async function duringWrite<T>(kind: WriteKind, job: () => Promise<T>) {
   const current = writes.get(kind);
-  const state = current ?? { active: 0, changes: new Map<string, Revision>(), reload: false };
+
+  const state = current ?? {
+    active: 0,
+    changes: new Map<string, Revision>(),
+    reload: false,
+  };
+
   if (current) state.reload = true; // Concurrent snapshots may arrive out of order.
   writes.set(kind, state);
   state.active++;
@@ -21,8 +27,11 @@ export async function duringWrite<T>(kind: WriteKind, job: () => Promise<T>) {
 }
 
 export function onNudge(kind: Nudge, fn: (changes: Revision[]) => void) {
-  const listener = (event: Event) => fn((event as CustomEvent<Revision[]>).detail);
+  const listener = (event: Event) =>
+    fn((event as CustomEvent<Revision[]>).detail);
+
   events.addEventListener(kind, listener);
+
   return () => events.removeEventListener(kind, listener);
 }
 
@@ -31,21 +40,35 @@ export function receiveNudge(kind: string, change?: Revision | null) {
     for (const write of writes.values()) write.reload = true;
   }
   const state = writes.get(kind);
+
   if (state) {
     if (change) state.changes.set(change.key, change);
     else state.reload = true;
+
     return;
   }
   dispatch(kind, change ? [change] : []);
 }
 
-export type Nudge = "reconnected" | "mode" | "progress" | "map" | "head" | "comments" | "lenses" | "pull-request";
+export type Nudge =
+  | "reconnected"
+  | "mode"
+  | "progress"
+  | "map"
+  | "head"
+  | "comments"
+  | "lenses"
+  | "pull-request";
 
 function dispatch(kind: string, changes: Revision[]) {
   events.dispatchEvent(new CustomEvent(kind, { detail: changes }));
 }
 
 type WriteKind = "comments" | "progress" | "mode";
-type PendingWrites = { active: number; changes: Map<string, Revision>; reload: boolean };
+type PendingWrites = {
+  active: number;
+  changes: Map<string, Revision>;
+  reload: boolean;
+};
 const writes = new Map<string, PendingWrites>();
 const events = new EventTarget();

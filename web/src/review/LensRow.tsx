@@ -8,6 +8,7 @@ import { lensPlace, type LensView } from "@/api";
 export function LensRow({ lens, current, onPick, onCheck }: LensRowProps) {
   const place = lensPlace(lens.key);
   const here = current === place;
+
   return (
     <li className="relative">
       {/* Ticks the lens as seen, or takes it back, without opening, folding or

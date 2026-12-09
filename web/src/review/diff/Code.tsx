@@ -35,6 +35,7 @@ function cut(tokens: Token[], marks: Range[]): Piece[] {
 
   for (const token of tokens) {
     const start = at;
+
     at += token.content.length;
 
     // Every boundary inside this token, in order, so the slices come out in
@@ -45,6 +46,7 @@ function cut(tokens: Token[], marks: Range[]): Piece[] {
 
     for (let i = 0; i < edges.length - 1; i++) {
       const [from, to] = [edges[i], edges[i + 1]];
+
       if (from === to) continue;
       pieces.push({
         content: token.content.slice(from - start, to - start),
@@ -57,6 +59,10 @@ function cut(tokens: Token[], marks: Range[]): Piece[] {
   return pieces;
 }
 
-type Piece = { content: string; style?: Record<string, string>; changed: boolean };
+type Piece = {
+  content: string;
+  style?: Record<string, string>;
+  changed: boolean;
+};
 
 type CodeProps = { tokens?: Token[]; plain: string; marks?: Range[] };

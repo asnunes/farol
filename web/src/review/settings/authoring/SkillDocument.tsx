@@ -20,12 +20,15 @@ export function SkillDocument({
 }: SkillDocumentProps) {
   const [mode, setMode] = useState<"preview" | "markdown">("preview");
   const [notice, setNotice] = useState("");
+
   const preview = useQuery({
     queryKey: ["skill-preview", drafts],
     queryFn: () => api.previewSkill(drafts),
     enabled: open,
   });
+
   const markdown = preview.data?.markdown ?? "";
+
   async function copy() {
     try {
       await navigator.clipboard.writeText(markdown);
@@ -39,12 +42,15 @@ export function SkillDocument({
     const url = URL.createObjectURL(
       new Blob([markdown], { type: "text/markdown" }),
     );
+
     const link = document.createElement("a");
+
     link.href = url;
     link.download = "SKILL.md";
     link.click();
     URL.revokeObjectURL(url);
   }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex h-[85dvh] flex-col gap-0 overflow-hidden border-rule bg-ground p-0 sm:max-w-4xl sm:p-0">

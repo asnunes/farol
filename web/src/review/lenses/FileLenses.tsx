@@ -20,6 +20,7 @@ export function FileLenses({
   comments,
 }: FileLensesProps) {
   if (!speaksAbout(file) || (file.viewed && !open)) return null;
+
   return (
     <div className="file-lenses border-b border-rule bg-surface px-4 pt-0.5 pb-2 md:px-6">
       {file.highlights.map((reference, index) => (

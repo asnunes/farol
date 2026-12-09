@@ -35,7 +35,13 @@ export function FileSection({
   const box = useRef<HTMLDivElement>(null);
   const [reached, setReached] = useState(false);
   const generation = useContext(ReadingGeneration);
-  const { data: diff, error, refetch, isFetching } = useQuery({
+
+  const {
+    data: diff,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: queryKeys.file(generation, file.path),
     queryFn: ({ signal }) => api.file(file.path, signal),
     enabled: reached,
@@ -48,6 +54,7 @@ export function FileSection({
   // and the rest is a screenful of red nobody needs to scroll past to learn it.
   useEffect(() => {
     const el = box.current;
+
     // A closed file is not worth fetching: it has been read, or the reader
     // folded it away.
     if (!el || !visible || !open || (heavy && !asked)) return;
@@ -56,6 +63,7 @@ export function FileSection({
     // old to be running this, or a test.
     if (typeof IntersectionObserver === "undefined") {
       setReached(true);
+
       return;
     }
 
@@ -67,12 +75,19 @@ export function FileSection({
       },
       { root: el.closest(".pane"), rootMargin: "800px 0px" },
     );
+
     watching.observe(el);
+
     return () => watching.disconnect();
   }, [visible, open, heavy, asked]);
 
   return (
-    <div ref={box} className="filesection" data-path={file.path} data-done={file.viewed ? "true" : undefined}>
+    <div
+      ref={box}
+      className="filesection"
+      data-path={file.path}
+      data-done={file.viewed ? "true" : undefined}
+    >
       <FileHeader
         view={view}
         onView={onView}
@@ -84,7 +99,14 @@ export function FileSection({
       />
 
       {/* Drawn with the diff folded too: they are what lets it stay folded. */}
-      <FileLenses file={file} open={open} onToggleOpen={onToggleOpen} onCite={onCite} onSeen={onSeen} comments={commentActions} />
+      <FileLenses
+        file={file}
+        open={open}
+        onToggleOpen={onToggleOpen}
+        onCite={onCite}
+        onSeen={onSeen}
+        comments={commentActions}
+      />
 
       {!open ? null : (
         <>

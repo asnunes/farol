@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
  * is a button already and one cannot hold another. Placed so the mark lands
  * where it sat inside the row, and the row's padding keeps the name where it
  * was: a mark a pixel off down a column of them reads as crooked. */
-export function Check({ done, label, onClick, children, disabled = false, description }: CheckProps) {
+export function Check({
+  done,
+  label,
+  onClick,
+  children,
+  disabled = false,
+  description,
+}: CheckProps) {
   return (
     <Button
       variant="ghost"

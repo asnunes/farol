@@ -1,5 +1,13 @@
 import { useCallback, useRef } from "react";
-import { lensAt, lensKeyOf, lensPlace, readingOrder, type CommentView, type LensView, type ReviewView } from "@/api";
+import {
+  lensAt,
+  lensKeyOf,
+  lensPlace,
+  readingOrder,
+  type CommentView,
+  type LensView,
+  type ReviewView,
+} from "@/api";
 import { unreadAfter } from "@/hooks/useCurrentFile";
 import type { CommentActions } from "@/hooks/useComments";
 import type { OpenFiles } from "@/hooks/useOpenFiles";
@@ -12,11 +20,29 @@ import { scrollToFile, scrollToLens, scrollToThread } from "@/lib/scroll";
  * Out of `App`, which composes the screen and should not also decide how the
  * reader moves through it; and testable on its own, where it used to be
  * reachable only through the whole page. */
-export function useNavigation({ review, current, setCurrent, toggleViewed, toggleSeen, files, comments }: NavigationInputs) {
+export function useNavigation({
+  review,
+  current,
+  setCurrent,
+  toggleViewed,
+  toggleSeen,
+  files,
+  comments,
+}: NavigationInputs) {
   const allFiles = review ? readingOrder(review) : [];
-  const order = (review?.readingOrder ?? []).map(path => ({ path, viewed: lensAt(review!, path)?.lens.seen ?? allFiles.find(f => f.path === path)?.viewed ?? false, covered: allFiles.find(f => f.path === path)?.covered ?? false }));
-  const index = order.findIndex(point => point.path === current);
+
+  const order = (review?.readingOrder ?? []).map((path) => ({
+    path,
+    viewed:
+      lensAt(review!, path)?.lens.seen ??
+      allFiles.find((f) => f.path === path)?.viewed ??
+      false,
+    covered: allFiles.find((f) => f.path === path)?.covered ?? false,
+  }));
+
+  const index = order.findIndex((point) => point.path === current);
   const reading = useRef(allFiles);
+
   reading.current = allFiles;
 
   // Moving names the file *and* scrolls to it. Naming it only through the
@@ -26,7 +52,12 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
     (path: string, asked = false) => {
       setCurrent(path);
       const lensKey = lensKeyOf(path);
-      if (lensKey) { scrollToLens(lensKey); return; }
+
+      if (lensKey) {
+        scrollToLens(lensKey);
+
+        return;
+      }
       // Going to a file opens it. Being taken to one that stayed folded away
       // because it had been read would look like arriving nowhere.
       //
@@ -39,10 +70,10 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
       // Unless the reader asked for the file by name: then it is the code
       // they want to see.
       const file = reading.current.find((f) => f.path === path);
+
       if (file) files.set(file, true);
       scrollToFile(path);
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [setCurrent],
   );
 
@@ -53,20 +84,23 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
   const nextUnread = () => {
     const ahead = order.slice(index + 1).find((f) => !f.viewed)?.path;
     const next = ahead ?? review?.firstUnread;
+
     if (next) goTo(next);
   };
 
   // An accepted gesture owns the move. A late save can change the mark, but
   // the reader may already have chosen another place by the time it settles.
   function mark(path: string, viewed: boolean) {
-    return toggleViewed(path, viewed, next => {
+    return toggleViewed(path, viewed, (next) => {
       if (viewed) goToPlace(unreadAfter(path, next));
     });
   }
 
   function markLens(lens: LensView, seen: boolean) {
-    return toggleSeen(lens, seen, next => {
-      const from = lens.target?.kind === "file" ? lens.target.path : lensPlace(lens.key);
+    return toggleSeen(lens, seen, (next) => {
+      const from =
+        lens.target?.kind === "file" ? lens.target.path : lensPlace(lens.key);
+
       if (seen) goToPlace(unreadAfter(from, next));
     });
   }
@@ -76,6 +110,7 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
   function goToPlace(place: string | null, asked = false) {
     if (!place) return;
     const key = lensKeyOf(place);
+
     if (key) {
       setCurrent(place);
       scrollToLens(key);
@@ -99,6 +134,7 @@ export function useNavigation({ review, current, setCurrent, toggleViewed, toggl
   const jumpToThread = (thread: CommentView) => {
     comments.expand(thread.id);
     const about = thread.about;
+
     if (about.kind === "lines") {
       if (!comments.drifted.some((t) => t.id === thread.id)) goTo(about.path);
     } else if (about.kind === "lens" && about.file !== null) {
@@ -118,8 +154,16 @@ type NavigationInputs = {
   current: string | null;
   setCurrent: (place: string) => void;
   /** True once the server took the mark. */
-  toggleViewed: (path: string, viewed: boolean, onStart: (next: ReviewView) => void) => Promise<boolean>;
-  toggleSeen: (lens: LensView, seen: boolean, onStart: (next: ReviewView) => void) => Promise<boolean>;
+  toggleViewed: (
+    path: string,
+    viewed: boolean,
+    onStart: (next: ReviewView) => void,
+  ) => Promise<boolean>;
+  toggleSeen: (
+    lens: LensView,
+    seen: boolean,
+    onStart: (next: ReviewView) => void,
+  ) => Promise<boolean>;
   files: OpenFiles;
   comments: Pick<CommentActions, "expand" | "drifted">;
 };

@@ -6,6 +6,7 @@ import type { CatalogDraft } from "@/wire/CatalogDraft";
 
 export function GeneratedSkill({ drafts, dirty }: GeneratedSkillProps) {
   const [documentOpen, setDocumentOpen] = useState(false);
+
   return (
     <>
       <div className="generated-document mt-8 flex items-center gap-3 border-t border-rule pt-4">

@@ -5,7 +5,9 @@ import type { DiffLine, Hunk } from "@/api";
 /** A tokenizer that says which side it was given and where in it each line
  * fell, so the mapping can be checked instead of the colours. */
 const numbering = (code: string): Token[][] =>
-  code.split("\n").map((line, i) => [{ content: line, style: { at: String(i) } }]);
+  code
+    .split("\n")
+    .map((line, i) => [{ content: line, style: { at: String(i) } }]);
 
 function hunk(...lines: [DiffLine["kind"], string][]): Hunk {
   return {
@@ -22,12 +24,18 @@ function hunk(...lines: [DiffLine["kind"], string][]): Hunk {
   };
 }
 
-const text = (rows: Token[][]) => rows.map((r) => r.map((t) => t.content).join(""));
+const text = (rows: Token[][]) =>
+  rows.map((r) => r.map((t) => t.content).join(""));
 
 describe("colouring the two sides of a hunk", () => {
   it("gives every row the tokens for its own line", () => {
     const rows = colourHunk(
-      hunk(["context", "um"], ["removed", "dois"], ["added", "três"], ["context", "quatro"]),
+      hunk(
+        ["context", "um"],
+        ["removed", "dois"],
+        ["added", "três"],
+        ["context", "quatro"],
+      ),
       numbering,
     );
 
@@ -37,7 +45,10 @@ describe("colouring the two sides of a hunk", () => {
   it("reads a deleted line from the old side and an added one from the new", () => {
     // The two sides are different texts. Taking a deleted line from the new
     // side would hand the row somebody else's code.
-    const rows = colourHunk(hunk(["removed", "antes"], ["added", "depois"]), numbering);
+    const rows = colourHunk(
+      hunk(["removed", "antes"], ["added", "depois"]),
+      numbering,
+    );
 
     expect(rows[0][0].style).toEqual({ at: "0" });
     expect(rows[1][0].style).toEqual({ at: "0" });
@@ -67,10 +78,15 @@ describe("colouring the two sides of a hunk", () => {
     // lines, and one that only ever sees a single line reads an open block
     // comment as code.
     const seen: string[] = [];
-    colourHunk(hunk(["context", "/*"], ["added", "dentro"], ["context", "*/"]), (code) => {
-      seen.push(code);
-      return numbering(code);
-    });
+
+    colourHunk(
+      hunk(["context", "/*"], ["added", "dentro"], ["context", "*/"]),
+      (code) => {
+        seen.push(code);
+
+        return numbering(code);
+      },
+    );
 
     expect(seen).toHaveLength(2);
     expect(seen[0]).toBe("/*\n*/");

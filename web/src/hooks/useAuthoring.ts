@@ -9,11 +9,13 @@ import type { CatalogDraft } from "@/wire/CatalogDraft";
 
 export function useAuthoring(enabled: boolean) {
   const client = useQueryClient();
+
   const query = useQuery({
     queryKey: ["authoring"],
     queryFn: api.authoring,
     enabled,
   });
+
   const [drafts, setDrafts] = useState<CatalogDraft[]>([]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState("");
@@ -22,6 +24,7 @@ export function useAuthoring(enabled: boolean) {
   const sequence = useRef(0);
 
   const saved = query.data;
+
   const configuration: Configuration = {
     lenses: [...(saved?.lenses ?? [])],
     highlights: [...(saved?.highlights ?? [])],
@@ -45,15 +48,18 @@ export function useAuthoring(enabled: boolean) {
       const { kind: _kind, ...fields } = change;
       const lens = { ...fields, id };
       const at = configuration.lenses.findIndex((l) => l.id === lens.id);
+
       if (at < 0) configuration.lenses.push(lens);
       else configuration.lenses[at] = lens;
     } else {
       const id = change.kind === "add-highlight" ? key : change.id;
       const { kind: _kind, ...fields } = change;
       const highlight = { ...fields, id };
+
       const at = configuration.highlights.findIndex(
         (h) => h.id === highlight.id,
       );
+
       if (at < 0) configuration.highlights.push(highlight);
       else configuration.highlights[at] = highlight;
     }
@@ -67,7 +73,9 @@ export function useAuthoring(enabled: boolean) {
     setNotice("");
     setErrors((previous) => {
       const next = { ...previous };
+
       delete next[draft.key];
+
       return next;
     });
   }
@@ -76,7 +84,9 @@ export function useAuthoring(enabled: boolean) {
     setDrafts((previous) => previous.filter((d) => d.key !== id));
     setErrors((previous) => {
       const next = { ...previous };
+
       delete next[id];
+
       return next;
     });
     setNotice("");
@@ -85,16 +95,19 @@ export function useAuthoring(enabled: boolean) {
   function lens(value: ConfiguredLens) {
     const { id, title, prompt, group, enabled, highlights } = value;
     const original = saved?.lenses.find((l) => l.id === id);
+
     if (
       original &&
       JSON.stringify(original) ===
         JSON.stringify({ id, title, group, prompt, enabled, highlights })
     ) {
       unset(id);
+
       return;
     }
 
     const exists = !!original;
+
     set({
       key: id,
       change: exists
@@ -106,16 +119,19 @@ export function useAuthoring(enabled: boolean) {
   function highlight(value: ConfiguredHighlight) {
     const { id, title, prompt, collapsed } = value;
     const original = saved?.highlights.find((h) => h.id === id);
+
     if (
       original &&
       JSON.stringify(original) ===
         JSON.stringify({ id, title, prompt, collapsed })
     ) {
       unset(id);
+
       return;
     }
 
     const exists = !!original;
+
     set({
       key: id,
       change: exists
@@ -126,6 +142,7 @@ export function useAuthoring(enabled: boolean) {
 
   function add(kind: "lens" | "highlight") {
     const id = `new-${kind}-${++sequence.current}`;
+
     if (kind === "lens")
       lens({
         id,
@@ -136,6 +153,7 @@ export function useAuthoring(enabled: boolean) {
         highlights: [],
       });
     else highlight({ id, title: "", prompt: "", collapsed: true });
+
     return id;
   }
 
@@ -144,8 +162,10 @@ export function useAuthoring(enabled: boolean) {
       kind === "lens"
         ? saved?.lenses.some((l) => l.id === id)
         : saved?.highlights.some((h) => h.id === id);
+
     if (!exists) {
       unset(id);
+
       return;
     }
     set({
@@ -156,12 +176,14 @@ export function useAuthoring(enabled: boolean) {
           : { kind: "remove-highlight", id },
     });
   }
+
   async function save() {
     setSaving(true);
     const submitted = drafts;
 
     try {
       const result = await api.saveAuthoring(submitted);
+
       client.setQueryData(["authoring"], result.resource);
       setErrors(result.errors);
       setIds((previous) => ({ ...previous, ...result.created }));
@@ -170,6 +192,7 @@ export function useAuthoring(enabled: boolean) {
           .filter((d) => !submitted.includes(d) || d.key in result.errors)
           .map((d) => {
             const change = d.change;
+
             if (change.kind !== "add-lens" && change.kind !== "edit-lens")
               return d;
 
@@ -191,6 +214,7 @@ export function useAuthoring(enabled: boolean) {
             ? "Some changes need correction."
             : "Configuration saved."),
       );
+
       return result.created;
     } catch (error) {
       setNotice(said(error));

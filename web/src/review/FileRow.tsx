@@ -1,7 +1,11 @@
 import { Circle, CircleCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { splitPath } from "@/lib/path";
 import { cn } from "@/lib/utils";
 import { Check } from "./Check";
@@ -21,6 +25,7 @@ export function FileRow({
   onCheck,
 }: FileRowProps) {
   const { dir, name } = splitPath(label);
+
   return (
     <li className="relative">
       {/* Over the row rather than inside it, which a button cannot be. A tick
@@ -35,7 +40,10 @@ export function FileRow({
             gap was the only thing saying unread, and a gap is easy to miss
             down a column of them. */}
         {file.viewed ? (
-          <CircleCheck className="chk size-3.5 text-add-ink" aria-hidden="true" />
+          <CircleCheck
+            className="chk size-3.5 text-add-ink"
+            aria-hidden="true"
+          />
         ) : (
           <Circle className="chk size-3.5 text-faint" aria-hidden="true" />
         )}

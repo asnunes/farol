@@ -32,7 +32,13 @@ import type { DiffLine, Side } from "@/api";
  * row in unified, one column of it in split. The reader's pointer is usually
  * on the code, so a control that only appeared over
  * the numbers was a control nobody found. */
-export function LineNumber({ line, side, tint, reach, commentary }: LineNumberProps) {
+export function LineNumber({
+  line,
+  side,
+  tint,
+  reach,
+  commentary,
+}: LineNumberProps) {
   const at = numberOn(line, side);
   const open = at !== null && commentary !== undefined;
   const span = open ? reached(commentary.select.picking, side, at) : null;
@@ -53,7 +59,9 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
             }
           : undefined
       }
-      onMouseEnter={commentary ? () => commentary.select.extend(line) : undefined}
+      onMouseEnter={
+        commentary ? () => commentary.select.extend(line) : undefined
+      }
     >
       {at}
       {open && (
@@ -78,13 +86,19 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
           title="Comment on this line — shift ↑/↓ reaches for more"
           onClick={() => commentary.select.open(side, at)}
           onKeyDown={(e) => {
-            if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+            if (!e.shiftKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown"))
+              return;
             // Always, so the page never scrolls out from under a reader who is
             // at the end of what the hunk can offer.
             e.preventDefault();
             const step = e.key === "ArrowDown" ? 1 : -1;
             const bound = reach ?? { from: at, to: at };
-            const to = Math.min(Math.max((span?.to ?? at) + step, bound.from), bound.to);
+
+            const to = Math.min(
+              Math.max((span?.to ?? at) + step, bound.from),
+              bound.to,
+            );
+
             commentary.select.reach(side, at, to);
           }}
           // A span nobody opened is a span nobody is looking at any more: the
@@ -104,12 +118,15 @@ export function LineNumber({ line, side, tint, reach, commentary }: LineNumberPr
  * for more. Only a span anchored here is this button's: the one being reached
  * from a `+` further down the file is that button's business. */
 function reached(picking: Span | null, side: Side, at: number): Span | null {
-  return picking && picking.side === side && picking.from === at ? picking : null;
+  return picking && picking.side === side && picking.from === at
+    ? picking
+    : null;
 }
 
 function named(side: Side, at: number, span: Span | null): string {
   if (span === null || span.to === at) return `Comment on ${side} line ${at}`;
   const [from, to] = span.to < at ? [span.to, at] : [at, span.to];
+
   return `Comment on ${side} lines ${from}–${to}`;
 }
 

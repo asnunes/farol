@@ -1,6 +1,10 @@
 import { TriangleAlert } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import type { Unreadable as UnreadableView } from "@/api";
 
 /** Comment files the store could not read.
@@ -25,7 +29,9 @@ export function Unreadable({ broken }: UnreadableProps) {
           <div key={one.file} className="mb-2 last:mb-0">
             <div className="font-sans">{headline(one)}</div>
             <div className="font-sans opacity-80">{one.why}</div>
-            <div className="font-mono text-[0.6875rem] opacity-70">{one.file}</div>
+            <div className="font-mono text-[0.6875rem] opacity-70">
+              {one.file}
+            </div>
           </div>
         ))}
       </TooltipContent>
@@ -35,7 +41,10 @@ export function Unreadable({ broken }: UnreadableProps) {
 
 /** What the reviewer knows it by: the file it was about, or their own words. */
 function headline(one: UnreadableView): string {
-  return one.about ?? (one.excerpt === null ? "an empty comment" : `"${one.excerpt}"`);
+  return (
+    one.about ??
+    (one.excerpt === null ? "an empty comment" : `"${one.excerpt}"`)
+  );
 }
 
 type UnreadableProps = { broken: UnreadableView[] };

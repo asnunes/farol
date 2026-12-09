@@ -40,10 +40,12 @@ export function Gap({ gap, onOpen, children }: GapProps) {
   // not evidence of that commit; the changed gap bounds are.
   useLayoutEffect(() => {
     const saved = anchor.current;
+
     if (!saved || (saved.from === gap.from && saved.to === gap.to)) return;
     anchor.current = null;
     if (!band.current || saved.pane.scrollTop !== saved.scrollTop) return;
-    saved.pane.scrollTop += band.current.getBoundingClientRect().top - saved.top;
+    saved.pane.scrollTop +=
+      band.current.getBoundingClientRect().top - saved.top;
   }, [gap.from, gap.to]);
 
   /** Open, and keep the band under the cursor where it was.
@@ -56,27 +58,42 @@ export function Gap({ gap, onOpen, children }: GapProps) {
    * press ended the reading rather than continuing it. */
   async function pull(range: Range) {
     const pane = band.current?.closest<HTMLElement>(".pane");
-    anchor.current = pane && band.current ? { pane, scrollTop: pane.scrollTop, top: band.current.getBoundingClientRect().top, from: gap.from, to: gap.to } : null;
+
+    anchor.current =
+      pane && band.current
+        ? {
+            pane,
+            scrollTop: pane.scrollTop,
+            top: band.current.getBoundingClientRect().top,
+            from: gap.from,
+            to: gap.to,
+          }
+        : null;
     setError(null);
     try {
       await onOpen(range);
     } catch (e) {
       anchor.current = null;
       setError(said(e));
+
       return;
     }
-
   }
 
   return (
     <div
       ref={band}
-      data-new-from={gap.from} data-new-to={gap.to}
-      data-old-from={gap.from + gap.shift} data-old-to={gap.to + gap.shift}
+      data-new-from={gap.from}
+      data-new-to={gap.to}
+      data-old-from={gap.from + gap.shift}
+      data-old-to={gap.to + gap.shift}
       className="gap flex items-center gap-1 bg-sunken px-3 py-1 text-xs text-ink-muted"
     >
       {fitsInOneStep(gap) ? (
-        <Pull label={`Open the ${gap.to - gap.from + 1} lines hidden here`} onPull={() => pull(whole)}>
+        <Pull
+          label={`Open the ${gap.to - gap.from + 1} lines hidden here`}
+          onPull={() => pull(whole)}
+        >
           <UnfoldVertical className="size-3.5" aria-hidden="true" />
         </Pull>
       ) : (
@@ -110,11 +127,13 @@ export function Gap({ gap, onOpen, children }: GapProps) {
  * jumps, not which end of the jump a press takes. */
 function up(gap: Stretch): string {
   const { from, to } = fromBelow(gap);
+
   return `Open lines ${from}–${to}, up from the hunk below`;
 }
 
 function down(gap: Stretch): string {
   const { from, to } = fromAbove(gap);
+
   return `Open lines ${from}–${to}, down from the hunk above`;
 }
 
@@ -141,6 +160,16 @@ type GapProps = {
   children?: React.ReactNode;
 };
 
-type PullProps = { label: string; onPull: () => void; children: React.ReactNode };
+type PullProps = {
+  label: string;
+  onPull: () => void;
+  children: React.ReactNode;
+};
 
-type GapAnchor = { pane: HTMLElement; scrollTop: number; top: number; from: number; to: number };
+type GapAnchor = {
+  pane: HTMLElement;
+  scrollTop: number;
+  top: number;
+  from: number;
+  to: number;
+};

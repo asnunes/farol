@@ -17,9 +17,15 @@ import type { CommentView } from "@/api";
 export function Comment({ comment, actions }: CommentProps) {
   const remote = actions.pendingOf(comment.id);
   const sending = actions.isSending(comment.id);
+
   // Once there is a pending comment, Edit and Regenerate are how it changes;
   // offering every turn as a replacement too would be a third way.
-  const offerUse = actions.pendingOffered && !sending && !comment.waiting && comment.pending === null;
+  const offerUse =
+    actions.pendingOffered &&
+    !sending &&
+    !comment.waiting &&
+    comment.pending === null;
+
   const minimized = actions.isMinimized(comment.id);
   const onCode = comment.about.kind === "lines";
 
@@ -42,7 +48,14 @@ export function Comment({ comment, actions }: CommentProps) {
         offerUse={offerUse}
       />
       {!minimized && (
-        <Conversation comment={comment} actions={actions} remote={remote} sending={sending} offerUse={offerUse} under={onCode} />
+        <Conversation
+          comment={comment}
+          actions={actions}
+          remote={remote}
+          sending={sending}
+          offerUse={offerUse}
+          under={onCode}
+        />
       )}
     </div>
   );

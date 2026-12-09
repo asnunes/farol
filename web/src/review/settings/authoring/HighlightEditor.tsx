@@ -16,6 +16,7 @@ export function HighlightEditor({
   const usedBy = lenses.filter((lens) =>
     lens.highlights.some((selection) => selection.highlightId === highlight.id),
   );
+
   return (
     <div className="highlight-editor min-w-0">
       <code className="mb-5 block text-xs text-ink-muted">{idLabel}</code>

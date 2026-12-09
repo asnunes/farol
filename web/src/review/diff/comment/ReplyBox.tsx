@@ -20,6 +20,7 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
   async function save(andSend: boolean, ...to: [Recipient?]) {
     if (!text.trim() || saving) return;
     const send = andSend && (agent !== null || to.length > 0);
+
     await onReply(text, send, ...to);
   }
 
@@ -31,7 +32,9 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
         className="resize-y border-rule-strong bg-surface font-sans text-sm text-ink"
         rows={2}
         placeholder={
-          agent ? "⌘↵ to reply and send, ⇧⌘↵ to only reply, esc to close." : "⌘↵ to reply, esc to close."
+          agent
+            ? "⌘↵ to reply and send, ⇧⌘↵ to only reply, esc to close."
+            : "⌘↵ to reply, esc to close."
         }
         value={text}
         disabled={saving}
@@ -49,7 +52,6 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
         }}
       />
       <div className="flex gap-2">
-
         <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
@@ -60,7 +62,12 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
         >
           Reply
         </LoadingButton>
-        <Button size="xs" variant="ghost" className="text-ink-muted" onClick={onCancel}>
+        <Button
+          size="xs"
+          variant="ghost"
+          className="text-ink-muted"
+          onClick={onCancel}
+        >
           Cancel
         </Button>
         <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
@@ -92,6 +99,10 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
 type ReplyBoxProps = {
   active: ReplyAction | null;
   agent: string | null;
-  onReply: (body: string, andSend: boolean, recipient?: Recipient) => Promise<void>;
+  onReply: (
+    body: string,
+    andSend: boolean,
+    recipient?: Recipient,
+  ) => Promise<void>;
   onCancel: () => void;
 };

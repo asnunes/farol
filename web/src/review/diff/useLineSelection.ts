@@ -44,10 +44,13 @@ export function useLineSelection(): LineSelection {
       if (!dragging.current) return;
       dragging.current = false;
       const live = held.current;
+
       hold(null);
       if (live) setComposing(ordered(live));
     };
+
     window.addEventListener("mouseup", done);
+
     return () => window.removeEventListener("mouseup", done);
   }, [hold]);
 
@@ -66,6 +69,7 @@ export function useLineSelection(): LineSelection {
       // line the other side alone has is not. Reached over, it is passed by
       // rather than converted into a number on a side nobody was pointing at.
       const at = numberOn(line, held.current.side);
+
       if (at === null) return;
       // A fresh object every time: mutating the one in the ref would leave
       // React with the same identity and nothing would redraw.
@@ -78,8 +82,10 @@ export function useLineSelection(): LineSelection {
     (at: Anchor) => {
       if (!picking) return false;
       const line = numberOn(at[picking.side], picking.side);
+
       if (line === null) return false;
       const span = ordered(picking);
+
       return span.from <= line && line <= span.to;
     },
     [picking],
@@ -102,6 +108,7 @@ export function useLineSelection(): LineSelection {
     open: useCallback(
       (side: Side, line: number) => {
         const live = held.current;
+
         hold(null);
         // The span reached from this very `+` is what opens. Anything else —
         // a drag that has already handed its span over, a `+` further down the
@@ -115,7 +122,10 @@ export function useLineSelection(): LineSelection {
       [hold],
     ),
     // Each opening has its own span object, even when the reader picks the same lines again.
-    close: useCallback(() => setComposing(current => current === composing ? null : current), [composing]),
+    close: useCallback(
+      () => setComposing((current) => (current === composing ? null : current)),
+      [composing],
+    ),
   };
 }
 

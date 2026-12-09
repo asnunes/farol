@@ -17,7 +17,9 @@ export function LensCatalogRow({
             ?.title ?? selection.highlightId,
       )
       .join(", ") || "—";
+
   const changed = JSON.stringify(lens) !== JSON.stringify(saved);
+
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-4 py-3.5 sm:grid-cols-[minmax(0,1fr)_140px_112px_52px]">
       <div className="min-w-0">

@@ -27,15 +27,14 @@ const ON_THE_PLUS: [string, string][] = [
   ["Enter", "start a thread, over every line reached"],
 ];
 
-export function HelpDialog({
-  open,
-  onOpenChange,
-}: HelpDialogProps) {
+export function HelpDialog({ open, onOpenChange }: HelpDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="help-card border-rule bg-surface sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-sans text-base text-ink">Keys</DialogTitle>
+          <DialogTitle className="font-sans text-base text-ink">
+            Keys
+          </DialogTitle>
         </DialogHeader>
         <Keys of={KEYS} />
         <h3 className="font-sans text-xs font-medium tracking-wide text-ink-muted uppercase">
@@ -56,7 +55,10 @@ function Keys({ of }: KeysProps) {
           <dt className="text-ink">
             <KbdGroup>
               {key.split(" / ").map((one) => (
-                <Kbd key={one} className="border-rule-strong bg-sunken text-ink-soft">
+                <Kbd
+                  key={one}
+                  className="border-rule-strong bg-sunken text-ink-soft"
+                >
                   {one}
                 </Kbd>
               ))}

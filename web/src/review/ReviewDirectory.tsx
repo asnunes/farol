@@ -1,17 +1,30 @@
 import App from "../App";
-import { DirectoryContext, useReviewDirectory } from "@/hooks/useReviewDirectory";
+import {
+  DirectoryContext,
+  useReviewDirectory,
+} from "@/hooks/useReviewDirectory";
 import { ReviewManager } from "./ReviewManager";
 
 export function ReviewDirectory() {
-  const { rows, error, closed, current, close, isReview } = useReviewDirectory();
+  const { rows, error, closed, current, close, isReview } =
+    useReviewDirectory();
+
   if (current?.available && !closed) {
     return (
       <DirectoryContext.Provider value={rows ?? []}>
-        {error && <p role="status" className="fixed top-2 left-1/2 z-50 -translate-x-1/2 rounded border border-rule bg-surface px-3 py-2 text-sm text-ink shadow">{error}</p>}
+        {error && (
+          <p
+            role="status"
+            className="fixed top-2 left-1/2 z-50 -translate-x-1/2 rounded border border-rule bg-surface px-3 py-2 text-sm text-ink shadow"
+          >
+            {error}
+          </p>
+        )}
         <App />
       </DirectoryContext.Provider>
     );
   }
+
   return (
     <main className="min-h-dvh bg-ground p-6 text-ink md:px-12">
       <div className="mx-auto max-w-3xl">

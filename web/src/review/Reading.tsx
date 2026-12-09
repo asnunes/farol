@@ -35,18 +35,23 @@ export function Reading({
 }: ReadingProps) {
   const pane = useRef<HTMLElement>(null);
   const sourceLink = useRef<HTMLElement | null>(null);
+
   const openFile = (
     path: string,
     origin: HTMLElement,
     citation?: CitationView,
   ) => {
     const file = readingOrder(review).find((f) => f.path === path);
+
     if (!file) return;
     sourceLink.current = origin;
+
     const el = pane.current?.querySelector<HTMLElement>(
       '.filesection[data-path="' + CSS.escape(path) + '"]',
     );
+
     const group = el?.closest("details");
+
     if (group) group.open = true;
     files.set(file, true);
     requestAnimationFrame(() => {
@@ -54,16 +59,21 @@ export function Reading({
       if (citation) scrollToLine(path, citation.side, citation.from);
     });
   };
+
   const drifted = byBlock(review, comments.drifted);
 
   // A citation in a lens: open its file, bring it up, and land on the line.
   const cite = (citation: CitationView) => {
     const file = readingOrder(review).find((f) => f.path === citation.path);
+
     if (!file) return;
+
     const section = pane.current?.querySelector<HTMLElement>(
       '.filesection[data-path="' + CSS.escape(file.path) + '"]',
     );
+
     const disclosure = section?.closest("details");
+
     if (disclosure) disclosure.open = true;
     files.set(file, true);
     scrollToFile(file.path);
@@ -177,7 +187,9 @@ function unplaced(review: ReviewView, threads: CommentView[]): CommentView[] {
       ...b.files.flatMap((f) => f.lenses.map((l) => l.key)),
     ]),
   ]);
+
   const blocks = new Set(review.blocks.map((b) => b.slug));
+
   return threads.filter(
     (t) =>
       (t.about.kind === "lens" && !lenses.has(t.about.key)) ||
@@ -190,15 +202,18 @@ function unplaced(review: ReviewView, threads: CommentView[]): CommentView[] {
 function byBlock(review: ReviewView, threads: CommentView[]): Placement {
   const lastOf = new Map<string, CommentView[]>();
   const homeless: CommentView[] = [];
+
   for (const thread of threads) {
     const home = blockOf(review, linesOf(thread)?.path ?? "")?.block;
     const last = home?.files[home.files.length - 1]?.path;
+
     if (!last) {
       homeless.push(thread);
       continue;
     }
     lastOf.set(last, [...(lastOf.get(last) ?? []), thread]);
   }
+
   return { lastOf, homeless };
 }
 

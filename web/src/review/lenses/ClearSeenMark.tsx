@@ -2,6 +2,7 @@ import type { LensView } from "@/api";
 
 export function ClearSeenMark({ lens, onSeen, className }: ClearSeenMarkProps) {
   if (!lens.canRemoveSeenMark || lens.seen) return null;
+
   return (
     <button className={className} onClick={() => onSeen(lens, false)}>
       Clear previous seen mark

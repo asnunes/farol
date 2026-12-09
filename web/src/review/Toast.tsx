@@ -13,6 +13,7 @@ const SHOWN_FOR = 4000;
 export function Toast({ what, onGone }: ToastProps) {
   useEffect(() => {
     const going = window.setTimeout(onGone, SHOWN_FOR);
+
     return () => window.clearTimeout(going);
   }, [what, onGone]);
 
@@ -22,7 +23,9 @@ export function Toast({ what, onGone }: ToastProps) {
       className="toast fixed right-4 bottom-24 left-4 z-50 flex w-auto max-w-[34rem] items-center gap-3 border-rule bg-surface shadow-lg sm:left-auto"
     >
       <CircleCheck className="text-add-ink" />
-      <AlertDescription className="font-sans text-sm text-ink">{what}</AlertDescription>
+      <AlertDescription className="font-sans text-sm text-ink">
+        {what}
+      </AlertDescription>
     </Alert>
   );
 }

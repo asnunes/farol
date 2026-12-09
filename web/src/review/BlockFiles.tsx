@@ -1,7 +1,11 @@
 import { Fragment, type MouseEvent, type RefObject } from "react";
 import { CornerUpLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { FilesDisclosure } from "./FilesDisclosure";
 import { FileSection } from "./FileSection";
 import { DriftedThreads } from "./DriftedThreads";
@@ -25,10 +29,13 @@ export function BlockFiles({
 }: BlockFilesProps) {
   function backToBehavior(event: MouseEvent<HTMLButtonElement>) {
     const disclosure = event.currentTarget.closest("details");
+
     if (disclosure) disclosure.open = false;
+
     const key =
       sourceLink.current?.closest<HTMLElement>("[data-lens-key]")?.dataset
         .lensKey ?? block.lenses[0]?.key;
+
     if (key) scrollToLens(key);
   }
 

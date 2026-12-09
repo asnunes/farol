@@ -1,6 +1,14 @@
 import type { DiffActions } from "@/hooks/useComments";
 import type { LineSelection } from "./useLineSelection";
-import { linesOf, type CommentView, type DiffLine, type FileView, type Hunk, type Side, type LineNoteView } from "@/api";
+import {
+  linesOf,
+  type CommentView,
+  type DiffLine,
+  type FileView,
+  type Hunk,
+  type Side,
+  type LineNoteView,
+} from "@/api";
 
 /** The comment layer over one file's diff: what is already written, what can be
  * done to it, and which lines the reader is choosing right now.
@@ -38,6 +46,7 @@ export function sidesOf(line: DiffLine): Anchor {
  * at all. The single place the two numbers on a line are told apart. */
 export function numberOn(line: DiffLine | null, side: Side): number | null {
   if (line === null) return null;
+
   return side === "old" ? line.oldNumber : line.newNumber;
 }
 
@@ -64,7 +73,10 @@ export type Reach = { from: number; to: number };
  * line numbers to find them. */
 export function notedBy(file: FileView, line: DiffLine): boolean {
   return file.lineNotes.some(
-    (n) => line.newNumber !== null && n.from <= line.newNumber && line.newNumber <= n.to,
+    (n) =>
+      line.newNumber !== null &&
+      n.from <= line.newNumber &&
+      line.newNumber <= n.to,
   );
 }
 
@@ -73,7 +85,9 @@ export function notedBy(file: FileView, line: DiffLine): boolean {
  * A note is anchored to the last line of its span, which is where the reader
  * has finished reading the thing it is about. */
 export function notesAt(file: FileView, line: DiffLine): LineNoteView[] {
-  return file.lineNotes.filter((n) => line.newNumber !== null && n.to === line.newNumber);
+  return file.lineNotes.filter(
+    (n) => line.newNumber !== null && n.to === line.newNumber,
+  );
 }
 
 /** Whether a comment covers this row. The reviewer's writing gets the same
@@ -84,8 +98,10 @@ export function notesAt(file: FileView, line: DiffLine): LineNoteView[] {
 export function commentedBy(comments: CommentView[], at: Anchor): boolean {
   return comments.some((thread) => {
     const c = linesOf(thread);
+
     if (!c) return false;
     const line = numberOn(at[c.side], c.side);
+
     return line !== null && c.from <= line && line <= c.to;
   });
 }
@@ -97,7 +113,7 @@ export function commentedBy(comments: CommentView[], at: Anchor): boolean {
 export function commentsAt(comments: CommentView[], at: Anchor): CommentView[] {
   return comments.filter((thread) => {
     const c = linesOf(thread);
+
     return c !== null && numberOn(at[c.side], c.side) === c.to;
   });
 }
-

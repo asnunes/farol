@@ -26,6 +26,7 @@ export function useResumeAt(path: string | null, first: boolean) {
 
   useEffect(() => {
     window.addEventListener("pagehide", saveReadingPosition);
+
     return () => window.removeEventListener("pagehide", saveReadingPosition);
   }, []);
 
@@ -36,29 +37,45 @@ export function useResumeAt(path: string | null, first: boolean) {
     // lenses are: landing on the first file would scroll straight past them.
     const saved = readingPosition();
     const offset = saved?.path === path ? saved.offset : undefined;
+
     if (first && offset === undefined) return;
 
     // Straight away, not on the next frame: this is what claims the settling
     // window, and until it is claimed the scroll-derived current file is free
     // to name whatever happens to be at the top of an unscrolled pane.
-    if (lensKeyOf(path)) { scrollToLens(lensKeyOf(path)!); return; }
+    if (lensKeyOf(path)) {
+      scrollToLens(lensKeyOf(path)!);
+
+      return;
+    }
     if (offset === undefined) scrollToFile(path);
 
     let frames = 0;
-    let wasAt = document.querySelector<HTMLElement>(`.pane .filesection[data-path="${CSS.escape(path)}"]`)?.offsetTop ?? -1;
+    let wasAt =
+      document.querySelector<HTMLElement>(
+        `.pane .filesection[data-path="${CSS.escape(path)}"]`,
+      )?.offsetTop ?? -1;
 
     const aim = () => {
       if (taken.current || frames++ > HOLD_FOR) return;
 
-      const target = document.querySelector<HTMLElement>(`.pane .filesection[data-path="${CSS.escape(path)}"]`);
+      const target = document.querySelector<HTMLElement>(
+        `.pane .filesection[data-path="${CSS.escape(path)}"]`,
+      );
+
       if (target) {
         // Where the file sits in the page, not where it sits on the screen: the
         // screen position is what is being corrected, so it cannot be what is
         // measured. It moves whenever anything above it grows or folds away.
         const at = target.offsetTop;
         const pane = target.closest<HTMLElement>(".pane");
+
         if (offset !== undefined && pane) {
-          const delta = target.getBoundingClientRect().top - pane.getBoundingClientRect().top + offset;
+          const delta =
+            target.getBoundingClientRect().top -
+            pane.getBoundingClientRect().top +
+            offset;
+
           if (Math.abs(delta) > 1) pane.scrollTop += delta;
         } else if (at !== wasAt) {
           wasAt = at;
@@ -73,12 +90,15 @@ export function useResumeAt(path: string | null, first: boolean) {
     const handOver = () => {
       taken.current = true;
     };
+
     const listening = { passive: true, once: true } as const;
+
     window.addEventListener("wheel", handOver, listening);
     window.addEventListener("touchstart", handOver, listening);
     window.addEventListener("keydown", handOver, { once: true });
 
     requestAnimationFrame(aim);
+
     return () => {
       window.removeEventListener("wheel", handOver);
       window.removeEventListener("touchstart", handOver);

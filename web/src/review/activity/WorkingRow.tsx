@@ -12,7 +12,12 @@ export function WorkingRow({ item, onJump }: WorkingRowProps) {
           <WaitingIcon waiting={item.waiting} className="size-3" />
         </span>
       }
-      line={<>{item.line} <HarnessMark harness={item.waiting.on} className="text-current" /></>}
+      line={
+        <>
+          {item.line}{" "}
+          <HarnessMark harness={item.waiting.on} className="text-current" />
+        </>
+      }
       thread={item.thread}
       when={`since ${ago(item.since).replace(" ago", "")}`}
       excerpt={item.excerpt}

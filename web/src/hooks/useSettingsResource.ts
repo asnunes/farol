@@ -1,11 +1,21 @@
-import { useMutation, useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryKey,
+} from "@tanstack/react-query";
 import type { BatchResult } from "@/api";
 import { said } from "@/lib/utils";
 
 /** Settings writes return the whole resource, including defaults resolved by the server. */
-export function useSettingsResource<T>(queryKey: QueryKey, read: () => Promise<T>, enabled: boolean) {
+export function useSettingsResource<T>(
+  queryKey: QueryKey,
+  read: () => Promise<T>,
+  enabled: boolean,
+) {
   const client = useQueryClient();
   const query = useQuery({ queryKey, queryFn: read, staleTime: 0, enabled });
+
   const mutation = useMutation({
     mutationFn: (write: () => Promise<BatchResult<T>>) => write(),
     onSuccess: async ({ resource }) => {
@@ -17,7 +27,11 @@ export function useSettingsResource<T>(queryKey: QueryKey, read: () => Promise<T
 
   async function save(write: () => Promise<T>) {
     try {
-      await mutation.mutateAsync(async () => ({ resource: await write(), errors: {} }));
+      await mutation.mutateAsync(async () => ({
+        resource: await write(),
+        errors: {},
+      }));
+
       return null;
     } catch (e) {
       return said(e);
@@ -28,5 +42,11 @@ export function useSettingsResource<T>(queryKey: QueryKey, read: () => Promise<T
     return (await mutation.mutateAsync(write)).errors;
   }
 
-  return { data: query.data, error: (mutation.error ?? query.error)?.message, saving: mutation.isPending, save, saveBatch };
+  return {
+    data: query.data,
+    error: (mutation.error ?? query.error)?.message,
+    saving: mutation.isPending,
+    save,
+    saveBatch,
+  };
 }

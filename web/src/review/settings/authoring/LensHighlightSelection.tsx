@@ -17,7 +17,9 @@ export function LensHighlightSelection({
   const selection = lens.highlights.find(
     (item) => item.highlightId === highlight.id,
   );
+
   const labelId = `highlight-name-${highlight.id}`;
+
   function selectHighlight(selected: boolean) {
     onChange({
       ...lens,
@@ -29,6 +31,7 @@ export function LensHighlightSelection({
         : lens.highlights.filter((item) => item.highlightId !== highlight.id),
     });
   }
+
   return (
     <section className="py-3.5">
       <div className="flex items-center gap-2.5">

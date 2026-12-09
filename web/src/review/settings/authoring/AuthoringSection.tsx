@@ -16,10 +16,12 @@ export function AuthoringSection({ authoring }: AuthoringSectionProps) {
   const lens = configuration.lenses.find((l) => l.id === selectedId);
   const highlight = configuration.highlights.find((h) => h.id === selectedId);
   const editing = id !== null && (tab === "lenses" ? !!lens : !!highlight);
+
   function navigate(next: typeof tab, nextId: string | null = null) {
     setTab(next);
     setId(nextId);
   }
+
   if (authoring.loading)
     return (
       <p className="text-sm text-ink-muted">Loading authoring configuration…</p>
@@ -30,6 +32,7 @@ export function AuthoringSection({ authoring }: AuthoringSectionProps) {
         {authoring.error}
       </p>
     );
+
   return (
     <div className="authoring-section">
       <p className="mb-6 text-sm text-ink-muted">
@@ -153,6 +156,7 @@ export function AuthoringSection({ authoring }: AuthoringSectionProps) {
 }
 
 type AuthoringSectionProps = { authoring: Authoring };
+
 const TABS = [
   { value: "lenses", title: "Lenses", Icon: ScanSearch },
   { value: "highlights", title: "Highlights", Icon: Highlighter },

@@ -12,7 +12,11 @@ import { useSyncExternalStore } from "react";
  * a narrow screen, and no stylesheet can tell that two cells hold the same
  * line. */
 export function useNarrow(): boolean {
-  return useSyncExternalStore(watch, () => query()?.matches ?? false, () => false);
+  return useSyncExternalStore(
+    watch,
+    () => query()?.matches ?? false,
+    () => false,
+  );
 }
 
 const NARROW = "not all and (min-width: 48rem)";
@@ -28,6 +32,8 @@ function query(): MediaQueryList | null {
 
 function watch(onChange: () => void): () => void {
   const media = query();
+
   media?.addEventListener("change", onChange);
+
   return () => media?.removeEventListener("change", onChange);
 }

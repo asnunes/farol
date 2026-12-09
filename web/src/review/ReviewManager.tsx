@@ -8,10 +8,14 @@ export function ReviewManager({ rows, close }: ReviewManagerProps) {
   useTheme();
   const guard = useRef(() => true);
   const settings = useSettingsRoute(useCallback(() => guard.current(), []));
+
   return (
     <>
       {rows.map((row) => (
-        <article key={row.id} className="flex items-center justify-between gap-4 border-b border-rule py-4">
+        <article
+          key={row.id}
+          className="flex items-center justify-between gap-4 border-b border-rule py-4"
+        >
           <div className="min-w-0">
             <a className="font-semibold underline" href={reviewPath(row)}>
               {row.repo} / {row.alias}
@@ -20,18 +24,29 @@ export function ReviewManager({ rows, close }: ReviewManagerProps) {
               {row.branch} → {row.base}
               {!row.available && " · Unavailable"}
             </p>
-            <p className="break-all font-mono text-xs text-ink-muted">{row.root}</p>
-            <a className="text-xs underline" href={`/r/${row.repo}/w/${row.key}`}>
+            <p className="break-all font-mono text-xs text-ink-muted">
+              {row.root}
+            </p>
+            <a
+              className="text-xs underline"
+              href={`/r/${row.repo}/w/${row.key}`}
+            >
               Worktree link
             </a>
           </div>
-          <button className="shrink-0 rounded border border-rule p-2" onClick={() => close(row)}>
+          <button
+            className="shrink-0 rounded border border-rule p-2"
+            onClick={() => close(row)}
+          >
             End review
           </button>
         </article>
       ))}
       {rows.length === 0 && <p>No open reviews.</p>}
-      <button className="my-4 underline" onClick={() => settings.open("general")}>
+      <button
+        className="my-4 underline"
+        onClick={() => settings.open("general")}
+      >
         Settings
       </button>
       {settings.section && (
@@ -46,4 +61,7 @@ export function ReviewManager({ rows, close }: ReviewManagerProps) {
   );
 }
 
-type ReviewManagerProps = { rows: ReviewInfo[]; close: (row: ReviewInfo) => void };
+type ReviewManagerProps = {
+  rows: ReviewInfo[];
+  close: (row: ReviewInfo) => void;
+};

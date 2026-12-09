@@ -1,6 +1,14 @@
 import { vi } from "vitest";
 import type { CommentActions } from "@/hooks/useComments";
-import type { BlockView, CommentView, FileView, LensView, LinesAbout, PullRequestView, ReviewView } from "@/api";
+import type {
+  BlockView,
+  CommentView,
+  FileView,
+  LensView,
+  LinesAbout,
+  PullRequestView,
+  ReviewView,
+} from "@/api";
 
 /** Comment actions that record the call and do nothing else, for the tests
  * about what reaches the screen rather than what reaches the server. */
@@ -14,7 +22,9 @@ export function noComments(): CommentActions {
     add: vi.fn().mockResolvedValue(true),
     close: vi.fn().mockResolvedValue(undefined),
     agent: null,
-    pendingAgent: null, draftAgent: null, recipients:[],
+    pendingAgent: null,
+    draftAgent: null,
+    recipients: [],
     send: vi.fn().mockResolvedValue(true),
     addAndSend: vi.fn().mockResolvedValue(undefined),
     reply: vi.fn().mockResolvedValue(true),
@@ -39,11 +49,15 @@ export function noComments(): CommentActions {
 }
 
 /** A thread on lines, with the span given flat the way tests think of it. */
-export function comment(over: Partial<CommentView> & Partial<Omit<LinesAbout, "kind">> = {}): CommentView {
+export function comment(
+  over: Partial<CommentView> & Partial<Omit<LinesAbout, "kind">> = {},
+): CommentView {
   const { path = "src/a.rs", side = "new", from = 1, to = 1, ...rest } = over;
   const lines = from === to ? `${from}` : `${from}-${to}`;
+
   return {
-    id: "18cb-3731", revision: "v1",
+    id: "18cb-3731",
+    revision: "v1",
     about: { kind: "lines", path, side, from, to },
     at: `${path}:${lines}${side === "old" ? " (old)" : ""}`,
     body: "Why this order?",
@@ -84,8 +98,15 @@ export function file(over: Partial<FileView> = {}): FileView {
  * counts default to the files it renders, which is what they are whenever a
  * file belongs to one block only; a test about a block that renders nothing
  * passes its own. */
-export function block(slug: string, files: Array<string | FileView> = [], over: Partial<BlockView> = {}): BlockView {
-  const rendered = files.map((f) => (typeof f === "string" ? file({ path: f }) : f));
+export function block(
+  slug: string,
+  files: Array<string | FileView> = [],
+  over: Partial<BlockView> = {},
+): BlockView {
+  const rendered = files.map((f) =>
+    typeof f === "string" ? file({ path: f }) : f,
+  );
+
   return {
     slug,
     title: slug,
@@ -100,21 +121,33 @@ export function block(slug: string, files: Array<string | FileView> = [], over: 
 
 /** A review of these blocks, with the counts and the first unread worked out
  * from them the way the server does. */
-export function review(blocks: BlockView[], over: Partial<ReviewView> = {}): ReviewView {
+export function review(
+  blocks: BlockView[],
+  over: Partial<ReviewView> = {},
+): ReviewView {
   const files = blocks.flatMap((b) => b.files);
+
   return {
     branch: "feature/x",
     importedDefinitions: false,
     base: "main",
     baseSha: "abc0000",
     headSha: "abc1234",
-    generatedAt: "abc1234", progressRevision: "initial",
+    generatedAt: "abc1234",
+    progressRevision: "initial",
     commitsBehind: 0,
     blocks,
     unmapped: [],
     totalFiles: files.length,
     viewedFiles: files.filter((f) => f.viewed).length,
-    readingOrder: [...(over.lenses ?? []).map(l => `lens:${l.key}`), ...blocks.flatMap(b => b.lenses.length ? b.lenses.map(l => `lens:${l.key}`) : b.files.map(f => f.path))],
+    readingOrder: [
+      ...(over.lenses ?? []).map((l) => `lens:${l.key}`),
+      ...blocks.flatMap((b) =>
+        b.lenses.length
+          ? b.lenses.map((l) => `lens:${l.key}`)
+          : b.files.map((f) => f.path),
+      ),
+    ],
     firstUnread: files.find((f) => !f.viewed)?.path ?? null,
     lenses: [],
     ...over,
@@ -125,11 +158,15 @@ export function review(blocks: BlockView[], over: Partial<ReviewView> = {}): Rev
  * target and the key the server would send with it. */
 export function lens(over: Partial<LensView> = {}): LensView {
   const id = over.id ?? "overview";
+
   return {
     id,
     key: `pr:${id}`,
     contentVersion: "displayed-answer",
-    canMarkSeen: true, canRemoveSeenMark: false, representedPaths: [], references: [],
+    canMarkSeen: true,
+    canRemoveSeenMark: false,
+    representedPaths: [],
+    references: [],
     title: id,
     state: "written",
     text: "x",
@@ -153,7 +190,12 @@ export function pull(over: Partial<PullRequestView> = {}): PullRequestView {
     openAt: null,
     login: "gh auth login --hostname github.com",
     numbers: [],
-    mode: { mode: "self", reason: "no pull request to tell", allowsPending: false, revision: null },
+    mode: {
+      mode: "self",
+      reason: "no pull request to tell",
+      allowsPending: false,
+      revision: null,
+    },
     pendingOffered: false,
     readsSynced: null,
     pending: {},

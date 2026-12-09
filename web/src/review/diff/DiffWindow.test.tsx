@@ -57,7 +57,9 @@ it("releases distant code and keeps its measured height for the return trip", ()
       <p>Visible code</p>
     </DiffWindow>,
   );
+
   const box = container.querySelector(".diff-window")!;
+
   vi.spyOn(box, "getBoundingClientRect").mockReturnValue({
     height: 1730,
   } as DOMRect);
@@ -80,7 +82,9 @@ it("keeps a focused control mounted when scrolling it out of the window", () => 
       <button>Outside</button>
     </>,
   );
+
   const box = container.querySelector(".diff-window")!;
+
   near(box, true);
   act(() => screen.getByText("Comment on line").focus());
   near(box, false);
@@ -100,11 +104,15 @@ it("suspends ordinary windows in a hidden tab while preserving an editing window
       </DiffWindow>
     </>,
   );
+
   const box = container.querySelector(".diff-window")!;
+
   near(box, true);
+
   const state = vi
     .spyOn(document, "visibilityState", "get")
     .mockReturnValue("hidden");
+
   fireEvent(document, new Event("visibilitychange"));
   expect(screen.queryByText("Idle code")).toBeNull();
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
@@ -125,6 +133,7 @@ it("shares the observer and releases every observed element when the review clos
       ))}
     </main>,
   );
+
   expect(observers).toBe(1);
   expect(callbacks.size).toBe(30);
   unmount();
@@ -132,19 +141,25 @@ it("shares the observer and releases every observed element when the review clos
   expect(disconnect).toHaveBeenCalledTimes(1);
 });
 
-
 it("does not turn a rounded width measurement into horizontal overflow", () => {
   const { container } = render(
     <div className="diff">
-      <DiffWindow rows={3} layout="unified"><p>Short code</p></DiffWindow>
+      <DiffWindow rows={3} layout="unified">
+        <p>Short code</p>
+      </DiffWindow>
     </div>,
   );
+
   const box = container.querySelector<HTMLElement>(".diff-window")!;
   const pane = container.querySelector(".diff")!;
+
   vi.spyOn(pane, "clientWidth", "get").mockReturnValue(701);
   vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockReturnValue(701);
   vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(701);
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ width: 700.625, height: 60 } as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({
+    width: 700.625,
+    height: 60,
+  } as DOMRect);
 
   near(box, true);
   expect(box.style.minWidth).toBe("");
@@ -157,17 +172,32 @@ it("does not turn a rounded width measurement into horizontal overflow", () => {
 it("remeasures visible code after the panel shrinks while retaining offscreen overflow", () => {
   let available = 1000;
   let content = 1000;
+
   const { container } = render(
     <div className="diff">
-      <DiffWindow rows={3} layout="unified"><p>Code</p></DiffWindow>
+      <DiffWindow rows={3} layout="unified">
+        <p>Code</p>
+      </DiffWindow>
     </div>,
   );
+
   const box = container.querySelector<HTMLElement>(".diff-window")!;
   const pane = container.querySelector(".diff")!;
+
   vi.spyOn(pane, "clientWidth", "get").mockImplementation(() => available);
-  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(() => content);
-  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() => Math.max(content, parseFloat(box.style.minWidth) || 0));
-  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(() => ({width: Math.max(content, parseFloat(box.style.minWidth) || 0), height: 60}) as DOMRect);
+  vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(
+    () => content,
+  );
+  vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockImplementation(() =>
+    Math.max(content, parseFloat(box.style.minWidth) || 0),
+  );
+  vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+    () =>
+      ({
+        width: Math.max(content, parseFloat(box.style.minWidth) || 0),
+        height: 60,
+      }) as DOMRect,
+  );
 
   near(box, true);
   available = 600;

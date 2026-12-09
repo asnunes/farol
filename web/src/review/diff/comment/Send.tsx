@@ -25,6 +25,7 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
 
   async function press(...to: [Recipient?]) {
     const took = await actions.send(comment.id, ...to);
+
     if (!took) return;
     setSent(labelFor(to[0], agent));
     window.clearTimeout(clearing.current);
@@ -48,12 +49,20 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
             <Check className="size-3.5 text-add-ink" aria-hidden="true" />
           ) : (
             <>
-              Send to <span aria-hidden="true"><HarnessMark harness={agent} className="text-current" /></span> {agent}
+              Send to{" "}
+              <span aria-hidden="true">
+                <HarnessMark harness={agent} className="text-current" />
+              </span>{" "}
+              {agent}
             </>
           )}
         </LoadingButton>
       )}
-      {!agent && pending && <span role="status" className="text-xs text-comment-ink">Sending…</span>}
+      {!agent && pending && (
+        <span role="status" className="text-xs text-comment-ink">
+          Sending…
+        </span>
+      )}
       <RecipientMenu
         label="Send"
         disabled={pending || !!sent}

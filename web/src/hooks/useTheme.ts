@@ -28,11 +28,16 @@ const KEY = "farol:theme";
 function remembered(): Theme {
   try {
     const kept = localStorage.getItem(KEY);
+
     if (kept === "light" || kept === "dark") return kept;
   } catch {
     // Same as above: fall through to what the system says.
   }
+
   // jsdom has no matchMedia, and neither does a browser old enough to lack it.
-  const dark = typeof matchMedia === "function" && matchMedia("(prefers-color-scheme: dark)").matches;
+  const dark =
+    typeof matchMedia === "function" &&
+    matchMedia("(prefers-color-scheme: dark)").matches;
+
   return dark ? "dark" : "light";
 }

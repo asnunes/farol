@@ -2,7 +2,13 @@ import { useState } from "react";
 import { ExternalLink } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { where } from "@/review/diff/comment/quoted";
 import { goingOut } from "@/hooks/usePending";
@@ -14,7 +20,12 @@ import type { CommentView, PullRequestView, SentView, Verdict } from "@/api";
  * The dialog is the confirmation — it lists exactly what goes, and says how
  * many threads stay behind, because threads never leave farol and the reader
  * should see that difference at the one moment it matters. */
-export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: SubmitReviewProps) {
+export function SubmitReview({
+  pull,
+  threads,
+  submittingVerdict,
+  onSubmit,
+}: SubmitReviewProps) {
   const [open, setOpen] = useState(false);
   const busy = submittingVerdict !== null;
   const [summary, setSummary] = useState("");
@@ -25,6 +36,7 @@ export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: Sub
 
   async function submit(verdict: Verdict) {
     const answer = await onSubmit(verdict, summary);
+
     if (answer) {
       setSent(answer);
       setSummary("");
@@ -60,13 +72,23 @@ export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: Sub
 
           {sent ? (
             <div className="flex flex-col gap-2 font-sans text-sm text-ink-soft">
-              <a href={sent.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 underline">
-                View it on GitHub <ExternalLink className="size-3.5" aria-hidden="true" />
+              <a
+                href={sent.url}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 underline"
+              >
+                View it on GitHub{" "}
+                <ExternalLink className="size-3.5" aria-hidden="true" />
               </a>
               {sent.readFailed ? (
-                <p className="text-ink-muted">The files you had read were not ticked: {sent.readFailed}</p>
+                <p className="text-ink-muted">
+                  The files you had read were not ticked: {sent.readFailed}
+                </p>
               ) : sent.read > 0 ? (
-                <p className="text-ink-muted">{sent.read} file(s) ticked as read on the pull request.</p>
+                <p className="text-ink-muted">
+                  {sent.read} file(s) ticked as read on the pull request.
+                </p>
               ) : null}
             </div>
           ) : (
@@ -83,14 +105,17 @@ export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: Sub
                 {/* No thread here points at these, and they go all the same. */}
                 {pull.loose.map((one) => (
                   <li key={one.id} className="text-ink-soft">
-                    <span className="font-mono text-xs text-comment-ink">{one.at}</span>{" "}
+                    <span className="font-mono text-xs text-comment-ink">
+                      {one.at}
+                    </span>{" "}
                     — {excerpt(one.body)}
                   </li>
                 ))}
               </ul>
               {staying > 0 && (
                 <p className="font-sans text-xs text-ink-muted">
-                  {staying} thread{staying === 1 ? " stays" : "s stay"} in farol and {staying === 1 ? "is" : "are"} not sent.
+                  {staying} thread{staying === 1 ? " stays" : "s stay"} in farol
+                  and {staying === 1 ? "is" : "are"} not sent.
                 </p>
               )}
               <Textarea
@@ -104,11 +129,17 @@ export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: Sub
               />
               {pull.mine && (
                 <p className="font-sans text-xs text-ink-muted">
-                  You cannot approve or request changes on your own pull request.
+                  You cannot approve or request changes on your own pull
+                  request.
                 </p>
               )}
               <div className="flex flex-wrap justify-end gap-2">
-                <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="text-ink-muted"
+                  onClick={() => setOpen(false)}
+                >
                   Cancel
                 </Button>
                 <LoadingButton
@@ -129,7 +160,11 @@ export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: Sub
                       loading={submittingVerdict === "request-changes"}
                       loadingLabel="Requesting changes…"
                       disabled={busy || !summary.trim()}
-                      title={summary.trim() ? undefined : "Say what to change in the summary first"}
+                      title={
+                        summary.trim()
+                          ? undefined
+                          : "Say what to change in the summary first"
+                      }
                       onClick={() => void submit("request-changes")}
                     >
                       Request changes
@@ -158,6 +193,7 @@ export function SubmitReview({ pull, threads, submittingVerdict, onSubmit }: Sub
 /** The start of a comment, as a list row has room for. */
 function excerpt(body: string): string {
   const line = body.trim().split("\n")[0] ?? "";
+
   return line.length > 80 ? `${line.slice(0, 80)}…` : line;
 }
 

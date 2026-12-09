@@ -9,19 +9,35 @@ import type { TextSetting } from "@/api";
  *
  * Restoring a default is an edit like any other: the default goes into the
  * draft, and Save is what sends it. */
-export function InstructionsSection({ settings, drafts, saving }: InstructionsSectionProps) {
+export function InstructionsSection({
+  settings,
+  drafts,
+  saving,
+}: InstructionsSectionProps) {
   return (
     <div className="flex flex-col gap-8">
       {settings.map((setting) => {
         const value = drafts.get(setting.key)?.value ?? setting.value;
+
         // Back to what is stored is no change at all.
         const edit = (next: string) =>
-          next === setting.value ? drafts.unset(setting.key) : drafts.set({ key: setting.key, value: next });
+          next === setting.value
+            ? drafts.unset(setting.key)
+            : drafts.set({ key: setting.key, value: next });
+
         return (
-          <div key={setting.key} className="text-setting flex flex-col gap-2 text-sm text-ink">
-            <label htmlFor={`setting-${setting.key}`} className="font-medium">{setting.title}</label>
+          <div
+            key={setting.key}
+            className="text-setting flex flex-col gap-2 text-sm text-ink"
+          >
+            <label htmlFor={`setting-${setting.key}`} className="font-medium">
+              {setting.title}
+            </label>
             {setting.description && (
-              <span id={`setting-${setting.key}-description`} className="text-xs leading-relaxed text-ink-muted">
+              <span
+                id={`setting-${setting.key}-description`}
+                className="text-xs leading-relaxed text-ink-muted"
+              >
                 {setting.description}
               </span>
             )}
@@ -30,7 +46,11 @@ export function InstructionsSection({ settings, drafts, saving }: InstructionsSe
               value={value}
               rows={6}
               disabled={saving}
-              aria-describedby={setting.description ? `setting-${setting.key}-description` : undefined}
+              aria-describedby={
+                setting.description
+                  ? `setting-${setting.key}-description`
+                  : undefined
+              }
               onChange={(event) => edit(event.target.value)}
             />
             <div className="flex items-center gap-3">
@@ -45,7 +65,11 @@ export function InstructionsSection({ settings, drafts, saving }: InstructionsSe
               </Button>
               {drafts.get(setting.key) && <Unsaved />}
             </div>
-            {drafts.error(setting.key) && <p role="alert" className="text-xs text-del-ink">{drafts.error(setting.key)}</p>}
+            {drafts.error(setting.key) && (
+              <p role="alert" className="text-xs text-del-ink">
+                {drafts.error(setting.key)}
+              </p>
+            )}
           </div>
         );
       })}

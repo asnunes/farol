@@ -14,6 +14,7 @@ export function PassageHeader({
   onOpenFile,
 }: PassageHeaderProps) {
   const target = reference.target;
+
   return (
     <div className="flex min-w-0 items-center gap-2 border-y border-rule bg-sunken px-2 py-1 text-xs text-ink-muted">
       <Button

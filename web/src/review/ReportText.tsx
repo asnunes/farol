@@ -53,6 +53,7 @@ export function ReportText({ lens, onCite }: ReportTextProps) {
             if (!reference) return <a href={href}>{children}</a>;
 
             const target = reference.target;
+
             const disclosure =
               reference.display === "excerpt" || !!reference.highlight;
 
@@ -69,6 +70,7 @@ export function ReportText({ lens, onCite }: ReportTextProps) {
                 onClick={(event) => {
                   if (disclosure) {
                     toggle(reference.id);
+
                     return;
                   }
 
@@ -128,6 +130,7 @@ function referenceIds(node?: Element): string[] {
       return;
 
     const href = child.properties?.href;
+
     if (
       child.tagName === "a" &&
       typeof href === "string" &&
@@ -139,6 +142,7 @@ function referenceIds(node?: Element): string[] {
   }
 
   node?.children.forEach(visit);
+
   return result;
 }
 

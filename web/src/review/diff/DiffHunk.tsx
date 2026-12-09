@@ -34,12 +34,14 @@ export function DiffHunk({ hunk, file, view, commentary, gap }: DiffHunkProps) {
           window.indices.some((index) => {
             const line = hunk.lines[index];
             const at = held.side === "old" ? line.oldNumber : line.newNumber;
+
             return (
               at !== null &&
               Math.min(held.from, held.to) <= at &&
               at <= Math.max(held.from, held.to)
             );
           });
+
         return (
           <DiffWindow
             key={`${view}-${i}`}
@@ -71,10 +73,18 @@ export function DiffHunk({ hunk, file, view, commentary, gap }: DiffHunkProps) {
 function spansOf(hunk: Hunk, window: HunkWindow): Spans {
   const span = (numbers: (number | null)[]) => {
     const at = numbers.filter((n): n is number => n !== null);
-    return at.length ? ([Math.min(...at), Math.max(...at)] as [number, number]) : undefined;
+
+    return at.length
+      ? ([Math.min(...at), Math.max(...at)] as [number, number])
+      : undefined;
   };
+
   const lines = window.indices.map((i) => hunk.lines[i]);
-  return { old: span(lines.map((l) => l.oldNumber)), new: span(lines.map((l) => l.newNumber)) };
+
+  return {
+    old: span(lines.map((l) => l.oldNumber)),
+    new: span(lines.map((l) => l.newNumber)),
+  };
 }
 
 function WindowContents({
@@ -86,28 +96,36 @@ function WindowContents({
   text,
 }: WindowContentsProps) {
   const tokenize = useHighlight(file.path);
+
   const coloured = useMemo(
     () => (tokenize ? colourWindow(text, window.indices, tokenize) : null),
     [text, window, tokenize],
   );
+
   const marks = useMemo(() => {
     const found: (Range[] | undefined)[] = [];
     const handled = new Set<number>();
+
     for (const index of window.indices) {
       const pair = text.pairs.get(index);
+
       if (!pair || handled.has(pair[0])) continue;
       handled.add(pair[0]);
+
       const changed = changedRanges(
         hunk.lines[pair[0]].content,
         hunk.lines[pair[1]].content,
       );
+
       if (changed) {
         found[pair[0]] = changed.before;
         found[pair[1]] = changed.after;
       }
     }
+
     return found;
   }, [hunk, window, text]);
+
   return view === "split" ? (
     <SplitLines
       hunk={hunk}

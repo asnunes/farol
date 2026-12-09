@@ -13,6 +13,7 @@ export function FilesDisclosure({
   const [open, setOpen] = useState(false);
   const id = useId();
   const Icon = open ? FolderOpen : Folder;
+
   return (
     <div className="files-disclosure">
       <div className="flex min-h-7 items-center justify-between gap-3">

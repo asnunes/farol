@@ -2,13 +2,20 @@ import { describe, expect, it } from "vitest";
 import { languageOf } from "./language";
 
 /** Stands in for the grammars Shiki ships. */
-const shipped = (...ids: string[]) => (id: string) => ids.includes(id);
+const shipped =
+  (...ids: string[]) =>
+  (id: string) =>
+    ids.includes(id);
 
 describe("naming the language of a file", () => {
   it("translates the extensions whose name is not the language", () => {
     expect(languageOf("src/server/mod.rs", shipped("rust"))).toBe("rust");
-    expect(languageOf("web/src/api.ts", shipped("typescript"))).toBe("typescript");
-    expect(languageOf("scripts/build.sh", shipped("shellscript"))).toBe("shellscript");
+    expect(languageOf("web/src/api.ts", shipped("typescript"))).toBe(
+      "typescript",
+    );
+    expect(languageOf("scripts/build.sh", shipped("shellscript"))).toBe(
+      "shellscript",
+    );
   });
 
   it("lets an extension that is already a language name through untranslated", () => {
@@ -25,7 +32,9 @@ describe("naming the language of a file", () => {
   });
 
   it("does not care how the name was capitalised", () => {
-    expect(languageOf("build/DOCKERFILE", shipped("dockerfile"))).toBe("dockerfile");
+    expect(languageOf("build/DOCKERFILE", shipped("dockerfile"))).toBe(
+      "dockerfile",
+    );
     expect(languageOf("src/Main.RS", shipped("rust"))).toBe("rust");
   });
 

@@ -6,6 +6,8 @@ import "./styles.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <ReviewQueries><ReviewDirectory /></ReviewQueries>
+    <ReviewQueries>
+      <ReviewDirectory />
+    </ReviewQueries>
   </StrictMode>,
 );

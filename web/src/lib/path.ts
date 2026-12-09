@@ -2,6 +2,7 @@
  * concatenate back to the original path. */
 export function splitPath(path: string): SplitPath {
   const i = path.lastIndexOf("/");
+
   return i === -1
     ? { dir: "", name: path }
     : { dir: path.slice(0, i + 1), name: path.slice(i + 1) };
@@ -15,21 +16,27 @@ export function splitPath(path: string): SplitPath {
  * different blocks are still two rows the reader has to tell apart. */
 export function fileLabels(paths: string[]): FileLabels {
   const homonyms = new Map<string, string[]>();
+
   for (const path of paths) {
     const { name } = splitPath(path);
     const group = homonyms.get(name) ?? [];
+
     group.push(path);
     homonyms.set(name, group);
   }
 
   const labels = new Map<string, string>();
+
   for (const [name, group] of homonyms) {
     const depth = separatingDepth(group);
+
     for (const path of group) {
       const directory = tail(path, depth);
+
       labels.set(path, directory ? `${directory}/${name}` : name);
     }
   }
+
   return (path) => labels.get(path) ?? splitPath(path).name;
 }
 
@@ -48,9 +55,12 @@ export type FileLabels = (path: string) => string;
 function separatingDepth(group: string[]): number {
   if (group.length < 2) return 0;
   const deepest = Math.max(...group.map((p) => segments(p).length));
+
   for (let depth = 1; depth < deepest; depth++) {
-    if (new Set(group.map((p) => tail(p, depth))).size === group.length) return depth;
+    if (new Set(group.map((p) => tail(p, depth))).size === group.length)
+      return depth;
   }
+
   return deepest;
 }
 

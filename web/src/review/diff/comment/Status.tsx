@@ -12,7 +12,10 @@ import type { WaitingView } from "@/api";
 export function Status({ waiting }: StatusProps) {
   return (
     <div className="flex items-center gap-1.5">
-      <p className="status flex items-center gap-1.5 font-sans text-xs text-comment-ink" role="status">
+      <p
+        className="status flex items-center gap-1.5 font-sans text-xs text-comment-ink"
+        role="status"
+      >
         <WaitingIcon waiting={waiting} />
         {waitingLine(waiting)}
       </p>

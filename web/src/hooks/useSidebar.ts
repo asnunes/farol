@@ -18,6 +18,7 @@ export function useSidebar(): Sidebar {
   // state that follows something else: an effect would draw the wrong layout
   // first and correct it on the next frame.
   const [decidedFor, setDecidedFor] = useState(narrow);
+
   if (narrow !== decidedFor) {
     setDecidedFor(narrow);
     setOpen(!narrow);
@@ -30,6 +31,7 @@ export function useSidebar(): Sidebar {
       // Only where it is in the way. Beside the code, having picked a file is
       // no reason to lose the list it was picked from.
       if (narrow) setOpen(false);
+
       return narrow;
     }, [narrow]),
   };

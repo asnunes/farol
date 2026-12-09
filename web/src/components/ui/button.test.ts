@@ -17,6 +17,8 @@ describe("the ghost button", () => {
   });
 
   it("still has a hover of its own for the buttons that ask for none", () => {
-    expect(buttonVariants({ variant: "ghost" })).toMatch(/(?<!dark:)hover:bg-accent\b/);
+    expect(buttonVariants({ variant: "ghost" })).toMatch(
+      /(?<!dark:)hover:bg-accent\b/,
+    );
   });
 });

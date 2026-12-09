@@ -12,7 +12,13 @@ import type { CommentView } from "@/api";
 
 /** The line a thread opens on: where it is, what was asked, and what can be
  * done to the thread as a whole — send it, copy it, close it, fold it. */
-export function Question({ comment, actions, minimized, sending, offerUse }: QuestionProps) {
+export function Question({
+  comment,
+  actions,
+  minimized,
+  sending,
+  offerUse,
+}: QuestionProps) {
   const lines = linesOf(comment);
 
   return (
@@ -21,17 +27,27 @@ export function Question({ comment, actions, minimized, sending, offerUse }: Que
           right under that text, and a word standing in for a place only took
           room from the question. */}
       {lines && (
-        <span className="lbl mt-0.5 shrink-0 font-mono text-xs text-comment-ink">{span(lines, "–")}</span>
+        <span className="lbl mt-0.5 shrink-0 font-mono text-xs text-comment-ink">
+          {span(lines, "–")}
+        </span>
       )}
 
       <div className="min-w-[min(12rem,100%)] flex-1">
         {minimized ? (
-          <p className="body truncate font-sans text-sm text-ink-muted">{comment.body}</p>
+          <p className="body truncate font-sans text-sm text-ink-muted">
+            {comment.body}
+          </p>
         ) : (
-          <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">{comment.body}</Prose>
+          <Prose className="body font-sans text-sm leading-relaxed text-ink-soft">
+            {comment.body}
+          </Prose>
         )}
         {offerUse && !minimized && (
-          <UseAsPending body={comment.body} pending={actions.pendingFor(comment.id)} onUse={() => actions.writePending(comment.id, comment.body)} />
+          <UseAsPending
+            body={comment.body}
+            pending={actions.pendingFor(comment.id)}
+            onUse={() => actions.writePending(comment.id, comment.body)}
+          />
         )}
       </div>
 
@@ -39,7 +55,14 @@ export function Question({ comment, actions, minimized, sending, offerUse }: Que
         {comment.waiting?.stage === "queued" ? (
           <Queued waiting={comment.waiting} />
         ) : (
-          canSend(comment) && <Send comment={comment} agent={actions.agent} actions={actions} pending={sending} />
+          canSend(comment) && (
+            <Send
+              comment={comment}
+              agent={actions.agent}
+              actions={actions}
+              pending={sending}
+            />
+          )
         )}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />
@@ -63,7 +86,10 @@ export function Question({ comment, actions, minimized, sending, offerUse }: Que
 
 function canSend(comment: CommentView): boolean {
   if (comment.waiting) return false;
-  return Boolean(comment.answerNotice) || comment.replies.at(-1)?.from !== "agent";
+
+  return (
+    Boolean(comment.answerNotice) || comment.replies.at(-1)?.from !== "agent"
+  );
 }
 
 type QuestionProps = {
