@@ -1,19 +1,14 @@
-import { ArrowUpRight, FoldVertical, UnfoldVertical, Info, Trash2 } from "lucide-react";
+import { LensHighlightSelection } from "./LensHighlightSelection";
+import { Trash2 } from "lucide-react";
 import { ScopeIndicator } from "./ScopeIndicator";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Switch } from "@/components/ui/switch";
 import type { ConfiguredLens, ConfiguredHighlight, LensGroup } from "@/hooks/useAuthoring";
 
 export function LensEditor({ lens, highlights, idLabel, onChange, onDelete, onHighlight }: LensEditorProps) {
-  function selectHighlight(id: string, selected: boolean) {
-    onChange({ ...lens, highlights: selected
-      ? [...lens.highlights, { highlightId: id, additionalPrompt: "" }]
-      : lens.highlights.filter(selection => selection.highlightId !== id) });
-  }
   return <div className="lens-editor min-w-0">
     <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
       <code className="text-xs text-ink-muted">{idLabel}</code>
@@ -43,35 +38,10 @@ export function LensEditor({ lens, highlights, idLabel, onChange, onDelete, onHi
       <Tooltip><TooltipTrigger asChild><button className="text-xs text-ink-muted hover:text-highlight" onClick={() => onHighlight(null)}>Manage ↗</button></TooltipTrigger><TooltipContent>Manage global highlight definitions shared by all lenses.</TooltipContent></Tooltip>
     </div>
     <div className="divide-y divide-rule border-y border-rule">
-      {highlights.map(highlight => {
-        const selection = lens.highlights.find(item => item.highlightId === highlight.id);
-        const labelId = `highlight-name-${highlight.id}`;
-        return <section key={highlight.id} className="py-3.5">
-          <div className="flex items-center gap-2.5">
-            <Checkbox aria-labelledby={labelId} checked={Boolean(selection)} onCheckedChange={selected => selectHighlight(highlight.id, selected === true)} />
-            <span id={labelId} className="text-sm font-medium text-ink">{highlight.title || "New highlight"}</span>
-            <Tooltip><TooltipTrigger asChild>
-              <button type="button" aria-label={`Global prompt for ${highlight.title}`} className="text-ink-muted hover:text-ink"><Info className="size-3.5" /></button>
-            </TooltipTrigger><TooltipContent sideOffset={8} className="max-w-sm leading-relaxed">{highlight.prompt || "Add a global prompt in Highlights."}</TooltipContent></Tooltip>
-            <Tooltip><TooltipTrigger asChild>
-              <button type="button" aria-label={`${highlight.title} starts ${highlight.collapsed ? "collapsed" : "expanded"}`} className="ml-auto text-ink-muted hover:text-ink">
-                {highlight.collapsed ? <FoldVertical className="size-4" /> : <UnfoldVertical className="size-4" />}
-              </button>
-            </TooltipTrigger><TooltipContent sideOffset={8}>Code starts {highlight.collapsed ? "collapsed" : "expanded"}. Set in the global highlight.</TooltipContent></Tooltip>
-            <button className="text-ink-muted hover:text-highlight" aria-label={`Edit ${highlight.title} globally`} title="Edit global definition" onClick={() => onHighlight(highlight.id)}><ArrowUpRight className="size-3.5" /></button>
-          </div>
-          <div className="pl-6.5">
-            {selection && <details className="mt-2 text-xs text-ink-muted" open={(selection.additionalPrompt ?? "").trim() ? true : undefined}>
-              <summary className="w-fit cursor-pointer hover:text-ink">Lens guidance</summary>
-              <label className="mt-2 flex flex-col gap-1.5"><span className="sr-only">Additional prompt for {highlight.title}</span>
-              <Textarea rows={2} className="min-h-16 resize-y text-sm" placeholder="Add to the global prompt for this lens…"
-                value={selection.additionalPrompt ?? ""} onChange={event => onChange({ ...lens,
-                  highlights: lens.highlights.map(item => item.highlightId === highlight.id ? { ...item, additionalPrompt: event.target.value } : item) })} />
-            </label>
-            </details>}
-          </div>
-        </section>;
-      })}
+      {highlights.map(highlight => (
+        <LensHighlightSelection key={highlight.id} lens={lens} highlight={highlight}
+          onChange={onChange} onHighlight={onHighlight} />
+      ))}
       {!highlights.length && <p className="py-4 text-sm text-ink-muted">Create a global highlight to make it available here.</p>}
     </div>
     <div className="mt-5 flex items-center justify-between gap-3">

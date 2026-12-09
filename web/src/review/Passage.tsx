@@ -1,6 +1,4 @@
-import { ArrowUpRight, ChevronDown, ChevronRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { ViewToggle } from "./ViewToggle";
+import { PassageHeader } from "./PassageHeader";
 import { createContext, useContext } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ReadingGeneration } from "@/ReviewQueries";
@@ -26,13 +24,8 @@ export function Passage({ reference, expanded, onToggle }: PassageProps) {
   });
   if (!context) return null;
   return <div data-reference={reference.id} className="my-3 min-w-0 w-full">
-    <div className="flex min-w-0 items-center gap-2 border-y border-rule bg-sunken px-2 py-1 text-xs text-ink-muted">
-      <Button variant="ghost" size="icon-xs" className="size-5 shrink-0" aria-expanded={expanded} aria-label={expanded ? "Collapse reference" : "Expand reference"} onClick={onToggle}>{expanded ? <ChevronDown className="size-3.5"/> : <ChevronRight className="size-3.5"/>}</Button>
-      <button className="flex min-w-0 items-center gap-1 font-mono hover:text-ink" title="Open full file diff" onClick={event => context.openFile(target.path, event.currentTarget, target.kind === "lines" ? { ...target, text: reference.id } : undefined)}>
-        <span className="truncate">{target.path}</span>{target.kind === "lines" && <span className="shrink-0">· {target.from}–{target.to}{target.side === "old" ? " (old)" : ""}</span>}<ArrowUpRight className="size-3"/>
-      </button>
-      {target.kind === "lines" && reference.display === "excerpt" && <div className="ml-auto shrink-0"><ViewToggle view={context.view} onChange={context.onView}/></div>}
-    </div>
+    <PassageHeader reference={reference} expanded={expanded} onToggle={onToggle}
+      view={context.view} onView={context.onView} onOpenFile={context.openFile} />
     {expanded && <>
       {reference.changed ? <p className="py-2 font-sans text-xs text-ink-muted">The code changed. Refresh the explanation before using this reference.</p> : reference.highlight && <p className="my-2 font-sans text-xs text-highlight">{reference.highlight.title}: {reference.highlight.reason}</p>}
       {error && <p role="alert" className="py-2 font-sans text-xs text-del-ink">{error.message}</p>}

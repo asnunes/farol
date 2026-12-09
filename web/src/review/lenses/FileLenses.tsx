@@ -1,10 +1,6 @@
-import { SeenBox } from "./SeenBox";
-import { useState } from "react";
-import { ChevronDown, ChevronRight, Eye, EyeOff } from "lucide-react";
+import { FileLens } from "./FileLens";
+import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LensState } from "@/review/lenses/LensState";
-import { ReportText } from "@/review/ReportText";
-import { ProseThreads } from "@/review/ProseThreads";
 import type { LensActions } from "@/hooks/useComments";
 import type { CitationView, FileView, LensView } from "@/api";
 
@@ -28,7 +24,7 @@ export function FileLenses({ file, open, onToggleOpen, onCite, onSeen, comments 
       {file.lenses.length > 0 && (
         <div className="timeline border-l-2 border-rule-strong">
           {file.lenses.map((lens) => (
-            <FileLens key={lens.id} lens={lens} path={file.path} onCite={onCite} onSeen={onSeen} comments={comments} />
+            <FileLens key={lens.id} lens={lens} onCite={onCite} onSeen={onSeen} comments={comments} />
           ))}
         </div>
       )}
@@ -54,52 +50,10 @@ export function speaksAbout(file: FileView): boolean {
   return file.lenses.length > 0 || file.highlights.length > 0;
 }
 
-function FileLens({ lens, path, onCite, onSeen, comments }: FileLensProps) {
-  const [shown, setShown] = useState(true);
-  return (
-    <div className="file-lens relative pt-1.5 pl-3.5" data-lens={lens.id} data-lens-key={lens.key}>
-      <div className="flex items-center gap-2"><SeenBox lens={lens} onSeen={onSeen}/>
-        <span aria-hidden="true" className="dot absolute top-3 -left-[5px] size-2 rounded-full bg-rule-strong" />
-        <span className="font-mono text-[0.6875rem] tracking-wide text-ink-muted uppercase">{lens.title}</span>
-        <LensState lens={lens} />
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="ml-auto size-5 text-faint hover:bg-transparent hover:text-ink"
-          aria-pressed={!shown}
-          aria-label={shown ? `Hide ${lens.title}` : `Show ${lens.title}`}
-          title={shown ? "Hide" : "Show"}
-          onClick={() => setShown(!shown)}
-        >
-          {shown ? <Eye className="size-3.5" aria-hidden="true" /> : <EyeOff className="size-3.5" aria-hidden="true" />}
-        </Button>
-      </div>
-      {shown && (
-        <div className="font-serif text-sm leading-relaxed text-ink-soft"><ReportText lens={lens} onCite={onCite}/></div>
-      )}
-      {lens.canRemoveSeenMark && !lens.seen && <button className="text-xs text-ink-muted underline" onClick={() => onSeen(lens, false)}>Clear previous seen mark</button>}
-      <ProseThreads
-        about={shown && lens.target ? { lens: lens.id, target: lens.target } : null}
-        label={`Thread on the ${lens.title} lens`}
-        threads={comments.onLens(lens.key)}
-        actions={comments}
-      />
-    </div>
-  );
-}
-
 type FileLensesProps = {
   file: FileView;
   open: boolean;
   onToggleOpen: () => void;
-  onCite: (citation: CitationView) => void;
-  onSeen: (lens: LensView, seen: boolean) => void;
-  comments: LensActions;
-};
-
-type FileLensProps = {
-  lens: LensView;
-  path: string;
   onCite: (citation: CitationView) => void;
   onSeen: (lens: LensView, seen: boolean) => void;
   comments: LensActions;

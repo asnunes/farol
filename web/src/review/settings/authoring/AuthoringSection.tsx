@@ -1,17 +1,16 @@
 import { useState } from "react";
-import { ArrowLeft, FileText, Highlighter, Plus, ScanSearch } from "lucide-react";
+import { ArrowLeft, Highlighter, Plus, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LensCatalog } from "./LensCatalog";
 import { HighlightCatalog } from "./HighlightCatalog";
 import { LensEditor } from "./LensEditor";
 import { HighlightEditor } from "./HighlightEditor";
-import { SkillDocument } from "./SkillDocument";
+import { GeneratedSkill } from "./GeneratedSkill";
 import type { Authoring } from "@/hooks/useAuthoring";
 
 export function AuthoringSection({ authoring }: AuthoringSectionProps) {
   const [tab, setTab] = useState<"lenses" | "highlights">("lenses");
   const [id, setId] = useState<string | null>(null);
-  const [documentOpen, setDocumentOpen] = useState(false);
   const { configuration, saved, errors, notice, saving } = authoring;
   const selectedId = id ? authoring.ids[id] ?? id : null;
   const lens = configuration.lenses.find(l => l.id === selectedId);
@@ -38,13 +37,7 @@ export function AuthoringSection({ authoring }: AuthoringSectionProps) {
     {Object.entries(errors).map(([key, error]) => <p key={key} role="alert" className="mt-3 text-sm text-del-ink">{error}</p>)}
     {saved?.problems.map(problem => <p key={problem} role="alert" className="mt-3 text-sm text-del-ink">{problem}</p>)}
     {notice && <p role="status" className="mt-3 text-sm text-ink-muted">{notice}</p>}
-    <div className="generated-document mt-8 flex items-center gap-3 border-t border-rule pt-4">
-      <FileText className="size-5 shrink-0 text-ink-muted"/>
-      <div className="min-w-0 flex-1"><button className="font-mono text-sm text-ink hover:text-highlight" onClick={() => setDocumentOpen(true)}>SKILL.md</button><p className="mt-1 text-xs text-ink-muted">Generated from your lenses and highlights</p></div>
-      <span className="hidden text-xs text-ink-muted sm:block">{authoring.count ? "Unsaved changes" : "Saved configuration"}</span>
-      <Button variant="outline" size="xs" onClick={() => setDocumentOpen(true)}>Open</Button>
-    </div>
-    <SkillDocument open={documentOpen} onOpenChange={setDocumentOpen} drafts={authoring.drafts} dirty={authoring.count > 0}/>
+    <GeneratedSkill drafts={authoring.drafts} dirty={authoring.count > 0} />
   </div>;
 }
 

@@ -1,14 +1,13 @@
-import { FilesDisclosure } from "./FilesDisclosure";
+import { BlockFiles } from "./BlockFiles";
 import { ReportBlock } from "./ReportBlock";
 import { PassageContext } from "./Passage";
-import { Fragment, useRef } from "react";
+import { useRef } from "react";
 import { useCurrentFile } from "@/hooks/useCurrentFile";
 import { useResumeAt } from "@/hooks/useResumeAt";
-import { FileSection } from "@/review/FileSection";
 import { DriftedThreads } from "@/review/DriftedThreads";
 import { Unmapped } from "@/review/Unmapped";
 import { ReviewLenses } from "@/review/lenses/ReviewLenses";
-import { scrollToFile, scrollToLine, scrollToLens } from "@/lib/scroll";
+import { scrollToFile, scrollToLine } from "@/lib/scroll";
 import type { CommentActions } from "@/hooks/useComments";
 import type { DiffView } from "@/hooks/useDiffView";
 import type { OpenFiles } from "@/hooks/useOpenFiles";
@@ -88,33 +87,14 @@ export function Reading({
     <main ref={pane} className="pane overflow-y-auto bg-ground" data-current={current ?? ""}>
       {review.importedDefinitions && <p className="px-6 py-3 text-xs text-ink-muted">This report uses the author’s lenses and highlights.</p>}
       <PassageContext.Provider value={{review, view, onView, comments, openFile}}>
-      <ReviewLenses lenses={review.lenses} onCite={cite} onSeen={onSeen} comments={comments} folds={lenses} />
-      {review.blocks.map((block) => (
-        <Fragment key={block.slug}>
-            <ReportBlock block={block} onCite={cite} onSeen={onSeen} comments={comments}>
-          <div className="block-files">
-          <FilesDisclosure title="Files in this block" label={"Files in "+block.title}
-            seen={block.viewedFiles} total={block.totalFiles} className="source-group">
-            <div className="mt-2 overflow-hidden rounded border border-rule">
-            {block.files.map(file => <Fragment key={file.path}>
-              <FileSection file={file} view={view} onView={onView} open={files.isOpen(file)}
-                onToggleOpen={() => files.set(file,!files.isOpen(file))}
-                onToggleViewed={() => onToggleViewed(file.path,!file.viewed)}
-                comments={comments.on(file.path)} commentActions={comments} onCite={cite} onSeen={onSeen}/>
-              <DriftedThreads threads={drifted.lastOf.get(file.path) ?? []} actions={comments}/>
-            </Fragment>)}
-            <button className="px-4 py-2 font-sans text-xs text-highlight md:px-6" onClick={e=>{
-              e.currentTarget.closest("details")!.open=false;
-              const target=sourceLink.current;
-              const key = target?.closest<HTMLElement>("[data-lens-key]")?.dataset.lensKey ?? block.lenses[0]?.key;
-              if (key) scrollToLens(key);
-            }}>Back to behavior</button>
-            </div>
-          </FilesDisclosure>
-          </div>
-            </ReportBlock>
-        </Fragment>
-      ))}
+        <ReviewLenses lenses={review.lenses} onCite={cite} onSeen={onSeen} comments={comments} folds={lenses} />
+        {review.blocks.map(block => (
+          <ReportBlock key={block.slug} block={block} onCite={cite} onSeen={onSeen} comments={comments}>
+            <BlockFiles block={block} view={view} onView={onView} files={files}
+              comments={comments} drifted={drifted.lastOf} sourceLink={sourceLink}
+              onCite={cite} onSeen={onSeen} onToggleViewed={onToggleViewed} />
+          </ReportBlock>
+        ))}
       </PassageContext.Provider>
       {review.unmapped.length > 0 && <Unmapped paths={review.unmapped} />}
 

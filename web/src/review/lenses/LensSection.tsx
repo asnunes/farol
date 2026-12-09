@@ -1,3 +1,4 @@
+import { ClearSeenMark } from "./ClearSeenMark";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LensState } from "@/review/lenses/LensState";
@@ -39,7 +40,7 @@ export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSecti
         ) : (
           <>
             <div className="mt-2 min-w-0 pl-7 font-serif text-sm leading-relaxed text-ink-soft"><ReportText lens={lens} onCite={onCite}/></div>
-            {lens.canRemoveSeenMark && !lens.seen && <button className="mt-2 pl-7 text-xs text-ink-muted underline" onClick={() => onSeen(lens, false)}>Clear previous seen mark</button>}
+            <ClearSeenMark lens={lens} onSeen={onSeen} className="mt-2 pl-7 text-xs text-ink-muted underline" />
 
           </>
         ))}
