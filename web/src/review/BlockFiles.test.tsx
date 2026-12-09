@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { BlockFiles } from "./BlockFiles";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { block, lens, noComments } from "./diff/testing";
 import { scrollToLens } from "@/lib/scroll";
 
@@ -31,6 +32,7 @@ it.each(["reference", "block"] as const)(
         onSeen={vi.fn()}
         onToggleViewed={vi.fn()}
       />,
+      { wrapper: TooltipProvider },
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Files in Checkout" }));
