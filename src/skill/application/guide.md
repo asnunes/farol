@@ -58,12 +58,17 @@ Keep each answer within its purpose:
   inventories and implementation tours do not belong in it.
 - When a findings question has no findings, say so in one sentence. Do not append
   an inventory of safeguards to justify that sentence.
-- When validation evidence is requested, give decisive checks and material gaps.
-  Routine success lists and raw test counts earn space only when informative.
+- When evidence is requested, report concrete findings and material gaps that
+  could affect a review decision. Describe the unsupported behavior or consequence.
+
+Do not put workflow metadata in review prose: no commit hashes, passing-test
+results or counts, CI status, lists of commands executed, or completed-work
+checklists. Existing tools already expose that information. A failed check earns
+space only when it reveals a concrete issue or leaves a material question open.
 
 Do not move content from a disabled lens into another answer. Omit report
-introductions, section inventories, repeated commit metadata and commentary
-about having recovered session context. Carry the relevant decision itself.
+introductions, section inventories and commentary about having recovered session
+context. Carry the relevant decision itself.
 
 Before submitting, reread the complete report once for repeated information and
 paragraphs that can be removed without losing a reviewer decision. Keep necessary
