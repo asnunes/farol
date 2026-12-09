@@ -64,7 +64,7 @@ export function useReadMarks(
   const toggleSeen = useCallback(async (lens: LensView, seen: boolean, onStart?: (next: ReviewView) => void) => {
     const { target, contentVersion } = lens;
     if (!target || (seen && !contentVersion)) return false;
-    return submit({ kind: "lens", key: lens.key, read: seen, id: lens.id, target, contentVersion: contentVersion ?? "" }, onStart);
+    return submit({ kind: "lens", key: lens.key, read: seen, id: lens.id, target, representedPaths: lens.representedPaths, contentVersion: contentVersion ?? "" }, onStart);
   }, [submit]);
 
   return { review, toggleViewed, toggleSeen };

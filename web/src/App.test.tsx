@@ -1033,7 +1033,7 @@ describe("open and closed", () => {
     expect(scrolls.at(-1)).toContain("c.rs");
   });
 
-  it.each(["pane", "keyboard", "sidebar"])("keeps coverage unchanged until the %s gesture is confirmed", async source => {
+  it.each(["pane", "keyboard", "sidebar"])("updates file coverage immediately for the %s gesture and rolls it back on refusal", async source => {
     const summary = lens({ id: "summary", title: "Summary", key: "block:core:summary", target: { kind: "block", slug: "core" } });
     const paths = Array.from({ length: 12 }, (_, i) => fileView({ path: `file-${i}.rs`, missingBlockLenses: ["summary"], folded: true }));
     const state = reviewOf([block("core", paths, { lenses: [summary] }), block("next", ["remaining.rs"])]);
@@ -1055,8 +1055,8 @@ describe("open and closed", () => {
       fireEvent.click(screen.getByRole("checkbox", { name: "Mark Summary as seen" }));
     }
     await waitFor(() => expect(save).toHaveBeenCalledTimes(1));
-    expect(paths.every(file => section(file.path).dataset.done === undefined)).toBe(true);
-    expect(screen.getByRole("progressbar", { name: "0 of 13 files seen" })).toBeTruthy();
+    expect(paths.every(file => section(file.path).dataset.done === "true")).toBe(true);
+    expect(screen.getByRole("progressbar", { name: "12 of 13 files seen" })).toBeTruthy();
     expect(section("remaining.rs").dataset.done).toBeUndefined();
     if (source === "sidebar") {
       expect(reading()).toBe("file-0.rs");

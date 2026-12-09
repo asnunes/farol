@@ -40,3 +40,11 @@ it("accepts the server's historical-mark flag with its seen check", () => {
   const cleared = reconcileReview(result.review,displayed);
   expect(cleared.review.lenses[0]).toMatchObject({seen:false,canRemoveSeenMark:false});
 });
+
+it("refreshes contribution identities when the file stays seen through a different lens", () => {
+  const displayed = review([block("core",[file({path:"a.rs",viewed:true,covered:true,seenByLenses:["pr:overview"]})])]);
+  const latest = review([block("core",[file({path:"a.rs",viewed:true,covered:true,seenByLenses:["block:core:summary"]})])]);
+  const result = reconcileReview(displayed,latest);
+  expect(result.updated).toBe(false);
+  expect(result.review.blocks[0].files[0].seenByLenses).toEqual(["block:core:summary"]);
+});

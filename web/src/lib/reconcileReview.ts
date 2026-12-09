@@ -23,6 +23,7 @@ export function reconcileReview(displayed: ReviewView, latest: ReviewView) {
       return {
         ...file, viewed: saved.viewed, covered: saved.covered,
         directlyViewed: saved.directlyViewed,
+        seenByLenses: saved.seenByLenses,
         // A map waiting for approval can still show a file under its old block.
         missingBlockLenses: entry.slug === block.slug && sameLenses ? saved.missingBlockLenses : null,
         lenses: reconcileLenses(file.lenses, saved.lenses),

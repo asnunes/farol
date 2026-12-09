@@ -191,6 +191,8 @@ pub struct FileView {
     pub directly_viewed: bool,
     pub content_version: String,
     pub missing_block_lenses: Option<Vec<String>>,
+    /// Lens keys whose recorded reading currently covers this file individually.
+    pub seen_by_lenses: Vec<String>,
 }
 
 impl FileView {
@@ -239,6 +241,7 @@ impl FileView {
             directly_viewed,
             content_version: change.content_hash.clone(),
             missing_block_lenses,
+            seen_by_lenses: lenses.seen_by_lenses(map, progress, change),
             covered,
             note,
             line_notes,

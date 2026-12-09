@@ -3009,3 +3009,46 @@ fn changing_only_instructions_does_not_block_reading_the_existing_explanation() 
     assert_eq!(status, 200, "{body}");
     assert_eq!(s.json("/api/review")["blocks"][1]["viewedFiles"], 2);
 }
+
+#[test]
+fn file_views_identify_valid_lens_contributions_even_after_the_words_are_rewritten() {
+    let s = Serving::new();
+    let input = |text: &str| {
+        serde_json::json!({
+            "text":text,
+            "references":[{"id":"implementation","target":{"kind":"file","path":"src/a.rs"},"display":"link"}],
+            "highlights":[],"representedPaths":["src/a.rs"]
+        })
+    };
+    let write = |text| {
+        let output = s.repo.submit_lens("overview", &[], input(text));
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    };
+    write("The [implementation](ref:implementation) handles the change.");
+    let lens = s.json("/api/review")["lenses"][0].clone();
+    let mark = serde_json::json!({"lens":"overview","target":lens["target"],"seen":true,"contentVersion":lens["contentVersion"]});
+    let (status, body) = s.probe("POST", "/api/lenses/seen", Some(&mark.to_string()));
+    assert_eq!(status, 200, "{body}");
+    write("The [implementation](ref:implementation) now has a clearer explanation.");
+    let review = s.json("/api/review");
+    assert_eq!(review["lenses"][0]["seen"], false);
+    assert_eq!(
+        review["blocks"][0]["files"][0]["seenByLenses"],
+        serde_json::json!(["pr:overview"]),
+        "a rewritten answer can retain reading credit for unchanged code"
+    );
+    s.repo.write("src/a.rs", &numbered(61));
+    s.repo.commit("change the represented file");
+    s.repo.derive();
+    let review = s.json("/api/review");
+    assert_eq!(
+        review["blocks"][0]["files"][0]["seenByLenses"],
+        serde_json::json!([]),
+        "the old contribution cannot preview credit for a new blob"
+    );
+    assert_eq!(review["blocks"][0]["files"][0]["viewed"], false);
+}

@@ -21,4 +21,8 @@ lenses: Array<LensView>, highlights: Array<ReferenceView>,
 /**
  * Full-file inspection is optional; references carry the relevant excerpts.
  */
-folded: boolean, directlyViewed: boolean, contentVersion: string, missingBlockLenses: Array<string> | null, };
+folded: boolean, directlyViewed: boolean, contentVersion: string, missingBlockLenses: Array<string> | null, 
+/**
+ * Lens keys whose recorded reading currently covers this file individually.
+ */
+seenByLenses: Array<string>, };

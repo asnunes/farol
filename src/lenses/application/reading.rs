@@ -56,23 +56,40 @@ impl LensReading {
     /// applicable block lens has accepted its blob. Historical credit is limited
     /// to paths represented at the click and still represented now.
     pub fn covers(&self, map: &ReviewMap, progress: &Progress, change: &FileChange) -> bool {
-        self.answers.iter().any(|(answer, _)| {
-            !answer.is_empty()
-                && self.lenses.iter().any(|lens| lens.id == answer.lens)
-                && answer.represented_paths.contains(&change.path)
-                && match &answer.target {
-                    LensTarget::Block { slug } => map.paths_in(slug).any(|p| p == change.path),
-                    LensTarget::File { path } => path == &change.path,
-                    LensTarget::Pr => true,
-                }
-                && progress.lenses.iter().any(|mark| {
-                    mark.key == answer.seen_key()
-                        && mark.represented_paths.contains(&change.path)
-                        && mark.covered.get(&change.path) == Some(&change.content_hash)
-                })
-        }) || self
-            .missing_block_lenses(map, progress, change)
-            .is_some_and(|missing| missing.is_empty())
+        !self.seen_by_lenses(map, progress, change).is_empty()
+            || self
+                .missing_block_lenses(map, progress, change)
+                .is_some_and(|missing| missing.is_empty())
+    }
+
+    /// Valid individual contributions, including earlier readings of rewritten answers.
+    /// The browser needs their identities to preview an uncheck without erasing
+    /// another lens's contribution to the same file.
+    pub fn seen_by_lenses(
+        &self,
+        map: &ReviewMap,
+        progress: &Progress,
+        change: &FileChange,
+    ) -> Vec<String> {
+        self.answers
+            .iter()
+            .filter(|(answer, _)| {
+                !answer.is_empty()
+                    && self.lenses.iter().any(|lens| lens.id == answer.lens)
+                    && answer.represented_paths.contains(&change.path)
+                    && match &answer.target {
+                        LensTarget::Block { slug } => map.paths_in(slug).any(|p| p == change.path),
+                        LensTarget::File { path } => path == &change.path,
+                        LensTarget::Pr => true,
+                    }
+                    && progress.lenses.iter().any(|mark| {
+                        mark.key == answer.seen_key()
+                            && mark.represented_paths.contains(&change.path)
+                            && mark.covered.get(&change.path) == Some(&change.content_hash)
+                    })
+            })
+            .map(|(answer, _)| answer.target.key(&answer.lens))
+            .collect()
     }
 
     /// None means block marks cannot cover this file. Otherwise each missing
@@ -411,6 +428,15 @@ mod tests {
         let mut progress = Progress::new();
         see(&mut progress, &first.0);
         assert!(reading.is_read(&map, &progress, &at("sql.rs", "s1")));
+        assert_eq!(
+            reading.seen_by_lenses(&map, &progress, &at("sql.rs", "s1")),
+            vec!["block:core:summary"]
+        );
+        assert!(
+            reading
+                .seen_by_lenses(&map, &progress, &at("sql.rs", "s2"))
+                .is_empty()
+        );
         assert!(!reading.is_read(&map, &progress, &at("handler.rs", "h1")));
         reading.answers[0]
             .0
@@ -419,6 +445,18 @@ mod tests {
         assert!(
             !reading.is_read(&map, &progress, &at("handler.rs", "h1")),
             "an old click cannot represent a newly explained file"
+        );
+        assert!(
+            reading
+                .seen_by_lenses(&map, &progress, &at("handler.rs", "h1"))
+                .is_empty(),
+            "newly mentioned files have no contribution from the old click"
+        );
+        reading.answers[0].0.text = "A revised explanation".into();
+        assert_eq!(
+            reading.seen_by_lenses(&map, &progress, &at("sql.rs", "s1")),
+            vec!["block:core:summary"],
+            "unchanged represented code retains its recorded contribution"
         );
         see(&mut progress, &second.0);
         assert!(

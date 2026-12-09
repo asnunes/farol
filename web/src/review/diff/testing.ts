@@ -69,6 +69,7 @@ export function file(over: Partial<FileView> = {}): FileView {
     contentVersion: "displayed-blob",
     directlyViewed: over.viewed === true && !over.covered,
     missingBlockLenses: null,
+    seenByLenses: [],
     note: null,
     lineNotes: [],
     highlights: [],
