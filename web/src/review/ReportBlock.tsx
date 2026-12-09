@@ -19,7 +19,7 @@ export function ReportBlock({ block, comments, onCite, onSeen, children }: Repor
         <h3 className="font-sans text-sm font-semibold text-ink">{lens.title}</h3><LensState lens={lens}/>
       </div>
       <div className="pl-7">
-        <div className="mt-2 max-w-[76ch] font-serif text-[0.9375rem] leading-relaxed text-ink-soft">
+        <div className="mt-2 min-w-0 font-serif text-[0.9375rem] leading-relaxed text-ink-soft">
           <ReportText lens={lens} onCite={onCite}/>
           {lens.canRemoveSeenMark && !lens.seen && <button className="mt-2 font-sans text-xs text-ink-muted underline" onClick={() => onSeen(lens, false)}>Clear previous seen mark</button>}
         </div>

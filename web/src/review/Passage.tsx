@@ -25,7 +25,7 @@ export function Passage({ reference, expanded, onToggle }: PassageProps) {
     enabled: reference.display === "excerpt" && expanded && !reference.changed && target.kind === "lines" && !!file,
   });
   if (!context) return null;
-  return <div data-reference={reference.id} className="my-3">
+  return <div data-reference={reference.id} className="my-3 min-w-0 w-full">
     <div className="flex min-w-0 items-center gap-2 border-y border-rule bg-sunken px-2 py-1 text-xs text-ink-muted">
       <Button variant="ghost" size="icon-xs" className="size-5 shrink-0" aria-expanded={expanded} aria-label={expanded ? "Collapse reference" : "Expand reference"} onClick={onToggle}>{expanded ? <ChevronDown className="size-3.5"/> : <ChevronRight className="size-3.5"/>}</Button>
       <button className="flex min-w-0 items-center gap-1 font-mono hover:text-ink" title="Open full file diff" onClick={event => context.openFile(target.path, event.currentTarget, target.kind === "lines" ? { ...target, text: reference.id } : undefined)}>

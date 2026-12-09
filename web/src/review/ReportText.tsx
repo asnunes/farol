@@ -12,7 +12,7 @@ export function ReportText({ lens, onCite }: ReportTextProps) {
   const toggle = (id: string) => setOverrides(previous => ({ ...previous, [id]: !expanded(id) }));
   const after = (node?: Element) => referenceIds(node).map(id => lens.references.find(r => r.id === id)).filter(r => r && (r.display === "excerpt" || r.highlight)).map(r => r && <Passage key={r.id} reference={r} expanded={expanded(r.id)} onToggle={() => toggle(r.id)}/>);
   if (lens.state === "missing") return <p className="text-ink-muted">Not written yet.</p>;
-  return <div className="[&_p+p]:mt-3 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-auto [&_pre]:bg-sunken [&_pre]:p-3 [&_code]:font-mono [&_code]:text-[0.85em] [&_a]:underline">
+  return <div className="report-text min-w-0 [&_p]:max-w-[76ch] [&_p+p]:mt-3 [&_li]:ml-4 [&_li]:list-disc [&_pre]:overflow-auto [&_pre]:bg-sunken [&_pre]:p-3 [&_code]:font-mono [&_code]:text-[0.85em] [&_a]:underline">
     <Markdown urlTransform={url => url.startsWith("ref:") && lens.references.some(r => "ref:" + r.id === url) ? url : defaultUrlTransform(url)} components={{
       a: ({ href, children }) => {
         const reference = lens.references.find(r => "ref:" + r.id === href);

@@ -38,7 +38,7 @@ export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSecti
           <p className="mt-1 pl-7 font-sans text-sm text-ink-muted">Not written yet — written on the next map update.</p>
         ) : (
           <>
-            <div className="mt-2 max-w-[76ch] pl-7 font-serif text-sm leading-relaxed text-ink-soft"><ReportText lens={lens} onCite={onCite}/></div>
+            <div className="mt-2 min-w-0 pl-7 font-serif text-sm leading-relaxed text-ink-soft"><ReportText lens={lens} onCite={onCite}/></div>
             {lens.canRemoveSeenMark && !lens.seen && <button className="mt-2 pl-7 text-xs text-ink-muted underline" onClick={() => onSeen(lens, false)}>Clear previous seen mark</button>}
 
           </>
