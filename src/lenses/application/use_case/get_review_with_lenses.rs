@@ -88,3 +88,60 @@ impl GetReviewWithLenses {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lenses::application::Aim;
+    use crate::lenses::domain::{Freshness, LensGroup};
+    use crate::testing::LensFixture;
+
+    #[test]
+    fn disabling_or_retargeting_a_lens_hides_its_answer_without_deleting_it() {
+        for retarget in [false, true] {
+            let fixture = LensFixture::new(&["a.rs"]);
+            let answer = fixture.answer("overview", Aim::Pr, "The old explanation.");
+            let mut catalog = fixture.catalog.read().unwrap();
+            if retarget {
+                catalog
+                    .configure(&answer.lens, Some(LensGroup::Block), None)
+                    .unwrap();
+            } else {
+                catalog.switch(&answer.lens, false).unwrap();
+            }
+            fixture.catalog.write(&catalog).unwrap();
+
+            let (_, reading) = fixture.review().execute().unwrap();
+
+            assert!(
+                reading.answers.is_empty(),
+                "answers for a disabled lens or an old target must not be drawn"
+            );
+            assert_eq!(
+                fixture.answers.find(&answer.lens, &answer.target).unwrap(),
+                Some(answer),
+                "hiding an answer must not erase the author's work"
+            );
+        }
+    }
+
+    #[test]
+    fn changing_only_the_prompt_is_reported_separately_from_changed_code() {
+        let fixture = LensFixture::new(&["a.rs"]);
+        let answer = fixture.answer("overview", Aim::Pr, "The explanation.");
+        let mut catalog = fixture.catalog.read().unwrap();
+        catalog
+            .update(&answer.lens, None, Some("Ask a different question."))
+            .unwrap();
+        fixture.catalog.write(&catalog).unwrap();
+
+        let (_, reading) = fixture.review().execute().unwrap();
+
+        assert_eq!(
+            reading.answers[0].1,
+            Freshness::Outdated { changed: 0 },
+            "a prompt change must not pretend the code changed"
+        );
+        assert_eq!(reading.answers[0].0, answer);
+    }
+}

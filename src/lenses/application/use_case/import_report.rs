@@ -153,3 +153,136 @@ impl ImportReport {
         Ok(imported)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::lenses::application::{Aim, ExportReport};
+    use crate::map::application::ExportMap;
+    use crate::map::domain::MapRepository;
+    use crate::testing::{
+        InMemoryLensAnswers, InMemoryMapRepository, InMemoryReviewDefinitions, LensFixture, slug,
+    };
+
+    #[test]
+    fn importing_an_updated_report_replaces_the_answer_set_and_keeps_the_authors_evidence() {
+        let fixture = LensFixture::new(&["a.rs"]);
+        let mut bundle = exported(&fixture);
+        bundle.answers[0].covers[0].blob = "authors-older-code".into();
+        let maps = Arc::new(InMemoryMapRepository::new());
+        let definitions = Arc::new(InMemoryReviewDefinitions::default());
+        let answers = Arc::new(InMemoryLensAnswers::default());
+        let import = ImportReport::new(
+            ImportMap::new(fixture.scope.clone(), maps.clone()),
+            definitions.clone(),
+            answers.clone(),
+        );
+        import
+            .execute(&serde_json::to_string(&bundle).unwrap())
+            .unwrap();
+        bundle.answers.truncate(1);
+
+        import
+            .execute(&serde_json::to_string(&bundle).unwrap())
+            .unwrap();
+
+        assert_eq!(
+            answers.all().unwrap(),
+            bundle.answers,
+            "answers omitted by a later delivery must disappear without replacing the author's blobs"
+        );
+        assert_eq!(definitions.load().unwrap(), Some(bundle.definitions));
+        assert!(
+            maps.load_at(&bundle.map.map.generated_at)
+                .unwrap()
+                .is_some()
+        );
+    }
+
+    #[test]
+    fn duplicate_answers_are_rejected_before_any_imported_state_is_written() {
+        let fixture = LensFixture::new(&["a.rs"]);
+        let mut bundle = exported(&fixture);
+        bundle.answers.push(bundle.answers[0].clone());
+        let maps = Arc::new(InMemoryMapRepository::new());
+        let definitions = Arc::new(InMemoryReviewDefinitions::default());
+        let answers = Arc::new(InMemoryLensAnswers::default());
+        let import = ImportReport::new(
+            ImportMap::new(fixture.scope.clone(), maps.clone()),
+            definitions.clone(),
+            answers.clone(),
+        );
+
+        let error = import
+            .execute(&serde_json::to_string(&bundle).unwrap())
+            .unwrap_err();
+
+        assert!(
+            error.to_string().contains("Duplicate answer"),
+            "the malformed bundle must explain the duplicate: {error}"
+        );
+        assert!(maps.stored_shas().unwrap().is_empty());
+        assert!(definitions.load().unwrap().is_none());
+        assert!(answers.all().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_foreign_base_preserves_the_previous_imported_definitions_and_answers() {
+        let fixture = LensFixture::new(&["a.rs"]);
+        let mut bundle = exported(&fixture);
+        let maps = Arc::new(InMemoryMapRepository::new());
+        let definitions = Arc::new(InMemoryReviewDefinitions::default());
+        let answers = Arc::new(InMemoryLensAnswers::default());
+        let import = ImportReport::new(
+            ImportMap::new(fixture.scope.clone(), maps.clone()),
+            definitions.clone(),
+            answers.clone(),
+        );
+        import
+            .execute(&serde_json::to_string(&bundle).unwrap())
+            .unwrap();
+        let before = answers.all().unwrap();
+        let previous_definitions = definitions.load().unwrap();
+        bundle.map.base = "another-base".into();
+        bundle.answers.clear();
+        bundle.definitions.lenses[0].prompt = "Different instructions".into();
+
+        let error = import
+            .execute(&serde_json::to_string(&bundle).unwrap())
+            .unwrap_err();
+
+        assert!(matches!(
+            error,
+            Error::Map(crate::map::domain::MapError::ForeignBase { .. })
+        ));
+        assert_eq!(
+            answers.all().unwrap(),
+            before,
+            "a rejected comparison must not replace the report"
+        );
+        assert_eq!(definitions.load().unwrap(), previous_definitions);
+        assert_eq!(maps.stored_shas().unwrap().len(), 1);
+    }
+
+    fn exported(fixture: &LensFixture) -> ReviewBundle {
+        fixture.answer("overview", Aim::Pr, "The change.");
+        fixture.answer("summary", Aim::Block(slug("core")), "The block.");
+        let export = ExportReport::new(
+            ExportMap::new(
+                fixture.map.versions.clone(),
+                fixture.scope.clone(),
+                "project".into(),
+            ),
+            fixture.scope.clone(),
+            fixture.catalog.clone(),
+            fixture.answers.clone(),
+        )
+        .execute()
+        .unwrap();
+        let mut bundle: ReviewBundle = serde_json::from_str(&export.body).unwrap();
+        // Import persists the version under a full commit ID, unlike the fixture's short labels.
+        bundle.map.map.generated_at = "a".repeat(40);
+        bundle.map.head = bundle.map.map.generated_at.clone();
+        bundle
+    }
+}
