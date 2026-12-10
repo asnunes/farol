@@ -142,7 +142,30 @@ impl Display for AnswerReport<'_> {
     }
 }
 
-const RULES: &str = "Answer only the configured question. Every passage must help the reviewer understand, decide or skip another reading; remove the rest and explain each fact once. Start with one short paragraph and expand only for a material decision, consequence or risk. Keep complete sentences and causal connections in the map's language. Overall explanations describe behavior; local mechanics belong in blocks. Risk answers name failure modes, not passing-test inventories. A findings question with no findings needs one sentence, not a safeguards tour. When evidence is requested, report concrete findings or material gaps. Do not put commit hashes, passing-test results or counts, CI status, executed-command lists or completed-work checklists in review prose. A failed check belongs only when it reveals a concrete issue or leaves a material question open. Never move a disabled lens's content into another answer. Omit section inventories and narration about the report itself. Length guidance is not a target. Cite declared references with [label](ref:id) and use only selected highlights, with a concrete reason. Initial disclosure comes from configuration. An empty answer means this lens does not apply; file answers longer than the change are refused. Before delivery, edit the whole report for repetition and unnecessary reading. Writing or keeping an answer changes no code or reader progress.";
+const RULES: &str = concat!(
+    "Answer only the configured question. Every passage must help the reviewer understand, ",
+    "decide or skip another reading; remove the rest and explain each fact once. Start with ",
+    "one short paragraph and expand only for a material decision, consequence or risk. Keep ",
+    "complete sentences and causal connections in the map's language. Overall explanations ",
+    "describe behavior; local mechanics belong in blocks. Risk answers name failure modes, ",
+    "not passing-test inventories. A findings question with no findings needs one sentence, ",
+    "not a safeguards tour. When evidence is requested, report concrete findings or material ",
+    "gaps. Do not put commit hashes, passing-test results or counts, CI status, ",
+    "executed-command lists or completed-work checklists in review prose. A failed check ",
+    "belongs only when it reveals a concrete issue or leaves a material question open. Never ",
+    "move a disabled lens's content into another answer. Omit section inventories and ",
+    "narration about the report itself. Approximate line counts are not a target. Follow the ",
+    "configured prompt’s sentence limits without compressing the wording. Cite declared ",
+    "references with [label](ref:id) and use only selected highlights, with a concrete ",
+    "reason. Initial disclosure comes from configuration. An empty answer means this lens ",
+    "does not apply; file answers longer than the change are refused. Each linked phrase must ",
+    "be supported by the exact code it cites; exclude unrelated lines and use separate ",
+    "references when a sentence names separate pieces of code. Before delivery, edit the ",
+    "whole report for repetition and unnecessary reading, and check each reference against ",
+    "its phrase. Give the independent reviewer the code behind every reference and resolve ",
+    "mismatches before opening the review. Writing or keeping an answer changes no code or ",
+    "reader progress.",
+);
 
 fn written(group: LensGroup) -> &'static str {
     match group {

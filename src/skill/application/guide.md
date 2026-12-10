@@ -45,8 +45,9 @@ each fact once, where it helps most.
 Start with one short paragraph that answers the configured question. Expand only
 when a concrete decision, consequence or risk would otherwise be missed. Preserve
 complete sentences and causal connections; reduce content through selection,
-not compressed wording. Treat length guidance as a signal to edit, never a
-target to fill or a rigid limit.
+not compressed wording. Treat approximate line counts as a signal to edit,
+never a target to fill. Follow the configured lens prompt’s sentence limits
+without compressing the wording.
 
 Keep each answer within its purpose:
 
@@ -79,6 +80,12 @@ where they support it. A Highlight supplies a concrete reason to inspect code;
 a supporting link stays discreet. The block context names its problem in one
 sentence. Local details belong in file or line notes when they are needed there.
 
+Each reference must show what its phrase claims. Start and end the range on the
+lines that do it: not the enclosing declaration's head, not a window printed while
+exploring, not a trailing blank line, comment or neighboring declaration. When a
+sentence names two pieces of code, give each its own reference. The CLI only
+checks that the lines exist; whether they prove the phrase is the author's check.
+
 ## Editor and reviewer loop
 
 Before delivering new or rewritten explanations, use two agents: an editor and
@@ -88,15 +95,17 @@ editor. The reviewer's acceptance concerns the writing, not the implementation.
 1. The editor prepares a complete draft grounded in the implementation and the
    available decisions.
 2. Start the reviewer with fresh context. Give it the reader-facing draft,
-   including headings, lens answers, Highlight reasons, code excerpts and optional
-   file notes, together with the relevant lens prompts and the writing rules
-   above. Do not provide the implementation conversation, plan or private
-   explanations. The reviewer must not fill gaps by consulting hidden context.
+   including headings, lens answers, Highlight reasons, the code each reference
+   currently points to and optional file notes, together with the relevant lens
+   prompts and the writing rules above. Do not provide the implementation
+   conversation, plan or private explanations. The reviewer must not fill gaps by consulting hidden context.
 3. The reviewer briefly states what it understood, then reports comprehension
    questions and writing-rule violations separately. Each objection quotes the
    passage and explains what was unclear or which rule was broken. It checks for
    missing concepts, unclear subjects or conditions, disconnected reasoning and
-   truncated phrasing. Optional stylistic suggestions stay separate.
+   truncated phrasing. For every linked phrase, it reads the referenced code and
+   reports any excerpt that does not show what the phrase claims or that cites
+   more or less than it. Optional stylistic suggestions stay separate.
 4. The editor resolves the feedback in the draft itself. Answering the reviewer
    only in the agents' conversation does not fix the report. Establish missing
    facts from the implementation or ask the user; never invent an explanation to
@@ -105,7 +114,8 @@ editor. The reviewer's acceptance concerns the writing, not the implementation.
    comprehension question or writing-rule violation remains. Do not substitute
    a word quota or a fixed number of rounds for this acceptance.
 
-Submit the accepted version. If its meaning changes afterward, send the changed
+Submit the accepted version, and open or hand over the review only after that
+acceptance. If its meaning changes afterward, send the changed
 text back to the reviewer in the context of the report. If an independent
 reviewer is unavailable, tell the user this step could not be completed; do not
 present self-review as independent acceptance.

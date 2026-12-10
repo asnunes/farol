@@ -24,6 +24,9 @@ Do not assume their repository contains Farol's build commands.
    original coordinates contain different code, revise it deliberately.
 6. Confirm that the report contains the version accepted by the reviewer. Run
    `farol map check --base <base>` and `farol lens pending --base <base>`.
+   For every written answer, run `farol lens show` and read each reference's
+   lines at HEAD next to the phrase that links them; fix any reference whose
+   excerpt does not show what its phrase claims before opening the review.
    Finish with `farol open <base>` and give the review URL. Respect the existing
    browser preference unless the user explicitly requested an override.
 
