@@ -6,7 +6,8 @@ export async function revalidate(client: QueryClient, queryKey: QueryKey) {
   await client.cancelQueries({
     queryKey,
     fetchStatus: "fetching",
-    predicate: query => query.state.data === undefined,
+    predicate: (query) => query.state.data === undefined,
   });
+
   return client.invalidateQueries({ queryKey });
 }

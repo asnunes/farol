@@ -19,6 +19,7 @@ export function colourHunk(hunk: Hunk, tokenize: Tokenize): Token[][] {
   const fresh = tokenize(side("removed").join("\n"));
 
   const at = { old: 0, fresh: 0 };
+
   return hunk.lines.map((line) => {
     const plain = [{ content: line.content }];
 
@@ -29,8 +30,10 @@ export function colourHunk(hunk: Hunk, tokenize: Tokenize): Token[][] {
     // one it was read from leaves the other behind by a line for every context
     // line, and every row after the first deletion shows the wrong code.
     const row = fresh[at.fresh] ?? plain;
+
     at.old++;
     at.fresh++;
+
     return row;
   });
 }

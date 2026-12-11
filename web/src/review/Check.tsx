@@ -6,7 +6,14 @@ import { Button } from "@/components/ui/button";
  * is a button already and one cannot hold another. Placed so the mark lands
  * where it sat inside the row, and the row's padding keeps the name where it
  * was: a mark a pixel off down a column of them reads as crooked. */
-export function Check({ done, label, onClick, children }: CheckProps) {
+export function Check({
+  done,
+  label,
+  onClick,
+  children,
+  disabled = false,
+  description,
+}: CheckProps) {
   return (
     <Button
       variant="ghost"
@@ -14,7 +21,8 @@ export function Check({ done, label, onClick, children }: CheckProps) {
       className="check absolute top-1/2 left-[5px] z-10 size-5 -translate-y-1/2 hover:bg-sunken"
       aria-label={label}
       aria-pressed={done}
-      title={label}
+      title={description ?? label}
+      disabled={disabled}
       onClick={onClick}
     >
       {children}
@@ -23,6 +31,8 @@ export function Check({ done, label, onClick, children }: CheckProps) {
 }
 
 type CheckProps = {
+  disabled?: boolean;
+  description?: string;
   done: boolean;
   /** What pressing it does, and to which row. */
   label: string;

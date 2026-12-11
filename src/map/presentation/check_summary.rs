@@ -2,7 +2,7 @@
 
 use std::fmt::{self, Display};
 
-use crate::map::application::{CheckReport, FOCUS_PER_BLOCK};
+use crate::map::application::CheckReport;
 
 /// What the self-test found.
 pub struct CheckSummary<'a>(pub &'a CheckReport);
@@ -34,18 +34,6 @@ impl Display for CheckSummary<'_> {
                 f,
                 "{} deactivated line note(s) still undecided. Run `farol map derive`\nto list them, then restore or discard each one.",
                 report.pending_orphans
-            )?;
-        }
-
-        if !report.focus_hints.is_empty() {
-            writeln!(
-                f,
-                "What the blocks open: {}.",
-                report.focus_hints.join("; ")
-            )?;
-            writeln!(
-                f,
-                "A block opens the code worth checking, rarely more than {FOCUS_PER_BLOCK} files."
             )?;
         }
 

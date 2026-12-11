@@ -1,5 +1,9 @@
 import { ExternalLink } from "lucide-react";
-import { DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { OpenedPullView } from "@/api";
 
 /** What the dialog says once the pull request is open: which one, and a way
@@ -7,7 +11,9 @@ import type { OpenedPullView } from "@/api";
 export function Opened({ opened }: OpenedProps) {
   return (
     <DialogHeader>
-      <DialogTitle className="font-sans text-base text-ink">Pull request #{opened.number} opened</DialogTitle>
+      <DialogTitle className="font-sans text-base text-ink">
+        Pull request #{opened.number} opened
+      </DialogTitle>
       <DialogDescription className="text-ink-muted">
         <a
           href={opened.url}

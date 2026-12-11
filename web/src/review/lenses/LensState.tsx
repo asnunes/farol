@@ -6,9 +6,12 @@ import type { LensView } from "@/api";
  * holds, so the page only says when it knows something changed. */
 export function LensState({ lens }: LensStateProps) {
   if (lens.state === "missing") return null;
+
   return (
     <>
-      <span className="written text-xs text-faint">written at {lens.writtenAt}</span>
+      <span className="written text-xs text-faint">
+        written at {lens.writtenAt}
+      </span>
       {lens.state === "outdated" && (
         <span className="outdated rounded-full bg-highlight-dim px-2 text-[0.6875rem] text-highlight">
           {lens.changed === 0

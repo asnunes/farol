@@ -14,7 +14,10 @@ export function quoted(comment: CommentView): string {
  * block it is about. */
 export function where(thread: CommentView): string {
   const lines = linesOf(thread);
-  return lines ? `${lines.path.split("/").pop()}:${span(lines, "–")}` : thread.at;
+
+  return lines
+    ? `${lines.path.split("/").pop()}:${span(lines, "–")}`
+    : thread.at;
 }
 
 /** How a span of lines is written down, in the one place both the label on
@@ -23,14 +26,26 @@ export function where(thread: CommentView): string {
  * The side is written only when it is the old one: both sides number from one,
  * so the numbers alone would name two places, and the unmarked form has to keep
  * meaning what it has always meant — the file as it now reads. */
-export function span(comment: { side: Side; from: number; to: number }, dash = "-"): string {
+export function span(
+  comment: { side: Side; from: number; to: number },
+  dash = "-",
+): string {
   const lines =
-    comment.from === comment.to ? `${comment.from}` : `${comment.from}${dash}${comment.to}`;
+    comment.from === comment.to
+      ? `${comment.from}`
+      : `${comment.from}${dash}${comment.to}`;
+
   return comment.side === "old" ? `${lines} (old)` : lines;
 }
 
 /** The name of a box opened on lines: "Thread on line 12", "Thread on lines
  * 12–14". */
-export function threadOn(lines: { side: Side; from: number; to: number }): string {
-  return lines.from === lines.to ? `Thread on line ${span(lines, "–")}` : `Thread on lines ${span(lines, "–")}`;
+export function threadOn(lines: {
+  side: Side;
+  from: number;
+  to: number;
+}): string {
+  return lines.from === lines.to
+    ? `Thread on line ${span(lines, "–")}`
+    : `Thread on lines ${span(lines, "–")}`;
 }

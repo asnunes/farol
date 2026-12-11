@@ -19,13 +19,20 @@ import type { Anchor, Commentary } from "../line";
 export function AtLine({ at, commentary }: AtLineProps) {
   const { path, comments, actions, select } = commentary;
   const here = commentsAt(comments, at);
-  const loose = actions.looseOn(path).filter(({ lines }) => lines && numberOn(at[lines.side], lines.side) === lines.to);
+
+  const loose = actions
+    .looseOn(path)
+    .filter(
+      ({ lines }) => lines && numberOn(at[lines.side], lines.side) === lines.to,
+    );
 
   // The box sits where the finished comment will: under the last line of the
   // span, on the side it was dragged on, which is where the reader stopped
   // reading to write it.
   const span = select.composing;
-  const writing = span !== null && numberOn(at[span.side], span.side) === span.to;
+
+  const writing =
+    span !== null && numberOn(at[span.side], span.side) === span.to;
 
   if (here.length === 0 && loose.length === 0 && !writing) return null;
 
@@ -45,13 +52,22 @@ export function AtLine({ at, commentary }: AtLineProps) {
             if (await actions.add({ path, ...span }, body)) select.close();
           }}
           agent={actions.agent}
-          onSaveAndSend={async (body,...to) => {
-            await actions.addAndSend({ path, ...span }, body, select.close,...to);
+          onSaveAndSend={async (body, ...to) => {
+            await actions.addAndSend(
+              { path, ...span },
+              body,
+              select.close,
+              ...to,
+            );
           }}
           onAddAsPending={
             actions.pendingOffered
               ? async (body) => {
-                  await actions.addAsPending({ path, ...span }, body, select.close);
+                  await actions.addAsPending(
+                    { path, ...span },
+                    body,
+                    select.close,
+                  );
                 }
               : undefined
           }

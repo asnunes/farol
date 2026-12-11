@@ -1,7 +1,8 @@
+import { ClearSeenMark } from "./ClearSeenMark";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LensState } from "@/review/lenses/LensState";
-import { LensText } from "@/review/lenses/LensText";
+import { ReportText } from "@/review/ReportText";
 import { SeenBox } from "@/review/lenses/SeenBox";
 import { ProseThreads } from "@/review/ProseThreads";
 import type { LensActions } from "@/hooks/useComments";
@@ -10,14 +11,26 @@ import type { CitationView, LensView } from "@/api";
 
 /** One lens of the pull request or of a block: open, in the flow of the
  * reading, and folded away with its chevron the way a file is. */
-export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSectionProps) {
+export function LensSection({
+  lens,
+  onCite,
+  onSeen,
+  comments,
+  folds,
+}: LensSectionProps) {
   // Seen folds it away, like a file marked read, unless the reader said
   // otherwise against the mark it has now.
-  const open = folds.isOpen(lens.key, lens.seen);
-  const setOpen = (next: boolean) => folds.set(lens.key, lens.seen, next);
+  const open = folds.isOpen(lens.key, false);
+  const setOpen = (next: boolean) => folds.set(lens.key, false, next);
 
   return (
-    <section className="lens border-b border-rule bg-ground px-4 py-3 md:px-6" data-lens={lens.id} data-lens-key={lens.key} data-place data-done={lens.seen ? "true" : undefined}>
+    <section
+      className="lens border-b border-rule bg-ground px-4 py-3 md:px-6"
+      data-lens={lens.id}
+      data-lens-key={lens.key}
+      data-place
+      data-done={lens.seen ? "true" : undefined}
+    >
       <div className="flex items-center gap-2">
         <Button
           variant="ghost"
@@ -27,22 +40,34 @@ export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSecti
           aria-label={open ? `Collapse ${lens.title}` : `Expand ${lens.title}`}
           onClick={() => setOpen(!open)}
         >
-          {open ? <ChevronDown className="size-3.5" aria-hidden="true" /> : <ChevronRight className="size-3.5" aria-hidden="true" />}
+          {open ? (
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          ) : (
+            <ChevronRight className="size-3.5" aria-hidden="true" />
+          )}
         </Button>
         <SeenBox lens={lens} onSeen={onSeen} />
-        <h3 className={`font-sans text-sm font-semibold ${lens.seen ? "text-ink-muted" : "text-ink"}`}>{lens.title}</h3>
+        <h3
+          className={`font-sans text-sm font-semibold ${lens.seen ? "text-ink-muted" : "text-ink"}`}
+        >
+          {lens.title}
+        </h3>
         <LensState lens={lens} />
       </div>
       {open &&
         (lens.state === "missing" ? (
-          <p className="mt-1 pl-7 font-sans text-sm text-ink-muted">Not written yet — written on the next map update.</p>
+          <p className="mt-1 pl-7 font-sans text-sm text-ink-muted">
+            Not written yet — written on the next map update.
+          </p>
         ) : (
           <>
-            <LensText
-              className={`mt-1 max-w-[72ch] pl-7 font-serif text-sm leading-relaxed text-ink-soft ${lens.state === "outdated" ? "opacity-70" : ""}`}
-              text={lens.text}
-              citations={lens.citations}
-              onCite={onCite}
+            <div className="mt-2 min-w-0 pl-7 font-serif text-sm leading-relaxed text-ink-soft">
+              <ReportText lens={lens} onCite={onCite} />
+            </div>
+            <ClearSeenMark
+              lens={lens}
+              onSeen={onSeen}
+              className="mt-2 pl-7 text-xs text-ink-muted underline"
             />
           </>
         ))}
@@ -51,7 +76,9 @@ export function LensSection({ lens, onCite, onSeen, comments, folds }: LensSecti
           started only on a lens open with something written. */}
       <div className="pl-7">
         <ProseThreads
-          about={open && lens.target ? { lens: lens.id, target: lens.target } : null}
+          about={
+            open && lens.target ? { lens: lens.id, target: lens.target } : null
+          }
           label={`Thread on the ${lens.title} lens`}
           threads={comments.onLens(lens.key)}
           actions={comments}

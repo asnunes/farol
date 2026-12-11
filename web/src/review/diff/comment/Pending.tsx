@@ -20,7 +20,7 @@ import type { CommentView, RemotePendingView } from "@/api";
  * request's page or left by a thread that was closed: then there is no
  * conversation to ask the agent from. */
 export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
-  const hasRecipients=useHasRecipients();
+  const hasRecipients = useHasRecipients();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const by = thread?.pending?.name ?? "you";
@@ -56,13 +56,22 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
       <div className="flex items-center gap-2 border-b border-rule px-2.5 py-1.5 font-sans text-xs text-ink-muted">
         <span className="agent-split inline-flex items-center gap-1.5 rounded-full border border-rule-strong px-2 text-[0.6875rem] font-medium text-ink-soft">
           <span
-            className={published ? "size-1.5 rounded-full bg-add-ink" : "size-1.5 rounded-full bg-highlight"}
+            className={
+              published
+                ? "size-1.5 rounded-full bg-add-ink"
+                : "size-1.5 rounded-full bg-highlight"
+            }
             aria-hidden="true"
           />
           {published ? "Published" : "Pending"}
         </span>
         {published && remote.url ? (
-          <a href={remote.url} target="_blank" rel="noreferrer" className="text-add-ink hover:underline">
+          <a
+            href={remote.url}
+            target="_blank"
+            rel="noreferrer"
+            className="text-add-ink hover:underline"
+          >
             view on GitHub ↗
           </a>
         ) : (
@@ -100,13 +109,20 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
             >
               Save
             </Button>
-            <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setEditing(false)}>
+            <Button
+              size="xs"
+              variant="ghost"
+              className="text-ink-muted"
+              onClick={() => setEditing(false)}
+            >
               Cancel
             </Button>
           </div>
         </div>
       ) : (
-        <Prose className="body px-3 py-2 font-sans text-sm leading-relaxed text-ink">{remote.body ?? ""}</Prose>
+        <Prose className="body px-3 py-2 font-sans text-sm leading-relaxed text-ink">
+          {remote.body ?? ""}
+        </Prose>
       )}
 
       {/* A submitted comment is the pull request's now: nothing here can
@@ -126,18 +142,43 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
           </Button>
           {/* What the agent wrote can be written again; what the reviewer
               wrote is theirs, and the agent is asked about it instead. */}
-          {thread && (hasRecipients || (thread.pending?.by === "agent" ? actions.pendingAgent : actions.agent)) &&
+          {thread &&
+            (hasRecipients ||
+              (thread.pending?.by === "agent"
+                ? actions.pendingAgent
+                : actions.agent)) &&
             (thread.pending?.by === "agent" ? (
-              <Generate pending={actions.pendingFor(thread.id)} agent={actions.pendingAgent} label="Regenerate" onGenerate={(note,...to) => actions.generate(thread.id, note,...to)} />
+              <Generate
+                pending={actions.pendingFor(thread.id)}
+                agent={actions.pendingAgent}
+                label="Regenerate"
+                onGenerate={(note, ...to) =>
+                  actions.generate(thread.id, note, ...to)
+                }
+              />
             ) : (
-              <span className="agent-split inline-flex items-center">{actions.agent && <Button
-                variant="outline"
-                size="xs"
-                className="h-6 px-2 font-sans"
-                onClick={() => void actions.send(thread.id)}
-              >
-                Ask <HarnessMark harness={actions.agent ?? ""} className="text-current" /> about it
-              </Button>}<RecipientMenu label="Ask" standalone={!actions.agent} onChoose={to=>void actions.send(thread.id,to)}/></span>
+              <span className="agent-split inline-flex items-center">
+                {actions.agent && (
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    className="h-6 px-2 font-sans"
+                    onClick={() => void actions.send(thread.id)}
+                  >
+                    Ask{" "}
+                    <HarnessMark
+                      harness={actions.agent ?? ""}
+                      className="text-current"
+                    />{" "}
+                    about it
+                  </Button>
+                )}
+                <RecipientMenu
+                  label="Ask"
+                  standalone={!actions.agent}
+                  onChoose={(to) => void actions.send(thread.id, to)}
+                />
+              </span>
             ))}
           <Button
             variant="ghost"
@@ -165,7 +206,16 @@ type PendingProps = {
   thread: CommentView | null;
   /** Undefined until GitHub has answered. */
   remote: RemotePendingView | undefined;
-  actions: Pick<CommentActions, "agent" | "pendingAgent" | "editPending" | "removePending" | "pendingFor" | "generate" | "send">;
+  actions: Pick<
+    CommentActions,
+    | "agent"
+    | "pendingAgent"
+    | "editPending"
+    | "removePending"
+    | "pendingFor"
+    | "generate"
+    | "send"
+  >;
   /** An agent owes something on the thread, so nothing is offered meanwhile. */
   busy: boolean;
 };

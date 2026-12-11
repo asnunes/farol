@@ -1,10 +1,4 @@
-import {
-  act,
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-} from "@/testing/queries";
+import { act, cleanup, fireEvent, render, screen } from "@/testing/queries";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { Diff } from "./Diff";
 import { file, noComments } from "./testing";
@@ -15,8 +9,10 @@ const { tokenize } = vi.hoisted(() => ({
     code.split("\n").map((content) => [{ content }]),
   ),
 }));
+
 vi.mock("@/hooks/useHighlight", () => ({ useHighlight: () => tokenize }));
 const callbacks = new Map<Element, IntersectionObserverCallback>();
+
 beforeEach(() => {
   tokenize.mockClear();
   callbacks.clear();
@@ -41,12 +37,14 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
 });
+
 function near(el: Element, visible: boolean) {
   callbacks.get(el)!(
     [{ target: el, isIntersecting: visible } as IntersectionObserverEntry],
     {} as IntersectionObserver,
   );
 }
+
 function diff(): FileDiff {
   return {
     path: "sample.rs",
@@ -71,11 +69,13 @@ function diff(): FileDiff {
     ],
   };
 }
+
 it("only colours nearby portions of one large hunk and reuses unchanged visible colours", () => {
   const source = diff(),
     subject = file({ path: source.path }),
     comments: [] = [],
     actions = noComments();
+
   const { container, rerender } = render(
     <Diff
       diff={source}
@@ -85,12 +85,15 @@ it("only colours nearby portions of one large hunk and reuses unchanged visible 
       actions={actions}
     />,
   );
+
   const windows = container.querySelectorAll(".diff-window");
+
   expect(windows).toHaveLength(3);
   expect(tokenize).not.toHaveBeenCalled();
   act(() => near(windows[0], true));
   expect(container.querySelectorAll(".row")).toHaveLength(80);
   const calls = tokenize.mock.calls.length;
+
   rerender(
     <Diff
       diff={source}
@@ -112,6 +115,7 @@ it("only colours nearby portions of one large hunk and reuses unchanged visible 
 it("keeps a draft and its selected range while the editor is offscreen", () => {
   const source = diff();
   const actions = noComments();
+
   const { container } = render(
     <Diff
       diff={source}
@@ -121,13 +125,17 @@ it("keeps a draft and its selected range while the editor is offscreen", () => {
       actions={actions}
     />,
   );
+
   const windows = container.querySelectorAll(".diff-window");
+
   act(() => near(windows[0], true));
   const button = screen.getByRole("button", { name: "Comment on new line 79" });
+
   fireEvent.keyDown(button, { key: "ArrowDown", shiftKey: true });
   fireEvent.keyDown(button, { key: "ArrowDown", shiftKey: true });
   fireEvent.click(button);
   const editor = screen.getByRole("textbox");
+
   fireEvent.change(editor, { target: { value: "Keep this draft" } });
   act(() => {
     near(windows[0], false);
@@ -136,7 +144,7 @@ it("keeps a draft and its selected range while the editor is offscreen", () => {
   expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe(
     "Keep this draft",
   );
-  fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+  fireEvent.click(screen.getByRole("button", { name: "Save locally" }));
   expect(actions.add).toHaveBeenCalledWith(
     { path: "sample.rs", side: "new", from: 79, to: 81 },
     "Keep this draft",
@@ -145,6 +153,7 @@ it("keeps a draft and its selected range while the editor is offscreen", () => {
 it("does not accumulate rendered rows after visiting 180 files in a 352-file review", () => {
   const source = diff(),
     actions = noComments();
+
   const { container } = render(
     <main className="pane">
       {Array.from({ length: 352 }, (_, i) => (
@@ -159,7 +168,9 @@ it("does not accumulate rendered rows after visiting 180 files in a 352-file rev
       ))}
     </main>,
   );
+
   const windows = container.querySelectorAll(".diff-window");
+
   for (let i = 0; i < 180; i++)
     act(() => {
       if (i) near(windows[(i - 1) * 3], false);

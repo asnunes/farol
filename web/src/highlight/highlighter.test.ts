@@ -48,13 +48,16 @@ it("reuses the tokenizer identity so unrelated renders do not invalidate hunk co
 it("colours a window inside a multiline comment like the complete syntax stream", async () => {
   await load("rust");
   const tokenize = tokenizerFor("rust")!;
+
   const lines = [
     "/* begin",
     ...Array.from({ length: 180 }, () => "still inside the comment"),
     "end */",
     "pub fn x() {}",
   ];
+
   const complete = tokenize(lines.join("\n"));
+
   expect(tokenize.range!(lines, 100, 110)).toEqual(complete.slice(100, 110));
   expect(tokenize.range!(lines, 178, 184)).toEqual(complete.slice(178, 184));
 });
@@ -65,6 +68,7 @@ it("colours an anonymous Go struct literal without locking up the page", async (
   // the moment the window holding it scrolled near.
   await load("go");
   const tokenize = tokenizerFor("go")!;
+
   const lines = [
     "func handler(w http.ResponseWriter) {",
     "\trequire.NoError(t, json.NewEncoder(w).Encode(struct {",

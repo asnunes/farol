@@ -1,6 +1,11 @@
 import { Check, ChevronDown } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import type { PullRequestView, ReviewMode as Mode } from "@/api";
 
 /** Which review this is, why farol thinks so, and the way to say otherwise.
@@ -22,7 +27,8 @@ export function ReviewMode({ pull, onChoose, switching }: ReviewModeProps) {
           className="review-mode h-auto shrink-0 gap-1 px-1 font-mono text-xs font-normal text-ink-muted hover:text-ink"
           title={`${NAMES[current]} — ${pull.mode.reason}`}
         >
-          Mode: <span className="font-semibold text-ink-soft">{NAMES[current]}</span>
+          Mode:{" "}
+          <span className="font-semibold text-ink-soft">{NAMES[current]}</span>
           <ChevronDown className="size-3" aria-hidden="true" />
         </LoadingButton>
       </DropdownMenuTrigger>
@@ -39,7 +45,9 @@ export function ReviewMode({ pull, onChoose, switching }: ReviewModeProps) {
           >
             <span className="flex items-center gap-1.5 font-sans text-sm">
               {NAMES[mode]}
-              {mode === current && <Check className="size-3.5" aria-label="current" />}
+              {mode === current && (
+                <Check className="size-3.5" aria-label="current" />
+              )}
             </span>
             <span className="font-sans text-xs text-ink-muted">
               {mode === current ? capitalized(pull.mode.reason) : WHAT[mode]}
@@ -56,7 +64,10 @@ function capitalized(reason: string): string {
   return `${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`;
 }
 
-const NAMES: Record<Mode, string> = { self: "Self review", peer: "Peer review" };
+const NAMES: Record<Mode, string> = {
+  self: "Self review",
+  peer: "Peer review",
+};
 
 const WHAT: Record<Mode, string> = {
   self: "Your branch: the agent may change the code.",

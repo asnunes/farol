@@ -2,7 +2,14 @@ import { useHasRecipients } from "@/hooks/useRecipients";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { usePullRequestForm } from "@/hooks/usePullRequestForm";
 import { GenerateDraft } from "@/review/pull/GenerateDraft";
 import { Opened } from "@/review/pull/Opened";
@@ -14,8 +21,13 @@ import type { PullRequestView } from "@/api";
  * is one: the button, and the dialog it opens. What the form holds lives in
  * `usePullRequestForm`; the pieces of the form are drawn by their own
  * components. */
-export function CreatePullRequest({ pull, branch, agent, github }: CreatePullRequestProps) {
-  const hasRecipients=useHasRecipients();
+export function CreatePullRequest({
+  pull,
+  branch,
+  agent,
+  github,
+}: CreatePullRequestProps) {
+  const hasRecipients = useHasRecipients();
   const [open, setOpen] = useState(false);
   const form = usePullRequestForm(pull.draft, github);
   // Pushed means the host has the branch; without it, Create pushes first.
@@ -54,7 +66,9 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
           ) : (
             <>
               <DialogHeader>
-                <DialogTitle className="font-sans text-base text-ink">Create pull request</DialogTitle>
+                <DialogTitle className="font-sans text-base text-ink">
+                  Create pull request
+                </DialogTitle>
                 <DialogDescription className="text-ink-muted">
                   {pushed ? (
                     <>
@@ -62,8 +76,8 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
                     </>
                   ) : (
                     <>
-                      <code className="font-mono text-ink">{branch}</code> is not on GitHub yet: farol pushes it to
-                      origin first.
+                      <code className="font-mono text-ink">{branch}</code> is
+                      not on GitHub yet: farol pushes it to origin first.
                     </>
                   )}
                 </DialogDescription>
@@ -78,7 +92,12 @@ export function CreatePullRequest({ pull, branch, agent, github }: CreatePullReq
               )}
               <PullRequestFields form={form} />
               <DialogFooter>
-                <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="text-ink-muted"
+                  onClick={() => setOpen(false)}
+                >
                   Cancel
                 </Button>
                 <LoadingButton

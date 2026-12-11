@@ -8,6 +8,7 @@ function clipboard(writeText = vi.fn().mockResolvedValue(undefined)) {
     value: { writeText },
     configurable: true,
   });
+
   return writeText;
 }
 
@@ -19,12 +20,15 @@ describe("copying a path", () => {
     // The point of it: pasting into a terminal or a message, where the
     // directory is most of the value.
     const writeText = clipboard();
+
     render(<CopyPath path="src/map/domain/review_map/mod.rs" />);
 
     fireEvent.click(screen.getByRole("button"));
 
     await waitFor(() =>
-      expect(writeText).toHaveBeenCalledWith("src/map/domain/review_map/mod.rs"),
+      expect(writeText).toHaveBeenCalledWith(
+        "src/map/domain/review_map/mod.rs",
+      ),
     );
   });
 
@@ -36,7 +40,9 @@ describe("copying a path", () => {
 
     await screen.findByLabelText("Path copied");
     vi.advanceTimersByTime(2000);
-    await waitFor(() => expect(screen.getByLabelText("Copy path")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByLabelText("Copy path")).toBeTruthy(),
+    );
   });
 
   it("says nothing when the clipboard refuses", async () => {
@@ -47,7 +53,9 @@ describe("copying a path", () => {
 
     fireEvent.click(screen.getByRole("button"));
 
-    await waitFor(() => expect(screen.getByLabelText("Copy path")).toBeTruthy());
+    await waitFor(() =>
+      expect(screen.getByLabelText("Copy path")).toBeTruthy(),
+    );
     expect(screen.queryByLabelText("Path copied")).toBeNull();
   });
 });

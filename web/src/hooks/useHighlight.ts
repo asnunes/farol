@@ -18,11 +18,13 @@ export function useHighlight(path: string | null): Tokenize | null {
     if (!language || !visible) return;
 
     let watching = true;
+
     void load(language).then(() => {
       // A grammar that arrives after the reader has moved on is not worth a
       // repaint, and setting state on a gone component is how that shows up.
       if (watching) setReady((n) => n + 1);
     });
+
     return () => {
       watching = false;
     };
@@ -30,5 +32,6 @@ export function useHighlight(path: string | null): Tokenize | null {
 
   // `ready` is not read: it exists to make the arrival of a grammar a render.
   void ready;
+
   return language && visible ? tokenizerFor(language) : null;
 }

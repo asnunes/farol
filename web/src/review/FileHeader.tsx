@@ -1,3 +1,5 @@
+import { ViewToggle } from "./ViewToggle";
+import type { DiffView } from "@/hooks/useDiffView";
 import { ChevronDown, ChevronRight, MessageSquare } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -13,7 +15,15 @@ import type { CommentView, FileView } from "@/api";
  * file read never means scrolling back up to find the box. The block band above
  * it does not stick: it is read once, at the start of the block, and pinning it
  * would spend the top of the screen on prose the reader has already finished. */
-export function FileHeader({ file, open, onToggleOpen, onToggleViewed, comments }: FileHeaderProps) {
+export function FileHeader({
+  file,
+  view,
+  onView,
+  open,
+  onToggleOpen,
+  onToggleViewed,
+  comments,
+}: FileHeaderProps) {
   const { dir, name } = splitPath(file.path);
   const unanswered = comments.length;
 
@@ -24,21 +34,21 @@ export function FileHeader({ file, open, onToggleOpen, onToggleViewed, comments 
             is when they decide to. Once read, it folds whole, and opens from
             here again. */}
         {(!speaksAbout(file) || file.viewed) && (
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className="fold size-5 text-faint hover:bg-transparent hover:text-ink"
-          aria-expanded={open}
-          aria-label={open ? "Collapse this file" : "Expand this file"}
-          title={open ? "Collapse this file" : "Expand this file"}
-          onClick={onToggleOpen}
-        >
-          {open ? (
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          ) : (
-            <ChevronRight className="size-3.5" aria-hidden="true" />
-          )}
-        </Button>
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            className="fold size-5 text-faint hover:bg-transparent hover:text-ink"
+            aria-expanded={open}
+            aria-label={open ? "Collapse this file" : "Expand this file"}
+            title={open ? "Collapse this file" : "Expand this file"}
+            onClick={onToggleOpen}
+          >
+            {open ? (
+              <ChevronDown className="size-3.5" aria-hidden="true" />
+            ) : (
+              <ChevronRight className="size-3.5" aria-hidden="true" />
+            )}
+          </Button>
         )}
 
         {/* A checkbox, and built as one: it was a button pretending, with
@@ -48,8 +58,12 @@ export function FileHeader({ file, open, onToggleOpen, onToggleViewed, comments 
           checked={file.viewed}
           disabled={file.covered}
           onCheckedChange={onToggleViewed}
-          aria-label="Mark as read"
-          title={file.covered ? "Read through its block's lenses" : "Mark as read — key ;"}
+          aria-label="Mark as seen"
+          title={
+            file.covered
+              ? "Seen through its block's lenses"
+              : "Mark as seen — key ;"
+          }
         />
 
         <span title={statusName(file.status)} className="flex">
@@ -64,7 +78,6 @@ export function FileHeader({ file, open, onToggleOpen, onToggleViewed, comments 
         {/* Keyed by path so moving to another file cannot inherit the tick from
             the one before it. */}
         <CopyPath key={file.path} path={file.path} />
-
       </div>
 
       <div className="right flex shrink-0 items-center gap-3 md:gap-4">
@@ -84,12 +97,15 @@ export function FileHeader({ file, open, onToggleOpen, onToggleViewed, comments 
           <span className="a text-add-ink">+{file.additions}</span>{" "}
           <span className="d text-del-ink">−{file.deletions}</span>
         </div>
+        {open && <ViewToggle view={view} onChange={onView} />}
       </div>
     </div>
   );
 }
 
 type FileHeaderProps = {
+  view: DiffView;
+  onView: (view: DiffView) => void;
   file: FileView;
   open: boolean;
   onToggleOpen: () => void;

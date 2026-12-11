@@ -8,9 +8,16 @@ import type { SyncedView } from "@/api";
  * What it did is told by the caller, over the review, and not beside the
  * button: words appearing here pushed the bar about and then took it back. A
  * refusal goes where every other one does. */
-export function SyncReads({ onSync, onSynced, busy, blocked, synced }: SyncReadsProps) {
+export function SyncReads({
+  onSync,
+  onSynced,
+  busy,
+  blocked,
+  synced,
+}: SyncReadsProps) {
   async function sync() {
     const synced = await onSync();
+
     if (synced) onSynced(described(synced));
   }
 
@@ -37,7 +44,10 @@ export function SyncReads({ onSync, onSynced, busy, blocked, synced }: SyncReads
       {/* A dot for what is still to send, the way an unsaved file says it:
           green when there is nothing to send, quiet when nobody could ask. */}
       {synced === false && (
-        <span className="absolute top-0 right-0 size-1.5 rounded-full bg-highlight" aria-hidden="true" />
+        <span
+          className="absolute top-0 right-0 size-1.5 rounded-full bg-highlight"
+          aria-hidden="true"
+        />
       )}
     </LoadingButton>
   );
@@ -46,13 +56,16 @@ export function SyncReads({ onSync, onSynced, busy, blocked, synced }: SyncReads
 /** Whether the marks are already there, as the button's name ends. */
 function said(synced: boolean | null): string {
   if (synced === null) return "";
+
   return synced ? " (in sync)" : " (not in sync)";
 }
 
 /** What the sync did, in the fewest words that say it. */
 function described(synced: SyncedView): string {
   const parts = [`${synced.marked} marked`];
+
   if (synced.unmarked > 0) parts.push(`${synced.unmarked} unmarked`);
+
   return `Read marks synced: ${parts.join(", ")} on #${synced.number}`;
 }
 

@@ -3,12 +3,14 @@ export type { ReviewInfo };
 
 /** A document binds once. Later alias changes must never retarget its writes. */
 export function bindSession(review: ReviewInfo) {
-  if (bound && bound.id !== review.id) throw new Error("This page already has a review.");
+  if (bound && bound.id !== review.id)
+    throw new Error("This page already has a review.");
   bound = review;
 }
 
 export function sessionPath(resource = "", id = bound?.id) {
   if (!id) throw new Error("Open a review before using its API.");
+
   return `/api/sessions/${id}${resource}`;
 }
 

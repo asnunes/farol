@@ -9,11 +9,19 @@ export function UpdateRow({ item, onJump }: UpdateRowProps) {
     <Row
       mark={
         <span
-          className={cn("mt-1.5 size-[7px] rounded-full", item.read ? "border border-rule-strong" : "bg-highlight")}
+          className={cn(
+            "mt-1.5 size-[7px] rounded-full",
+            item.read ? "border border-rule-strong" : "bg-highlight",
+          )}
           aria-label={item.read ? undefined : "new"}
         />
       }
-      line={<><HarnessMark harness={item.who} className="text-current" /> {item.what}</>}
+      line={
+        <>
+          <HarnessMark harness={item.who} className="text-current" />{" "}
+          {item.what}
+        </>
+      }
       thread={item.thread}
       when={ago(item.at)}
       excerpt={item.excerpt}

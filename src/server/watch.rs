@@ -51,6 +51,20 @@ pub(super) fn spawn(
             return;
         }
 
+        let config_dir = crate::shared::paths::config_dir().ok();
+        if let Some(dir) = &config_dir
+            && let Err(error) = std::fs::create_dir_all(dir).and_then(|_| {
+                watcher
+                    .watch(dir, RecursiveMode::NonRecursive)
+                    .map_err(std::io::Error::other)
+            })
+        {
+            eprintln!(
+                "warning: cannot watch configuration {}: {error}",
+                dir.display()
+            );
+        }
+
         // Linked worktrees keep maps privately but branch refs in the common
         // directory. Its root also carries packed-refs; objects need no watch.
         if common_dir != git_dir {
@@ -75,7 +89,18 @@ pub(super) fn spawn(
                 continue;
             }
             let Ok(event) = event else { continue };
-            let Some(kind) = nudge_for(&event, &git_dir, &common_dir) else {
+            let config_changed = config_dir
+                .as_ref()
+                .is_some_and(|dir| event.paths.iter().any(|p| p == &dir.join("lenses.json")))
+                && matches!(
+                    event.kind,
+                    EventKind::Create(_) | EventKind::Modify(_) | EventKind::Remove(_)
+                );
+            let Some(kind) = (if config_changed {
+                Some("map")
+            } else {
+                nudge_for(&event, &git_dir, &common_dir)
+            }) else {
                 continue;
             };
             if kind == "head" {

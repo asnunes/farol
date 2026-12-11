@@ -12,13 +12,18 @@ import type { DiffLine } from "@/api";
  * because the tokens for the code are indexed the same way. */
 export function splitRows(lines: DiffLine[]): SplitRow[] {
   return segments(lines).flatMap((segment) => {
-    if ("context" in segment) return [{ left: segment.context, right: segment.context }];
+    if ("context" in segment)
+      return [{ left: segment.context, right: segment.context }];
 
     const { removed, added } = segment;
-    return Array.from({ length: Math.max(removed.length, added.length) }, (_, k) => ({
-      left: removed[k] ?? null,
-      right: added[k] ?? null,
-    }));
+
+    return Array.from(
+      { length: Math.max(removed.length, added.length) },
+      (_, k) => ({
+        left: removed[k] ?? null,
+        right: added[k] ?? null,
+      }),
+    );
   });
 }
 
@@ -40,6 +45,7 @@ export function segments(lines: DiffLine[]): Segment[] {
 
     const removed: number[] = [];
     const added: number[] = [];
+
     while (i < lines.length && lines[i].kind !== "context") {
       (lines[i].kind === "removed" ? removed : added).push(i);
       i++;
@@ -50,7 +56,8 @@ export function segments(lines: DiffLine[]): Segment[] {
   return found;
 }
 
-export type Segment = { context: number } | { removed: number[]; added: number[] };
+export type Segment =
+  { context: number } | { removed: number[]; added: number[] };
 
 /** One row of the two column layout: which line sits on each side, if any. */
 export type SplitRow = { left: number | null; right: number | null };

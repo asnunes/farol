@@ -2,6 +2,9 @@
 /// them are read by the session, which corrects itself from the message.
 #[derive(Debug, thiserror::Error)]
 pub enum LensError {
+    #[error("{0}")]
+    Configuration(String),
+
     #[error("unknown lens '{id}'. The lenses are: {}. Run farol lens list to see what each one asks.", known.join(", "))]
     UnknownLens { id: String, known: Vec<String> },
 
@@ -53,12 +56,4 @@ pub enum LensError {
         said: usize,
         change: usize,
     },
-
-    #[error("only a file lens opens what it is about: drop --open for lens '{id}'.")]
-    OpensOnlyFiles { id: String },
-
-    #[error(
-        "an empty answer says lens '{id}' does not apply here, so it cannot open the file: write what the reader will see, or drop --open."
-    )]
-    OpensWithNothing { id: String },
 }

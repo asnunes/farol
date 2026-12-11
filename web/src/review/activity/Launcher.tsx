@@ -10,9 +10,12 @@ export function Launcher({ ref, activity, open, onToggle }: LauncherProps) {
   const started = working.filter((w) => w.waiting.stage === "working").length;
   const asked = working.length - started;
   const bump = useBump(fresh);
+
   // All of them pending comments asked for, it is the ✦; any answer among
   // them, the plane.
-  const AskedIcon = working.every((w) => w.waiting.stage === "working" || w.waiting.purpose === "pending")
+  const AskedIcon = working.every(
+    (w) => w.waiting.stage === "working" || w.waiting.purpose === "pending",
+  )
     ? Sparkles
     : Send;
 
@@ -27,7 +30,13 @@ export function Launcher({ ref, activity, open, onToggle }: LauncherProps) {
       title="Agent activity — ."
       onClick={onToggle}
     >
-      <span className={cn("size-[7px] rounded-full", fresh > 0 ? "bg-highlight" : "bg-faint")} aria-hidden="true" />
+      <span
+        className={cn(
+          "size-[7px] rounded-full",
+          fresh > 0 ? "bg-highlight" : "bg-faint",
+        )}
+        aria-hidden="true"
+      />
       {fresh === 0 && working.length === 0 && <span>No agent activity</span>}
       {fresh > 0 && <b className="font-semibold text-ink">{fresh} new</b>}
       {fresh > 0 && working.length > 0 && <span aria-hidden="true">·</span>}
@@ -56,10 +65,12 @@ function useBump(fresh: number): boolean {
 
   useEffect(() => {
     const grew = fresh > before.current;
+
     before.current = fresh;
     if (!grew) return;
     setBump(true);
     const settle = window.setTimeout(() => setBump(false), 600);
+
     return () => window.clearTimeout(settle);
   }, [fresh]);
 

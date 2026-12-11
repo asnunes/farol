@@ -5,13 +5,25 @@ use clap::Subcommand;
 
 use super::{Ctx, ScopeArgs};
 use crate::error::Result;
-use crate::lenses::application::{Aim, Said};
+use crate::lenses::application::Aim;
 use crate::lenses::domain::{LensGroup, LensId};
-use crate::lenses::presentation::{AnswerReport, CatalogReport, PendingReport};
+use crate::lenses::presentation::{CatalogReport, PendingReport};
 use crate::map::domain::Slug;
 
 #[derive(Subcommand)]
 pub(super) enum LensAction {
+    /// Select a global highlight and optionally add instructions for this lens.
+    Select {
+        lens: String,
+        highlight: String,
+        #[arg(long)]
+        additional_prompt: Option<String>,
+    },
+    /// Remove a highlight selection from this lens.
+    Unselect {
+        lens: String,
+        highlight: String,
+    },
     /// Every lens, by group, with what each asks and whether it is on.
     List,
     /// Make a lens.
@@ -54,6 +66,8 @@ pub(super) enum LensAction {
     /// Keep what a lens said, after checking it still holds for the code as it is now.
     Keep {
         lens: String,
+        #[arg(long)]
+        instructions_version: String,
         #[command(flatten)]
         target: TargetArgs,
     },
@@ -62,14 +76,9 @@ pub(super) enum LensAction {
         lens: String,
         #[command(flatten)]
         target: TargetArgs,
-        /// Markdown. Cite code in backticks as `path:from-to`. Empty means the
-        /// lens does not apply here.
-        #[arg(long, allow_hyphen_values = true)]
-        text: String,
-        /// Open the file's code, saying what the reader will see there. File
-        /// lenses only, and the exception: most answers leave the code folded.
-        #[arg(long, allow_hyphen_values = true)]
-        open: Option<String>,
+        /// JSON answer containing instructionsVersion, text, references, highlights and representedPaths.
+        #[arg(long)]
+        input: std::path::PathBuf,
     },
 }
 
@@ -84,6 +93,20 @@ pub(super) struct TargetArgs {
 }
 
 impl LensAction {
+    fn selection(lens: &str, highlight: &str, additional: Option<Option<String>>) -> Result<()> {
+        let cases = super::wiring::config_cases()?;
+        cases
+            .select_highlight
+            .execute(
+                &LensId::parse(lens)?,
+                &crate::lenses::domain::HighlightId::parse(highlight)?,
+                additional.is_some(),
+                additional.flatten(),
+            )?
+            .require_published()?;
+        Ok(())
+    }
+
     /// The catalog belongs to the user, not to a repository, so those commands
     /// answer from anywhere; the answers need the review they are about.
     pub(super) fn run(self, scope: ScopeArgs) -> Result<()> {
@@ -93,6 +116,12 @@ impl LensAction {
             Ok(())
         };
         match self {
+            Self::Select {
+                lens,
+                highlight,
+                additional_prompt,
+            } => Self::selection(&lens, &highlight, Some(additional_prompt)),
+            Self::Unselect { lens, highlight } => Self::selection(&lens, &highlight, None),
             Self::List => show(catalog()?.list_lenses.execute()?),
             Self::Add {
                 group,
@@ -111,6 +140,8 @@ impl LensAction {
                 title.as_deref(),
                 prompt.as_deref(),
                 None,
+                None,
+                None,
             )?),
             Self::Enable { lens } => show(catalog()?.enable_lens.execute(&LensId::parse(&lens)?)?),
             Self::Disable { lens } => {
@@ -118,6 +149,14 @@ impl LensAction {
             }
             Self::Delete { lens } => show(catalog()?.delete_lens.execute(&LensId::parse(&lens)?)?),
             Self::Pending => {
+                for root in super::wiring::check_skills()?
+                    .execute(&catalog()?.list_lenses.execute()?.effective()?)?
+                {
+                    eprintln!(
+                        "Installed Farol skill at {} is outdated. Run farol skill refresh. Already loaded sessions should follow the versions below.",
+                        root.display()
+                    );
+                }
                 let ctx = scope.open()?;
                 print!("{}", PendingReport(&ctx.pending_answers.execute()?));
                 Ok(())
@@ -125,30 +164,43 @@ impl LensAction {
             Self::Show { lens, target } => {
                 let ctx = scope.open()?;
                 let aim = target.aim(&ctx)?;
-                match ctx.show_answer.execute(&LensId::parse(&lens)?, aim)? {
-                    Some(answer) => print!("{}", AnswerReport(&answer)),
-                    None => println!("Nothing written for this lens here yet."),
-                }
+                println!(
+                    "{}",
+                    serde_json::to_string_pretty(
+                        &ctx.show_answer.execute(&LensId::parse(&lens)?, aim)?
+                    )?
+                );
                 Ok(())
             }
-            Self::Keep { lens, target } => {
+            Self::Keep {
+                lens,
+                target,
+                instructions_version,
+            } => {
                 let ctx = scope.open()?;
                 let aim = target.aim(&ctx)?;
-                let answer = ctx.keep_answer.execute(&LensId::parse(&lens)?, aim)?;
+                let answer =
+                    ctx.keep_answer
+                        .execute(&LensId::parse(&lens)?, aim, instructions_version)?;
                 println!("Kept lens '{}' on {}.", answer.lens, answer.target);
                 Ok(())
             }
             Self::Write {
                 lens,
                 target,
-                text,
-                open,
+                input,
             } => {
                 let ctx = scope.open()?;
                 let aim = target.aim(&ctx)?;
-                let answer =
-                    ctx.write_answer
-                        .execute(&LensId::parse(&lens)?, aim, Said { text, open })?;
+                let bytes =
+                    std::fs::read(&input).map_err(|source| crate::error::Error::CannotRead {
+                        path: input.display().to_string(),
+                        source,
+                    })?;
+                let submission = serde_json::from_slice(&bytes)?;
+                let answer = ctx
+                    .write_answer
+                    .execute(&LensId::parse(&lens)?, aim, submission)?;
                 println!("Wrote lens '{}' on {}.", answer.lens, answer.target);
                 Ok(())
             }

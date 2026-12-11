@@ -38,8 +38,18 @@ function diff(): FileDiff {
         newStart: 1,
         newLines: 2,
         lines: [
-          { kind: "context", oldNumber: 1, newNumber: 1, content: "fn main() {" },
-          { kind: "removed", oldNumber: 2, newNumber: null, content: "  old();" },
+          {
+            kind: "context",
+            oldNumber: 1,
+            newNumber: 1,
+            content: "fn main() {",
+          },
+          {
+            kind: "removed",
+            oldNumber: 2,
+            newNumber: null,
+            content: "  old();",
+          },
           { kind: "added", oldNumber: null, newNumber: 2, content: "  new();" },
         ],
       },
@@ -76,8 +86,15 @@ describe("split on a screen with room for one column of code", () => {
     // What the two columns were saying is said by which gutter the number is
     // in, now that the sides are above each other rather than beside.
     screenIs(390);
+
     const { container } = render(
-      <Diff diff={diff()} file={file()} view="split" comments={[]} actions={noComments()} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="split"
+        comments={[]}
+        actions={noComments()}
+      />,
     );
 
     const changed = [...container.querySelectorAll(".stack-row")].at(-1);
@@ -85,7 +102,12 @@ describe("split on a screen with room for one column of code", () => {
 
     // Old on the first line with the second gutter empty, new on the second
     // with the first gutter empty.
-    expect(gutters.map((g) => g.textContent?.trim())).toEqual(["2", "", "", "2"]);
+    expect(gutters.map((g) => g.textContent?.trim())).toEqual([
+      "2",
+      "",
+      "",
+      "2",
+    ]);
     expect(gutters[1].classList.contains("blank")).toBe(true);
     expect(gutters[2].classList.contains("blank")).toBe(true);
   });
@@ -94,8 +116,15 @@ describe("split on a screen with room for one column of code", () => {
     // The wide screen is not touched by any of this: one grid, four cells, and
     // the unchanged line in both columns the way side by side means.
     screenIs(1440);
+
     const { container } = render(
-      <Diff diff={diff()} file={file()} view="split" comments={[]} actions={noComments()} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="split"
+        comments={[]}
+        actions={noComments()}
+      />,
     );
 
     expect(container.querySelectorAll(".stack-row")).toHaveLength(0);
@@ -109,22 +138,31 @@ describe("picking a span with the keyboard where the columns are stacked", () =>
   function narrow() {
     screenIs(390);
     const actions = noComments();
+
     render(
-      <Diff diff={diff()} file={file()} view="split" comments={[]} actions={actions} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="split"
+        comments={[]}
+        actions={actions}
+      />,
     );
+
     return actions;
   }
 
   /** Shift and an arrow, on the `+` that has focus. */
   function stretch(plus: HTMLElement, key: "ArrowUp" | "ArrowDown", times = 1) {
-    for (let i = 0; i < times; i++) fireEvent.keyDown(plus, { key, shiftKey: true });
+    for (let i = 0; i < times; i++)
+      fireEvent.keyDown(plus, { key, shiftKey: true });
   }
 
   /** Open the box the `+` now offers and send what is written in it. */
   function write(plus: HTMLElement, body: string) {
     fireEvent.click(plus);
     fireEvent.change(screen.getByRole("textbox"), { target: { value: body } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
   }
 
   it("reaches down the old side from the line printed once for both", () => {
@@ -139,7 +177,10 @@ describe("picking a span with the keyboard where the columns are stacked", () =>
 
     expect(plus.getAttribute("aria-label")).toBe("Comment on old lines 1–2");
     write(plus, "Why did this go?");
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 2 }, "Why did this go?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "old", from: 1, to: 2 },
+      "Why did this go?",
+    );
   });
 
   it("reaches down the new side of that same row, on the new numbering", () => {
@@ -152,7 +193,10 @@ describe("picking a span with the keyboard where the columns are stacked", () =>
 
     expect(plus.getAttribute("aria-label")).toBe("Comment on new lines 1–2");
     write(plus, "Why is this here?");
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "new", from: 1, to: 2 }, "Why is this here?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "new", from: 1, to: 2 },
+      "Why is this here?",
+    );
   });
 
   it("reaches back up from a line the change touched", () => {
@@ -165,7 +209,10 @@ describe("picking a span with the keyboard where the columns are stacked", () =>
 
     expect(plus.getAttribute("aria-label")).toBe("Comment on old lines 1–2");
     write(plus, "This pair, then?");
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 2 }, "This pair, then?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "old", from: 1, to: 2 },
+      "This pair, then?",
+    );
   });
 
   it("stops at the end of the hunk rather than crossing to the other side", () => {

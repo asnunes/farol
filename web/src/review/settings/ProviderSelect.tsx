@@ -2,11 +2,20 @@ import type { AgentTarget } from "@/wire/AgentTarget";
 import type { ProviderView } from "@/wire/ProviderView";
 import { AgentSettingField } from "./AgentSettingField";
 
-export function ProviderSelect({ providers, selected, busy, onChange }: ProviderSelectProps) {
+export function ProviderSelect({
+  providers,
+  selected,
+  busy,
+  onChange,
+}: ProviderSelectProps) {
   function select(id: string) {
     onChange(
       id
-        ? { kind: "independent", provider: id, options: { model: null, effort: null, manual: false } }
+        ? {
+            kind: "independent",
+            provider: id,
+            options: { model: null, effort: null, manual: false },
+          }
         : { kind: "origin" },
     );
   }
@@ -20,9 +29,10 @@ export function ProviderSelect({ providers, selected, busy, onChange }: Provider
         onChange={(event) => select(event.target.value)}
       >
         <option value="">Original session</option>
-        {selected && !providers.some((provider) => provider.id === selected) && (
-          <option value={selected}>{selected} (missing)</option>
-        )}
+        {selected &&
+          !providers.some((provider) => provider.id === selected) && (
+            <option value={selected}>{selected} (missing)</option>
+          )}
         {providers.map((p) => (
           <option key={p.id} value={p.id} disabled={!p.available}>
             {p.label}

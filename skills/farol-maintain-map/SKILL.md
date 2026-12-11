@@ -14,7 +14,7 @@ identify the missing prerequisite and guide the user to install the complete
 Farol skill set.
 
 Apply its shared principles for self-contained explanations, reading order,
-files in focus, map verification, and handling running reviews.
+configured highlights, map verification, and handling running reviews.
 
 ## Recover the implementation context
 
@@ -69,7 +69,7 @@ existing map.
 - Add context for new decisions that affect the code.
 - Revise explanations whose reasons or consequences changed.
 - Add newly introduced files and place them in reading order.
-- Revisit the files in focus when a file gains or loses the change the
+- Revisit highlight occurrences when a file gains or loses the change the
   block is about. Focus is optional: only code worth checking.
 - Remove or revise explanations that no longer describe the code.
 
@@ -196,6 +196,10 @@ Writing a local map or comment does not authorize sending a review
 to GitHub. Publication belongs to its own workflow.
 
 ## Verify and hand over
+
+Run the editor and reviewer loop in the shared `farol` skill for new or
+rewritten explanations. Resolve the reviewer’s questions in the report itself
+and hand over the accepted version.
 
 Finish with:
 

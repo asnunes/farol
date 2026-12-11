@@ -1,6 +1,8 @@
 //! What the CLI and the server call about lenses, and the reading of them the
 //! screen is drawn from.
 
+mod catalog_edits;
+pub use catalog_edits::*;
 mod reading;
 mod use_case;
 
@@ -44,6 +46,40 @@ pub(crate) fn covered_now(target: &LensTarget, map: &ReviewMap, scope: &Scope) -
     covered
 }
 
+pub(crate) fn dependencies_now(
+    answer: &LensAnswer,
+    map: &ReviewMap,
+    scope: &Scope,
+) -> Vec<Covered> {
+    let mut files = covered_now(&answer.target, map, scope);
+    for reference in &answer.references {
+        if let Some(file) = scope.change(reference.target.path()) {
+            files.push(Covered {
+                path: file.path.clone(),
+                blob: file.content_hash.clone(),
+            });
+        }
+    }
+    files.sort();
+    files.dedup();
+    files
+}
+
+pub(crate) fn reading_files(answer: &LensAnswer, map: &ReviewMap, scope: &Scope) -> Vec<Covered> {
+    if matches!(answer.target, LensTarget::Block { .. }) {
+        return covered_now(&answer.target, map, scope);
+    }
+    scope
+        .files
+        .iter()
+        .filter(|f| answer.represented_paths.contains(&f.path))
+        .map(|f| Covered {
+            path: f.path.clone(),
+            blob: f.content_hash.clone(),
+        })
+        .collect()
+}
+
 impl ReviewSnapshot {
     pub(crate) fn has_seen_answer(&self, answer: &LensAnswer, block_files: &[Covered]) -> bool {
         let key = answer.seen_key();
@@ -53,3 +89,9 @@ impl ReviewSnapshot {
                 .all(|file| self.progress.saw_file(&key, &file.path, &file.blob))
     }
 }
+
+mod reference_evidence;
+pub use reference_evidence::*;
+
+mod review_configuration;
+pub use review_configuration::*;

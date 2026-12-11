@@ -21,12 +21,23 @@ export function changedRanges(before: string, after: string): Changed | null {
   // pair that has nothing in common but a margin and a semicolon comes out
   // looking related.
   const kept = same.reduce((n, [i]) => n + (i === null ? 0 : solid(a[i])), 0);
-  if (kept < Math.max(solid(before), solid(after)) * KEEPS_AT_LEAST) return null;
+
+  if (kept < Math.max(solid(before), solid(after)) * KEEPS_AT_LEAST)
+    return null;
 
   const raw = {
-    before: rangesOf(before, a, same.map(([i]) => i)),
-    after: rangesOf(after, b, same.map(([, j]) => j)),
+    before: rangesOf(
+      before,
+      a,
+      same.map(([i]) => i),
+    ),
+    after: rangesOf(
+      after,
+      b,
+      same.map(([, j]) => j),
+    ),
   };
+
   const seen = {
     before: trimmed(before, raw.before),
     after: trimmed(after, raw.after),
@@ -73,13 +84,16 @@ function commonRun(a: string[], b: string[]): [number | null, number | null][] {
   for (let i = a.length - 1; i >= 0; i--) {
     for (let j = b.length - 1; j >= 0; j--) {
       table[i][j] =
-        a[i] === b[j] ? table[i + 1][j + 1] + 1 : Math.max(table[i + 1][j], table[i][j + 1]);
+        a[i] === b[j]
+          ? table[i + 1][j + 1] + 1
+          : Math.max(table[i + 1][j], table[i][j + 1]);
     }
   }
 
   const pairs: [number | null, number | null][] = [];
   let i = 0;
   let j = 0;
+
   while (i < a.length && j < b.length) {
     if (a[i] === b[j]) {
       pairs.push([i, j]);
@@ -91,17 +105,23 @@ function commonRun(a: string[], b: string[]): [number | null, number | null][] {
       j++;
     }
   }
+
   return pairs;
 }
 
 /** The character ranges of every word that is *not* in the common run. */
-function rangesOf(text: string, pieces: string[], kept: (number | null)[]): Range[] {
+function rangesOf(
+  text: string,
+  pieces: string[],
+  kept: (number | null)[],
+): Range[] {
   const survives = new Set(kept.filter((i): i is number => i !== null));
   const ranges: Range[] = [];
   let at = 0;
 
   for (let i = 0; i < pieces.length; i++) {
     const end = at + pieces[i].length;
+
     if (!survives.has(i)) ranges.push({ from: at, to: end });
     at = end;
   }
@@ -117,8 +137,11 @@ function rangesOf(text: string, pieces: string[], kept: (number | null)[]): Rang
 function joined(text: string, ranges: Range[]): Range[] {
   return ranges.reduce<Range[]>((kept, range) => {
     const last = kept[kept.length - 1];
-    if (last && text.slice(last.to, range.from).trim() === "") last.to = range.to;
+
+    if (last && text.slice(last.to, range.from).trim() === "")
+      last.to = range.to;
     else kept.push({ ...range });
+
     return kept;
   }, []);
 }
@@ -129,8 +152,10 @@ function trimmed(text: string, ranges: Range[]): Range[] {
   return ranges
     .map((range) => {
       let { from, to } = range;
+
       while (from < to && /\s/.test(text[from])) from++;
       while (to > from && /\s/.test(text[to - 1])) to--;
+
       return { from, to };
     })
     .filter((range) => range.to > range.from);

@@ -7,13 +7,19 @@ import { modelSummary } from "@/lib/modelSummary";
 
 export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
   const options = useAlternatives(action);
+
   if (!options.length) return null;
+
   return (
     <>
       <div className="px-2 py-1 text-xs text-ink-muted">Send once to</div>
       {options.map(({ recipient, label, harness, model, effort }) => (
         <DropdownMenuItem
-          key={recipient.kind === "origin" ? "origin" : "provider:" + recipient.provider}
+          key={
+            recipient.kind === "origin"
+              ? "origin"
+              : "provider:" + recipient.provider
+          }
           className="flex-row items-center gap-2"
           onSelect={() => onChoose(recipient)}
         >
@@ -40,4 +46,7 @@ export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
   );
 }
 
-type RecipientItemsProps = { action: string; onChoose: (recipient: Recipient) => void };
+type RecipientItemsProps = {
+  action: string;
+  onChoose: (recipient: Recipient) => void;
+};

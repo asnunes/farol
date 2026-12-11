@@ -7,6 +7,7 @@ import type { Hunk } from "@/api";
 it("preserves paired rows and syntax state on both sides across chunk boundaries", async () => {
   await load("rust");
   const tokenize = tokenizerFor("rust")!;
+
   const hunk: Hunk = {
     oldStart: 1,
     oldLines: 122,
@@ -34,13 +35,17 @@ it("preserves paired rows and syntax state on both sides across chunk boundaries
       { kind: "context", oldNumber: 122, newNumber: 122, content: "end */" },
     ],
   };
+
   const windows = hunkWindows(hunk, "split");
+
   expect(windows).toHaveLength(2);
   expect(windows.every((window) => window.rows!.length <= 80)).toBe(true);
   const complete = colourHunk(hunk, tokenize);
   const text = hunkText(hunk);
+
   for (const window of [...windows].reverse()) {
     const partial = colourWindow(text, window.indices, tokenize);
+
     for (const index of window.indices)
       expect(partial[index]).toEqual(complete[index]);
     for (const row of window.rows!) {
@@ -56,6 +61,7 @@ it("preserves paired rows and syntax state on both sides across chunk boundaries
 it("pairs each realigned line with itself when a line is inserted among them", () => {
   const before = ["A    = 1", "B    = 2", "C    = 3"];
   const after = ["A      = 1", "Longer = 9", "B      = 2", "C      = 3"];
+
   const hunk: Hunk = {
     oldStart: 1,
     oldLines: 3,

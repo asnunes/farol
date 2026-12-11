@@ -104,13 +104,9 @@ describe("picking the lines a comment is about", () => {
     act(() => result.current.start("new", 3));
     act(() => result.current.extend(added(5)));
 
-    expect([2, 3, 4, 5, 6].map((n) => result.current.covers(sidesOf(added(n))))).toEqual([
-      false,
-      true,
-      true,
-      true,
-      false,
-    ]);
+    expect(
+      [2, 3, 4, 5, 6].map((n) => result.current.covers(sidesOf(added(n)))),
+    ).toEqual([false, true, true, true, false]);
   });
 
   it("marks only the side being dragged on", () => {
@@ -128,6 +124,7 @@ describe("picking the lines a comment is about", () => {
 
   it("stops marking once the box is open", () => {
     const { result } = renderHook(() => useLineSelection());
+
     act(() => result.current.start("new", 3));
     act(() => result.current.extend(added(5)));
 
@@ -148,6 +145,7 @@ describe("picking the lines a comment is about", () => {
 
   it("closes without leaving the span behind", () => {
     const { result } = renderHook(() => useLineSelection());
+
     act(() => result.current.open("new", 9));
 
     act(() => result.current.close());
@@ -196,13 +194,9 @@ describe("picking the lines from the plus, without a mouse", () => {
 
     act(() => result.current.reach("new", 3, 5));
 
-    expect([2, 3, 4, 5, 6].map((n) => result.current.covers(sidesOf(added(n))))).toEqual([
-      false,
-      true,
-      true,
-      true,
-      false,
-    ]);
+    expect(
+      [2, 3, 4, 5, 6].map((n) => result.current.covers(sidesOf(added(n)))),
+    ).toEqual([false, true, true, true, false]);
   });
 
   it("leaves a span reached from another plus to that plus", () => {
@@ -210,6 +204,7 @@ describe("picking the lines from the plus, without a mouse", () => {
     // span anchored somewhere else would comment on lines nobody chose from
     // here.
     const { result } = renderHook(() => useLineSelection());
+
     act(() => result.current.reach("new", 3, 5));
 
     act(() => result.current.open("new", 9));
@@ -219,8 +214,10 @@ describe("picking the lines from the plus, without a mouse", () => {
 
   it("keeps a reopened editor on the same line when the previous editor closes", () => {
     const { result } = renderHook(() => useLineSelection());
+
     act(() => result.current.open("new", 3));
     const closePrevious = result.current.close;
+
     act(closePrevious);
     act(() => result.current.open("new", 3));
 
@@ -234,6 +231,7 @@ describe("picking the lines from the plus, without a mouse", () => {
     // Tabbing on leaves the rows lit otherwise, under a reader who is no
     // longer choosing anything.
     const { result } = renderHook(() => useLineSelection());
+
     act(() => result.current.reach("new", 3, 5));
 
     act(() => result.current.drop());
@@ -245,6 +243,7 @@ describe("picking the lines from the plus, without a mouse", () => {
     // The `+` inside the gutter cell blurs while the pointer is going down the
     // numbers, and the drag is what owns the span until the mouse comes up.
     const { result } = renderHook(() => useLineSelection());
+
     act(() => result.current.start("new", 3));
     act(() => result.current.extend(added(5)));
 

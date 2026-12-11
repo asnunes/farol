@@ -25,7 +25,23 @@ impl Display for PendingReport<'_> {
                     pending.lens.title,
                     written(pending.lens.group)
                 )?;
+                writeln!(f, "  instructionsVersion: {}", pending.instructions_version)?;
                 writeln!(f, "  asks: {}", pending.lens.prompt)?;
+                for selection in &pending.lens.highlights {
+                    if let Some(highlight) = pending
+                        .highlights
+                        .iter()
+                        .find(|h| h.id == selection.highlight_id)
+                    {
+                        writeln!(
+                            f,
+                            "  highlight {}: {}\n  additional: {}",
+                            highlight.id,
+                            highlight.prompt,
+                            selection.additional_prompt.as_deref().unwrap_or("")
+                        )?;
+                    }
+                }
                 writeln!(
                     f,
                     "  length: about {} lines, a guide and not a limit",
@@ -35,10 +51,14 @@ impl Display for PendingReport<'_> {
             }
             let (id, at) = (&pending.lens.id, flag(&pending.target));
             match pending.why {
-                Why::Missing => writeln!(f, "  not written: farol lens write {id}{at} --text '…'")?,
+                Why::Missing => writeln!(
+                    f,
+                    "  not written: farol lens write {id}{at} --input answer.json"
+                )?,
                 Why::Outdated => writeln!(
                     f,
-                    "  outdated: if it still holds, farol lens keep {id}{at}; if not, farol lens write {id}{at} --text '…'"
+                    "  outdated: if it still holds, farol lens keep {id}{at} --instructions-version {}; if not, farol lens write {id}{at} --input answer.json",
+                    pending.instructions_version
                 )?,
             }
         }
@@ -80,7 +100,21 @@ impl Display for CatalogReport<'_> {
                     entry.definition.id, entry.definition.title
                 )?;
                 writeln!(f, "        {}", entry.definition.prompt)?;
+                for selection in &entry.definition.highlights {
+                    writeln!(
+                        f,
+                        "        highlight {} · {}",
+                        selection.highlight_id,
+                        selection
+                            .additional_prompt
+                            .as_deref()
+                            .unwrap_or("global prompt")
+                    )?;
+                }
             }
+        }
+        for problem in self.0.problems() {
+            writeln!(f, "{problem}")?;
         }
         Ok(())
     }
@@ -102,15 +136,36 @@ impl Display for AnswerReport<'_> {
         if answer.is_empty() {
             return writeln!(f, "(empty: the lens does not apply here)");
         }
-        if let Some(why) = &answer.open {
-            writeln!(f, "opens the file: {why}")?;
-        }
+        writeln!(f, "written instructionsVersion: {}", answer.prompt_hash)?;
         writeln!(f, "\n{}", answer.text.trim())?;
         Ok(())
     }
 }
 
-const RULES: &str = "A lens exists to save the reader time, and it does that by being understood on the first read. Write in natural, complete sentences in the language of the map, with subjects and the connections that make the explanation hold: what causes what, what depends on what, why. Use short paragraphs when they read more clearly than bullets, and bullets when the content really is a list. Do not force a structure: no bold labels, no headline line, no fragments standing in for sentences. The reader reads the lens instead of the code, not beside it: say what happens in the terms of whoever uses the thing, what they do, what they see, what the system does in answer, and never turn an identifier, a test name or a type into prose. Each lens shows about how long it usually runs; that is a guide, not a limit. Concision comes from editing, not from compressing: cut repetition and detail the reader does not need, and keep what they would otherwise have to reconstruct. A file lens with more characters than the lines its change adds and removes is refused, because the code would be quicker to read. For an outdated lens, first check whether what it says still holds for the code as it is now: keep it if it does, rewrite it if not. Cite code in backticks as `path:from-to`, adding (old) for a removed line; a line that does not exist is refused. For a file lens, write an empty text for a file it does not apply to. A file lens may open its file with --open '<why>', and that is the exception: only when reading the code could change whether the reviewer approves, saying what they will see. Writing a lens changes no code: do not change, commit or publish anything while doing it.";
+const RULES: &str = concat!(
+    "Answer only the configured question. Every passage must help the reviewer understand, ",
+    "decide or skip another reading; remove the rest and explain each fact once. Start with ",
+    "one short paragraph and expand only for a material decision, consequence or risk. Keep ",
+    "complete sentences and causal connections in the map's language. Overall explanations ",
+    "describe behavior; local mechanics belong in blocks. Risk answers name failure modes, ",
+    "not passing-test inventories. A findings question with no findings needs one sentence, ",
+    "not a safeguards tour. When evidence is requested, report concrete findings or material ",
+    "gaps. Do not put commit hashes, passing-test results or counts, CI status, ",
+    "executed-command lists or completed-work checklists in review prose. A failed check ",
+    "belongs only when it reveals a concrete issue or leaves a material question open. Never ",
+    "move a disabled lens's content into another answer. Omit section inventories and ",
+    "narration about the report itself. Approximate line counts are not a target. Follow the ",
+    "configured prompt’s sentence limits without compressing the wording. Cite declared ",
+    "references with [label](ref:id) and use only selected highlights, with a concrete ",
+    "reason. Initial disclosure comes from configuration. An empty answer means this lens ",
+    "does not apply; file answers longer than the change are refused. Each linked phrase must ",
+    "be supported by the exact code it cites; exclude unrelated lines and use separate ",
+    "references when a sentence names separate pieces of code. Before delivery, edit the ",
+    "whole report for repetition and unnecessary reading, and check each reference against ",
+    "its phrase. Give the independent reviewer the code behind every reference and resolve ",
+    "mismatches before opening the review. Writing or keeping an answer changes no code or ",
+    "reader progress.",
+);
 
 fn written(group: LensGroup) -> &'static str {
     match group {

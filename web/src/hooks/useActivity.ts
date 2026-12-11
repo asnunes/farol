@@ -22,6 +22,7 @@ export function useActivity(
 ) {
   const key = `farol:activity:${worktreeKey() ?? ""}:${branch}`;
   const [memory, setMemory] = useState<Memory>(() => load(key));
+
   // Another branch has its own memory.
   useEffect(() => setMemory(load(key)), [key]);
 
@@ -35,12 +36,17 @@ export function useActivity(
     if (!loaded) return;
     const now = Math.floor(Date.now() / 1000);
     const unknown = events.filter((e) => memory.firstSeen[e.key] === undefined);
+
     if (unknown.length === 0 && memory.started) return;
+
     const next: Memory = {
       started: true,
       firstSeen: { ...memory.firstSeen },
-      read: memory.started ? memory.read : [...memory.read, ...unknown.map((e) => e.key)],
+      read: memory.started
+        ? memory.read
+        : [...memory.read, ...unknown.map((e) => e.key)],
     };
+
     for (const e of unknown) next.firstSeen[e.key] = e.at ?? now;
     setMemory(next);
     save(key, next);
@@ -50,14 +56,20 @@ export function useActivity(
     (keys: string[]) =>
       setMemory((was) => {
         const next = { ...was, read: [...new Set([...was.read, ...keys])] };
+
         save(key, next);
+
         return next;
       }),
     [key],
   );
 
   const updates = events
-    .map((e) => ({ ...e, at: e.at ?? memory.firstSeen[e.key] ?? 0, read: memory.read.includes(e.key) }))
+    .map((e) => ({
+      ...e,
+      at: e.at ?? memory.firstSeen[e.key] ?? 0,
+      read: memory.read.includes(e.key),
+    }))
     .sort((a, b) => b.at - a.at)
     .slice(0, LIMIT);
 
@@ -97,18 +109,23 @@ export type Working = {
   since: number;
 };
 
-
 /** "just now", "2 min ago", "3 h ago". */
 export function ago(seconds: number, now = Date.now() / 1000): string {
   const gone = Math.max(0, Math.floor(now - seconds));
+
   if (gone < 45) return "just now";
   if (gone < 3600) return `${Math.round(gone / 60)} min ago`;
   if (gone < 86400) return `${Math.round(gone / 3600)} h ago`;
+
   return `${Math.round(gone / 86400)} d ago`;
 }
 
-function happened(threads: CommentView[], pull: PullRequestView | null): Event[] {
+function happened(
+  threads: CommentView[],
+  pull: PullRequestView | null,
+): Event[] {
   const out: Event[] = [];
+
   for (const thread of threads) {
     thread.replies.forEach((reply, i) => {
       if (reply.from !== "agent") return;
@@ -132,6 +149,7 @@ function happened(threads: CommentView[], pull: PullRequestView | null): Event[]
       });
     }
   }
+
   return out;
 }
 
@@ -143,7 +161,9 @@ function happened(threads: CommentView[], pull: PullRequestView | null): Event[]
 function working(threads: CommentView[]): Working[] {
   return threads.flatMap((thread) => {
     const waiting = thread.waiting;
+
     if (!waiting) return [];
+
     return [
       {
         thread,
@@ -164,11 +184,13 @@ function firstLine(text: string): string {
 function load(key: string): Memory {
   try {
     const raw = window.localStorage?.getItem(key);
+
     if (raw) return JSON.parse(raw) as Memory;
   } catch {
     // A storage the browser will not open is a box that forgets on reload,
     // which is better than one that fails to draw.
   }
+
   return { started: false, read: [], firstSeen: {} };
 }
 

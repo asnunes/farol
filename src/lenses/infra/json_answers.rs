@@ -47,6 +47,21 @@ impl LensAnswerRepository for JsonLensAnswers {
         Ok(read(&self.path(lens, target)))
     }
 
+    fn replace(&self, answers: &[LensAnswer]) -> Result<()> {
+        for old in self.all()? {
+            if !answers
+                .iter()
+                .any(|a| a.lens == old.lens && a.target == old.target)
+            {
+                std::fs::remove_file(self.path(&old.lens, &old.target))?;
+            }
+        }
+        for answer in answers {
+            self.write(answer)?;
+        }
+        Ok(())
+    }
+
     fn write(&self, answer: &LensAnswer) -> Result<()> {
         let path = self.path(&answer.lens, &answer.target);
         if let Some(parent) = path.parent() {
@@ -91,8 +106,10 @@ mod tests {
                 blob: "1".into(),
             }],
             prompt_hash: "p".into(),
-            citations: vec![],
-            open: None,
+            references: vec![],
+            highlights: vec![],
+            represented_paths: Default::default(),
+            reference_evidence: vec![],
         }
     }
 

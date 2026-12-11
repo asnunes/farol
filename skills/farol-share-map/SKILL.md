@@ -31,9 +31,10 @@ Run `farol map export` with the intended comparison options.
 Use the filename and location reported by the command. Export through
 the CLI rather than assembling or editing the JSON manually.
 
-The generated JSON contains the review map: blocks, file assignments,
-explanations, notes, and the files in focus. It does not contain the source
-code, reviewer comments, or marks indicating which files were read.
+The generated JSON contains the map, lens answers, references, evidence and the
+author’s effective lens and highlight definitions, including prompts. It does not
+contain source code, reviewer conversations or reading marks. The recipient uses
+these definitions for the imported report without changing personal settings.
 
 ## Deliver the exported map
 

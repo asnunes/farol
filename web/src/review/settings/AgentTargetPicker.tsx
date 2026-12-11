@@ -18,14 +18,22 @@ export function AgentTargetPicker({
   const provider = providers.find((p) => p.id === instance?.provider);
   const options = instance?.options;
   const models = provider?.catalog.models ?? [];
-  const model = models.find((m) => (options?.model ? m.id === options.model : m.providerDefault));
+
+  const model = models.find((m) =>
+    options?.model ? m.id === options.model : m.providerDefault,
+  );
+
   const caption = instance
     ? modelSummary(
         options?.model ? (model?.label ?? options.model) : model?.resolvedLabel,
         options?.effort ?? model?.defaultEffort,
       )
     : null;
-  const name = instance ? (provider?.label ?? instance.provider) : "Original session";
+
+  const name = instance
+    ? (provider?.label ?? instance.provider)
+    : "Original session";
+
   return (
     <Popover.Root>
       <Popover.Trigger asChild>
@@ -36,7 +44,11 @@ export function AgentTargetPicker({
           className="inline-flex max-w-full flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-rule bg-sunken px-3 py-1.5 text-sm text-ink transition-colors hover:border-rule-strong focus-visible:outline-highlight data-[state=open]:border-rule-strong"
         >
           <span aria-hidden="true">
-            {instance ? <HarnessMark harness={provider?.harness ?? name} /> : <Monitor className="size-4" />}
+            {instance ? (
+              <HarnessMark harness={provider?.harness ?? name} />
+            ) : (
+              <Monitor className="size-4" />
+            )}
           </span>
           <span className="font-medium">{name}</span>
           {caption && <span className="text-ink-soft">{caption}</span>}

@@ -51,11 +51,10 @@ No release available yet? [Build from source](docs/development.md).
 In the project you want to review, install the complete skill set:
 
 ```bash
-npx skills add https://github.com/asnunes/farol/tree/main/skills --skill '*'
+farol skill install --dir ~/.agents/skills
 ```
 
-The installer handles agent selection; add `--agent codex` or another supported
-agent to choose explicitly. See [skills and workflows](docs/skills.md).
+Choose the skills root used by your agent. The command installs the generated Farol skill and its companions. Saving authoring configuration refreshes registered installations. See [skills and workflows](docs/skills.md).
 
 ## Use cases
 
@@ -165,9 +164,11 @@ app does not ask for a GitHub token.
 
 ### Know what is worth opening
 
-With lenses written, every file starts folded: the lenses say what each one
-does and which tests it holds. The map puts the few files worth opening in
-**focus**, each with a reason, and those start open.
+The report connects the change through lens answers, with supporting file links
+and relevant code excerpts. Highlights explain why a passage deserves attention;
+their initial disclosure comes from your configuration. Full files, notes and
+conversations stay available in optional file lists. Marking a lens seen covers
+the files it explains. Completing the block’s lenses covers its remaining files.
 
 Press `?` for keyboard shortcuts. Use `farol reviews` to list open reviews.
 

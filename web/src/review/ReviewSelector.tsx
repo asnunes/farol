@@ -6,12 +6,14 @@ import { DirectoryContext } from "@/hooks/useReviewDirectory";
 export function ReviewSelector({ children }: ReviewSelectorProps) {
   const rows = useContext(DirectoryContext);
   const menu = useRef<HTMLDetailsElement>(null);
+
   return (
     <details
       className="relative min-w-0"
       ref={menu}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) event.currentTarget.open = false;
+        if (!event.currentTarget.contains(event.relatedTarget))
+          event.currentTarget.open = false;
       }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && menu.current) {
@@ -20,7 +22,10 @@ export function ReviewSelector({ children }: ReviewSelectorProps) {
         }
       }}
     >
-      <summary className="flex cursor-pointer list-none items-center gap-2" aria-label="Switch review">
+      <summary
+        className="flex cursor-pointer list-none items-center gap-2"
+        aria-label="Switch review"
+      >
         {children}
         <ChevronDown className="size-4 shrink-0" />
       </summary>
@@ -32,7 +37,9 @@ export function ReviewSelector({ children }: ReviewSelectorProps) {
           <a
             key={r.id}
             href={reviewPath(r)}
-            aria-current={location.pathname === reviewPath(r) ? "page" : undefined}
+            aria-current={
+              location.pathname === reviewPath(r) ? "page" : undefined
+            }
             className="block rounded px-3 py-2 hover:bg-sunken focus:bg-sunken aria-[current=page]:font-bold"
           >
             {r.repo} / {r.alias}
@@ -42,7 +49,10 @@ export function ReviewSelector({ children }: ReviewSelectorProps) {
             </small>
           </a>
         ))}
-        <a href="/" className="block border-t border-rule px-3 py-2 hover:bg-sunken">
+        <a
+          href="/"
+          className="block border-t border-rule px-3 py-2 hover:bg-sunken"
+        >
           Manage reviews…
         </a>
       </nav>

@@ -44,9 +44,6 @@ impl Display for MapReport<'_> {
                     if let Some(note) = &file.note {
                         writeln!(f, "      note: {}", indent_rest(note, 8))?;
                     }
-                    if let Some(reason) = &file.focus {
-                        writeln!(f, "      focus: {}", indent_rest(reason, 8))?;
-                    }
                     for note in &file.line_notes {
                         writeln!(
                             f,
@@ -111,12 +108,6 @@ mod tests {
             None,
         )
         .unwrap();
-        m.focus(
-            &slug("retry-window"),
-            "src/retry.rs",
-            Some("the whole retry rule is here".into()),
-        )
-        .unwrap();
         m
     }
 
@@ -132,7 +123,6 @@ mod tests {
         assert!(out.contains("block 1  retry-window  \"Bound the retry window\""));
         assert!(out.contains("lines 82-116: The backoff resets only"));
         assert!(out.contains("note: The deletions are not an additional change."));
-        assert!(out.contains("focus: the whole retry rule is here"));
     }
 
     #[test]

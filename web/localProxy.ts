@@ -9,7 +9,12 @@ export function localProxy(target: string): ProxyOptions {
       proxy.on("proxyReq", (outgoing, incoming) => {
         const host = incoming.headers.host;
         const origin = incoming.headers.origin;
-        if (host && /^(localhost|127\.0\.0\.1):\d+$/.test(host) && origin === `http://${host}`) {
+
+        if (
+          host &&
+          /^(localhost|127\.0\.0\.1):\d+$/.test(host) &&
+          origin === `http://${host}`
+        ) {
           outgoing.setHeader("origin", target);
         }
       });

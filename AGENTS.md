@@ -18,6 +18,11 @@ just check     # layers, tests, clippy -D warnings, fmt --check
 
 `just check` is the gate. Do not leave work with it failing.
 
+`just check-web` runs ESLint before the frontend tests and typecheck, locally and
+in CI. ESLint enforces Prettier formatting and blank lines between logical
+sections. Run `cd web && npm run lint:fix` to apply the fixes. Generated files in
+`web/src/wire/` stay under the Rust generator's formatting.
+
 ## Shape
 
 Three parts, each split into four layers, plus two general layers on top.

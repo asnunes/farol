@@ -26,7 +26,12 @@ export function Activity({ activity, open, onOpen, onJump }: ActivityProps) {
           }}
         />
       )}
-      <Launcher ref={launcher} activity={activity} open={open} onToggle={() => onOpen(!open)} />
+      <Launcher
+        ref={launcher}
+        activity={activity}
+        open={open}
+        onToggle={() => onOpen(!open)}
+      />
     </div>
   );
 }

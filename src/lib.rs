@@ -12,6 +12,7 @@ pub mod progress;
 pub mod review_sessions;
 pub mod server;
 pub mod shared;
+pub mod skill;
 
 #[cfg(test)]
 pub mod testing;

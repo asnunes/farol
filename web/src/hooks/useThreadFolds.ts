@@ -12,14 +12,18 @@ export function useThreadFolds() {
     toggleMinimized: (id: string) =>
       setMinimized((was) => {
         const next = new Set(was);
+
         if (!next.delete(id)) next.add(id);
+
         return next;
       }),
     expand: (id: string) =>
       setMinimized((was) => {
         if (!was.has(id)) return was;
         const next = new Set(was);
+
         next.delete(id);
+
         return next;
       }),
   };

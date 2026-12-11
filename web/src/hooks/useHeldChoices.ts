@@ -12,6 +12,7 @@ export function useHeldChoices() {
 
   const isOpen = (key: string, standing: string, otherwise: boolean) => {
     const said = choice[key];
+
     return said?.against === standing ? said.open : otherwise;
   };
 
@@ -22,7 +23,10 @@ export function useHeldChoices() {
     /** Hold it as it is now through a change of standing about to happen, for
      * a tick that is not asking to see or to put away. */
     keep: (key: string, standing: string, otherwise: boolean, next: string) =>
-      setChoice((all) => ({ ...all, [key]: { open: isOpen(key, standing, otherwise), against: next } })),
+      setChoice((all) => ({
+        ...all,
+        [key]: { open: isOpen(key, standing, otherwise), against: next },
+      })),
   };
 }
 

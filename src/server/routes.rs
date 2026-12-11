@@ -15,10 +15,12 @@ use axum::middleware::{self, Next};
 use axum::response::IntoResponse;
 use axum::routing::{any, delete, get, post, put};
 
+mod authoring;
 mod batch;
 mod catalog;
 mod config;
 mod github;
+mod highlights;
 mod lenses;
 mod review;
 mod threads;
@@ -95,11 +97,19 @@ pub(super) fn router(
         .route("/api/config/{key}", delete(config::reset_config))
         .route(
             "/api/lenses",
-            get(lenses::list)
-                .post(lenses::create)
-                .put(lenses::save_drafts),
+            get(lenses::list).post(lenses::create).put(authoring::save),
         )
         .route("/api/lenses/{id}", put(lenses::save).delete(lenses::delete))
+        .route(
+            "/api/highlights",
+            get(highlights::list).post(highlights::create),
+        )
+        .route(
+            "/api/highlights/{id}",
+            put(highlights::save).delete(highlights::delete),
+        )
+        .route("/api/authoring", get(authoring::list).put(authoring::save))
+        .route("/api/authoring/skill", post(authoring::preview))
         .with_state(Arc::new(preferences));
     Router::new()
         .route("/health", get(move || async move { axum::Json(identity) }))

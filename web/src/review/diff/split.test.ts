@@ -29,7 +29,11 @@ describe("laying a hunk out in two columns", () => {
   });
 
   it("faces a removed line with the added one that replaced it", () => {
-    const l = lines(["context", "antes"], ["removed", "velho"], ["added", "novo"]);
+    const l = lines(
+      ["context", "antes"],
+      ["removed", "velho"],
+      ["added", "novo"],
+    );
 
     expect(shape(splitRows(l), l)).toEqual([
       ["antes", "antes"],
@@ -93,6 +97,7 @@ describe("laying a hunk out in two columns", () => {
     );
 
     const seen = new Set(splitRows(l).flatMap((r) => [r.left, r.right]));
+
     seen.delete(null);
 
     expect(seen.size).toBe(l.length);

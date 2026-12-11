@@ -16,12 +16,19 @@ export function useOpenFiles() {
   const otherwise = (file: FileView) => !file.viewed && !file.folded;
 
   return {
-    isOpen: (file: FileView) => held.isOpen(file.path, standing(file), otherwise(file)),
-    set: (file: FileView, open: boolean) => held.set(file.path, standing(file), open),
+    isOpen: (file: FileView) =>
+      held.isOpen(file.path, standing(file), otherwise(file)),
+    set: (file: FileView, open: boolean) =>
+      held.set(file.path, standing(file), open),
     /** Hold the file as it is now through the read mark about to flip, for a
      * tick from the sidebar, which is not asking to see or to put away. */
     keep: (file: FileView) =>
-      held.keep(file.path, standing(file), otherwise(file), standing({ ...file, directlyViewed: !file.directlyViewed })),
+      held.keep(
+        file.path,
+        standing(file),
+        otherwise(file),
+        standing({ ...file, directlyViewed: !file.directlyViewed }),
+      ),
   };
 }
 

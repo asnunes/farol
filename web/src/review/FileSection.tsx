@@ -12,19 +12,21 @@ import { Prose } from "@/review/Prose";
 import { FileLenses } from "@/review/lenses/FileLenses";
 import type { DiffActions, LensActions } from "@/hooks/useComments";
 import type { DiffView } from "@/hooks/useDiffView";
-import type { CitationView, CommentView, FileView } from "@/api";
+import type { CitationView, CommentView, FileView, LensView } from "@/api";
 
 /** One file on the long page: its header, the prose the session wrote about it,
  * and the diff. */
 export function FileSection({
   file,
   view,
+  onView,
   open,
   onToggleOpen,
   onToggleViewed,
   comments,
   commentActions,
   onCite,
+  onSeen,
 }: FileSectionProps) {
   const visible = usePageVisible();
   const gone = file.status === "deleted";
@@ -33,7 +35,13 @@ export function FileSection({
   const box = useRef<HTMLDivElement>(null);
   const [reached, setReached] = useState(false);
   const generation = useContext(ReadingGeneration);
-  const { data: diff, error, refetch, isFetching } = useQuery({
+
+  const {
+    data: diff,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery({
     queryKey: queryKeys.file(generation, file.path),
     queryFn: ({ signal }) => api.file(file.path, signal),
     enabled: reached,
@@ -46,6 +54,7 @@ export function FileSection({
   // and the rest is a screenful of red nobody needs to scroll past to learn it.
   useEffect(() => {
     const el = box.current;
+
     // A closed file is not worth fetching: it has been read, or the reader
     // folded it away.
     if (!el || !visible || !open || (heavy && !asked)) return;
@@ -54,6 +63,7 @@ export function FileSection({
     // old to be running this, or a test.
     if (typeof IntersectionObserver === "undefined") {
       setReached(true);
+
       return;
     }
 
@@ -65,13 +75,22 @@ export function FileSection({
       },
       { root: el.closest(".pane"), rootMargin: "800px 0px" },
     );
+
     watching.observe(el);
+
     return () => watching.disconnect();
   }, [visible, open, heavy, asked]);
 
   return (
-    <div ref={box} className="filesection" data-path={file.path} data-done={file.viewed ? "true" : undefined}>
+    <div
+      ref={box}
+      className="filesection"
+      data-path={file.path}
+      data-done={file.viewed ? "true" : undefined}
+    >
       <FileHeader
+        view={view}
+        onView={onView}
         file={file}
         open={open}
         onToggleOpen={onToggleOpen}
@@ -80,7 +99,14 @@ export function FileSection({
       />
 
       {/* Drawn with the diff folded too: they are what lets it stay folded. */}
-      <FileLenses file={file} open={open} onToggleOpen={onToggleOpen} onCite={onCite} comments={commentActions} />
+      <FileLenses
+        file={file}
+        open={open}
+        onToggleOpen={onToggleOpen}
+        onCite={onCite}
+        onSeen={onSeen}
+        comments={commentActions}
+      />
 
       {!open ? null : (
         <>
@@ -149,6 +175,7 @@ const BIG = 500;
 type FileSectionProps = {
   file: FileView;
   view: DiffView;
+  onView: (view: DiffView) => void;
   open: boolean;
   onToggleOpen: () => void;
   onToggleViewed: () => void;
@@ -157,4 +184,5 @@ type FileSectionProps = {
   comments: CommentView[];
   commentActions: DiffActions & LensActions;
   onCite: (citation: CitationView) => void;
+  onSeen: (lens: LensView, seen: boolean) => void;
 };

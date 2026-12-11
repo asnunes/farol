@@ -1,4 +1,7 @@
-import { render as mount, renderHook as mountHook } from "@testing-library/react";
+import {
+  render as mount,
+  renderHook as mountHook,
+} from "@testing-library/react";
 import type { ReactElement } from "react";
 import { ReviewQueries } from "@/ReviewQueries";
 

@@ -54,6 +54,9 @@ pub struct FileDiffs {
 }
 
 impl FileDiffs {
+    pub fn side_hash(&self, path: &str, side: crate::diff::domain::Side) -> Result<Option<String>> {
+        self.source.side_hash(path, side)
+    }
     pub fn new(source: Arc<dyn FileDiffSource>) -> Self {
         Self { source }
     }

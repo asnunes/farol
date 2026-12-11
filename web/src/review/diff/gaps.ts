@@ -27,6 +27,7 @@ export function gapsOf(diff: FileDiff): Gap[] {
 
   const gaps: Gap[] = [];
   const first = diff.hunks[0];
+
   if (first.newStart > 1) {
     gaps.push({
       from: 1,
@@ -41,10 +42,19 @@ export function gapsOf(diff: FileDiff): Gap[] {
     const [above, below] = [diff.hunks[i], diff.hunks[i + 1]];
     const from = ends(above);
     const to = below.newStart - 1;
-    if (from <= to) gaps.push({ from, to, shift: shiftAfter(above), under: true, over: true });
+
+    if (from <= to)
+      gaps.push({
+        from,
+        to,
+        shift: shiftAfter(above),
+        under: true,
+        over: true,
+      });
   }
 
   const last = diff.hunks[diff.hunks.length - 1];
+
   if (ends(last) <= diff.lineCount) {
     gaps.push({
       from: ends(last),
@@ -119,4 +129,7 @@ export function opening<T extends Range>(gap: Gap, opened: T[]): Opening<T> {
   return { above: mine, closed: stillClosed(gap, mine) };
 }
 
-export type Opening<T extends Range = Range> = { above: T[]; closed: Gap | null };
+export type Opening<T extends Range = Range> = {
+  above: T[];
+  closed: Gap | null;
+};

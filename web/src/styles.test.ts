@@ -37,7 +37,9 @@ describe.each(["light", "dark"] as const)("the %s palette", (theme) => {
     // `ink-muted` carries the directory that tells two `mod.rs` apart, the
     // focus marker, the line numbers and the band that says the file jumps.
     // None of it may be left to guesswork, which is 4.5:1 at this size.
-    expect(ratio(token("muted", theme), token(bg, theme))).toBeGreaterThanOrEqual(4.5);
+    expect(
+      ratio(token("muted", theme), token(bg, theme)),
+    ).toBeGreaterThanOrEqual(4.5);
   });
 
   it.each(BEHIND_ICONS)("shows an icon-only control against %s", (bg) => {
@@ -45,7 +47,9 @@ describe.each(["light", "dark"] as const)("the %s palette", (theme) => {
     // glyph itself has to stand at. Held apart from the text ink on purpose —
     // brightening these to 4.5:1 would flatten the one distinction the two
     // tokens exist to draw.
-    expect(ratio(token("faint", theme), token(bg, theme))).toBeGreaterThanOrEqual(3);
+    expect(
+      ratio(token("faint", theme), token(bg, theme)),
+    ).toBeGreaterThanOrEqual(3);
   });
 
   it("shows the comment row's own controls against the row", () => {
@@ -66,6 +70,7 @@ describe.each(["light", "dark"] as const)("the %s palette", (theme) => {
     // lifting them until they compete with the prose would be the other way of
     // getting this wrong.
     const on = token("comment-bg", theme);
+
     expect(ratio(token("comment-ink", theme), on)).toBeGreaterThan(
       ratio(token("comment-faint", theme), on),
     );
@@ -75,8 +80,13 @@ describe.each(["light", "dark"] as const)("the %s palette", (theme) => {
     // Fixing the contrast by making everything the same colour would pass
     // every assertion above and lose the hierarchy they exist to protect.
     const on = token("surface", theme);
-    expect(ratio(token("ink-soft", theme), on)).toBeGreaterThan(ratio(token("muted", theme), on));
-    expect(ratio(token("muted", theme), on)).toBeGreaterThan(ratio(token("faint", theme), on));
+
+    expect(ratio(token("ink-soft", theme), on)).toBeGreaterThan(
+      ratio(token("muted", theme), on),
+    );
+    expect(ratio(token("muted", theme), on)).toBeGreaterThan(
+      ratio(token("faint", theme), on),
+    );
   });
 });
 
@@ -84,22 +94,29 @@ describe.each(["light", "dark"] as const)("the %s palette", (theme) => {
  * against. */
 function ratio(a: string, b: string): number {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+
   return (hi + 0.05) / (lo + 0.05);
 }
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((at) => {
     const part = parseInt(hex.slice(at, at + 2), 16) / 255;
+
     return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
   });
+
   return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
 }
 
 /** One half of a `light-dark()` pair, off the sheet. */
 function token(name: string, theme: "light" | "dark"): string {
   const found = SHEET.match(
-    new RegExp(`--farol-${name}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`),
+    new RegExp(
+      `--farol-${name}: light-dark\\((#[0-9a-f]{6}), (#[0-9a-f]{6})\\)`,
+    ),
   );
+
   if (!found) throw new Error(`no --farol-${name} in styles.css`);
+
   return theme === "light" ? found[1] : found[2];
 }

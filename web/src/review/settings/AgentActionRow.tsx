@@ -6,7 +6,12 @@ import type { ActionView } from "@/wire/ActionView";
 import type { AgentTarget } from "@/wire/AgentTarget";
 import type { ProviderView } from "@/wire/ProviderView";
 
-export function AgentActionRow({ action, providers, drafts, busy }: AgentActionRowProps) {
+export function AgentActionRow({
+  action,
+  providers,
+  drafts,
+  busy,
+}: AgentActionRowProps) {
   const heading = useId();
   const draft = drafts.get(action.id);
   const target = draft?.target ?? action.target;
@@ -40,6 +45,7 @@ export function AgentActionRow({ action, providers, drafts, busy }: AgentActionR
 
 function sameChoice(a: AgentTarget, b: AgentTarget): boolean {
   if (a.kind === "origin" || b.kind === "origin") return a.kind === b.kind;
+
   return (
     a.provider === b.provider &&
     a.options.model === b.options.model &&
@@ -47,6 +53,7 @@ function sameChoice(a: AgentTarget, b: AgentTarget): boolean {
     a.options.manual === b.options.manual
   );
 }
+
 type AgentActionRowProps = {
   action: ActionView;
   providers: ProviderView[];

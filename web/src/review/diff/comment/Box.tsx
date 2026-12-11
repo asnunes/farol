@@ -17,7 +17,15 @@ import { Textarea } from "@/components/ui/textarea";
  * it. A box whose only name was its placeholder had no name at all once a word
  * was typed into it, and the placeholder is where the keys live, which is a
  * description of how to use the box and not a name for it. */
-export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onAddAsPending }: BoxProps) {
+export function Box({
+  active,
+  label,
+  onSave,
+  onCancel,
+  agent,
+  onSaveAndSend,
+  onAddAsPending,
+}: BoxProps) {
   const field = useId();
   const keys = useId();
   const [text, setText] = useState("");
@@ -35,7 +43,9 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
   // commented on.
   useEffect(() => {
     const opener = document.activeElement as HTMLElement | null;
+
     box.current?.focus();
+
     return () => {
       if (opener?.isConnected) opener.focus({ preventScroll: true });
     };
@@ -57,7 +67,10 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
     // scrolled pane hung a one-pixel span hundreds of pixels past the bottom of
     // the screen, which the page then grew a scrollbar for.
     <div className="commentbox commented relative border-b border-comment-rule bg-comment-bg py-3 pr-4 pl-8 md:pr-6 md:pl-16">
-      <label htmlFor={field} className="lbl mb-1.5 block font-mono text-xs text-comment-ink">
+      <label
+        htmlFor={field}
+        className="lbl mb-1.5 block font-mono text-xs text-comment-ink"
+      >
         {label}
       </label>
 
@@ -67,7 +80,7 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
         aria-describedby={keys}
         className="resize-y border-rule-strong bg-surface font-sans text-sm text-ink"
         rows={3}
-        placeholder={keysText}
+        placeholder="Write a question or feedback about this change."
         value={text}
         disabled={saving}
         onChange={(e) => setText(e.target.value)}
@@ -98,17 +111,18 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
       {/* With a session connected, asking is the point, so it is the button
           that stands out and comes first; saving alone is the quieter one. */}
       <div className="mt-2 flex flex-wrap gap-2">
-
         <LoadingButton
           size="xs"
           variant={agent ? "outline" : "default"}
-          className={agent ? "" : "bg-comment-ink text-surface hover:bg-comment-ink/90"}
+          className={
+            agent ? "" : "bg-comment-ink text-surface hover:bg-comment-ink/90"
+          }
           loading={active === "comment"}
           loadingLabel="Saving…"
           disabled={!text.trim() || saving}
           onClick={() => void save("comment")}
         >
-          Comment
+          Save locally
         </LoadingButton>
         {onAddAsPending && (
           <LoadingButton
@@ -123,7 +137,12 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
             Add as pending comment
           </LoadingButton>
         )}
-        <Button size="xs" variant="ghost" className="text-ink-muted" onClick={onCancel}>
+        <Button
+          size="xs"
+          variant="ghost"
+          className="text-ink-muted"
+          onClick={onCancel}
+        >
           Cancel
         </Button>
         <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
@@ -131,24 +150,31 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-              title={`Start the thread and send it to ${agent}`}
+              title={`Send this message to ${agent}`}
               loading={active === "send"}
               loadingLabel="Sending…"
               disabled={!text.trim() || saving}
               onClick={() => void save("send")}
             >
-              Ask <HarnessMark harness={agent} className="text-current" />
+              Send to{" "}
+              <span aria-hidden="true">
+                <HarnessMark harness={agent} className="text-current" />
+              </span>{" "}
+              {agent}
             </LoadingButton>
           )}
           <RecipientMenu
-            label="Ask"
+            label="Send"
             standalone={!agent}
             disabled={!text.trim() || saving}
             onChoose={(to) => void save("send", to)}
           />
         </span>
       </div>
-      <p className="hint mt-1.5 font-sans text-xs text-faint" aria-hidden="true">
+      <p
+        className="hint mt-1.5 font-sans text-xs text-faint"
+        aria-hidden="true"
+      >
         {keysText}
       </p>
     </div>
@@ -163,8 +189,14 @@ export function Box({ active, label, onSave, onCancel, agent, onSaveAndSend, onA
 
 /** How the box is worked, which is a description of it and never its name. */
 function keysFor(agent: string | null, pending: boolean): string {
-  const main = agent ? `⌘↵ asks ${agent}` : "⌘↵ saves";
-  const shifted = pending ? "⇧⌘↵ adds as pending comment" : agent ? "⇧⌘↵ only saves" : null;
+  const main = agent ? `⌘↵ sends to ${agent}` : "⌘↵ saves";
+
+  const shifted = pending
+    ? "⇧⌘↵ adds as pending comment"
+    : agent
+      ? "⇧⌘↵ only saves"
+      : null;
+
   return `Markdown. ${[main, shifted, "esc closes."].filter(Boolean).join(" · ")}`;
 }
 

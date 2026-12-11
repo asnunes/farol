@@ -42,7 +42,7 @@ impl ExportMap {
             repo: self.name.clone(),
             branch: map.branch.clone(),
             base: scope.base_sha.clone(),
-            head: map.generated_at.clone(),
+            head: scope.head_sha.clone(),
             map,
         };
 

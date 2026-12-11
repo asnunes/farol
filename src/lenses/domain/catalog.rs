@@ -6,7 +6,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 use super::built_in::{BUILT_IN, built_in};
-use super::{LensDefinition, LensError, LensGroup, LensId};
+use super::highlight::shipped_highlights;
+use super::{
+    HighlightDefinition, HighlightId, HighlightSelection, LensDefinition, LensError, LensGroup,
+    LensId, stable_hash,
+};
 use crate::error::Result;
 
 /// Only what the user changed is stored, as with settings: a lens farol ships
@@ -16,6 +20,8 @@ use crate::error::Result;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct LensCatalog {
+    #[serde(skip)]
+    imported: bool,
     /// Lenses the user made, and shipped ones they edited.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     lenses: Vec<LensDefinition>,
@@ -25,9 +31,60 @@ pub struct LensCatalog {
     /// Shipped lenses the user deleted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     deleted: Vec<LensId>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    highlights: Vec<HighlightDefinition>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    deleted_highlights: Vec<HighlightId>,
 }
 
 impl LensCatalog {
+    pub fn from_effective(effective: &EffectiveCatalog) -> Result<Self> {
+        let mut unique = std::collections::BTreeSet::new();
+        for lens in &effective.lenses {
+            words(&lens.title, &lens.prompt)?;
+            if !unique.insert(lens.id.clone()) {
+                return Err(LensError::Configuration(format!(
+                    "duplicate lens '{}' in imported definitions",
+                    lens.id
+                ))
+                .into());
+            }
+        }
+        let mut unique = std::collections::BTreeSet::new();
+        for highlight in &effective.highlights {
+            words(&highlight.title, &highlight.prompt)?;
+            if !unique.insert(highlight.id.clone()) {
+                return Err(LensError::Configuration(format!(
+                    "duplicate highlight '{}' in imported definitions",
+                    highlight.id
+                ))
+                .into());
+            }
+        }
+        let catalog = Self {
+            imported: true,
+            lenses: effective.lenses.clone(),
+            switched: effective
+                .lenses
+                .iter()
+                .map(|l| (l.id.clone(), true))
+                .collect(),
+            deleted: BUILT_IN
+                .iter()
+                .filter(|b| !effective.lenses.iter().any(|l| l.id.as_str() == b.id))
+                .map(|b| LensId::parse(b.id).unwrap())
+                .collect(),
+            highlights: effective.highlights.clone(),
+            deleted_highlights: shipped_highlights()
+                .iter()
+                .filter(|h| !effective.highlights.iter().any(|given| given.id == h.id))
+                .map(|h| h.id.clone())
+                .collect(),
+        };
+        catalog.effective()?;
+        Ok(catalog)
+    }
+
     /// Every lens, in the order the screen lists them: shipped first, then the
     /// user's, each group keeping its own order.
     pub fn all(&self) -> Vec<LensEntry> {
@@ -106,6 +163,7 @@ impl LensCatalog {
             title,
             group,
             prompt,
+            highlights: vec![],
         };
         self.lenses.push(lens.clone());
         Ok(lens)
@@ -166,6 +224,176 @@ impl LensCatalog {
         Ok(())
     }
 
+    pub fn is_imported(&self) -> bool {
+        self.imported
+    }
+
+    pub fn highlights(&self) -> Vec<HighlightDefinition> {
+        let mut all = shipped_highlights();
+        all.retain(|h| !self.deleted_highlights.contains(&h.id));
+        for highlight in &self.highlights {
+            if let Some(existing) = all.iter_mut().find(|h| h.id == highlight.id) {
+                *existing = highlight.clone();
+            } else {
+                all.push(highlight.clone());
+            }
+        }
+        all
+    }
+
+    pub fn highlight(&self, id: &HighlightId) -> Result<HighlightDefinition> {
+        self.highlights().into_iter().find(|h| &h.id == id).ok_or_else(|| LensError::Configuration(
+            format!("unknown highlight '{id}'. Run farol highlight list to choose an existing definition.")
+        ).into())
+    }
+
+    pub fn add_highlight(
+        &mut self,
+        title: &str,
+        prompt: &str,
+        collapsed: bool,
+    ) -> Result<HighlightId> {
+        let (title, prompt) = words(title, prompt)?;
+        let base = HighlightId::from_title(&title);
+        let taken = |id: &HighlightId| {
+            self.highlights()
+                .iter()
+                .chain(shipped_highlights().iter())
+                .any(|h| &h.id == id)
+        };
+        let id = if taken(&base) {
+            (2..)
+                .map(|n| HighlightId::parse(&format!("{base}-{n}")).unwrap())
+                .find(|id| !taken(id))
+                .unwrap()
+        } else {
+            base
+        };
+        self.highlights.push(HighlightDefinition {
+            id: id.clone(),
+            title,
+            prompt,
+            collapsed,
+        });
+        Ok(id)
+    }
+
+    pub fn update_highlight(
+        &mut self,
+        id: &HighlightId,
+        title: Option<&str>,
+        prompt: Option<&str>,
+        collapsed: Option<bool>,
+    ) -> Result<()> {
+        let current = self.highlight(id)?;
+        let (title, prompt) = words(
+            title.unwrap_or(&current.title),
+            prompt.unwrap_or(&current.prompt),
+        )?;
+        let updated = HighlightDefinition {
+            title,
+            prompt,
+            collapsed: collapsed.unwrap_or(current.collapsed),
+            ..current
+        };
+        self.highlights.retain(|h| &h.id != id);
+        if !shipped_highlights().contains(&updated) {
+            self.highlights.push(updated);
+        }
+        Ok(())
+    }
+
+    pub fn delete_highlight(&mut self, id: &HighlightId) -> Result<()> {
+        self.highlight(id)?;
+        if let Some(lens) = self.all().iter().find(|l| {
+            l.definition
+                .highlights
+                .iter()
+                .any(|h| &h.highlight_id == id)
+        }) {
+            return Err(LensError::Configuration(format!("highlight '{id}' is selected by '{}'. Run farol lens unselect {} {id} before deleting it.", lens.definition.id, lens.definition.id)).into());
+        }
+        self.highlights.retain(|h| &h.id != id);
+        if shipped_highlights().iter().any(|h| &h.id == id) {
+            self.deleted_highlights.push(id.clone());
+        }
+        Ok(())
+    }
+
+    pub fn configure(
+        &mut self,
+        id: &LensId,
+        group: Option<LensGroup>,
+        selections: Option<Vec<HighlightSelection>>,
+    ) -> Result<()> {
+        let mut lens = self.require(id)?.definition;
+        if let Some(group) = group {
+            lens.group = group;
+        }
+        if let Some(selections) = selections {
+            let mut unique = std::collections::BTreeSet::new();
+            for selection in &selections {
+                if !unique.insert(selection.highlight_id.clone()) {
+                    return Err(LensError::Configuration(format!(
+                        "highlight '{}' is selected twice. Keep one selection.",
+                        selection.highlight_id
+                    ))
+                    .into());
+                }
+                if !lens
+                    .highlights
+                    .iter()
+                    .any(|h| h.highlight_id == selection.highlight_id)
+                {
+                    self.highlight(&selection.highlight_id)?;
+                }
+            }
+            lens.highlights = selections;
+        }
+        self.lenses.retain(|l| &l.id != id);
+        if built_in(id.as_str()).map(|l| l.definition()).as_ref() != Some(&lens) {
+            self.lenses.push(lens);
+        }
+        Ok(())
+    }
+
+    pub fn problems(&self) -> Vec<String> {
+        self.all().iter().flat_map(|entry| entry.definition.highlights.iter().filter_map(|selection| {
+            self.highlight(&selection.highlight_id).err().map(|_| format!("lens '{}' selects missing highlight '{}'. Run farol lens unselect {} {}.", entry.definition.id, selection.highlight_id, entry.definition.id, selection.highlight_id))
+        })).collect()
+    }
+
+    pub fn effective(&self) -> Result<EffectiveCatalog> {
+        if let Some(problem) = self.problems().first() {
+            return Err(LensError::Configuration(problem.clone()).into());
+        }
+        Ok(EffectiveCatalog {
+            lenses: self.enabled(),
+            highlights: self.highlights(),
+        })
+    }
+
+    pub fn instructions_version(&self, id: &LensId) -> Result<String> {
+        let lens = self.require(id)?.definition;
+        let highlights = lens
+            .highlights
+            .iter()
+            .map(|s| {
+                self.highlight(&s.highlight_id).map(|h| {
+                    (
+                        s.highlight_id.clone(),
+                        h.prompt,
+                        s.additional_prompt.clone(),
+                    )
+                })
+            })
+            .collect::<Result<Vec<_>>>()?;
+        Ok(stable_hash(&serde_json::to_string(&(
+            lens.prompt,
+            highlights,
+        ))?))
+    }
+
     fn stored(&self, id: &LensId) -> Option<&LensDefinition> {
         self.lenses.iter().find(|lens| &lens.id == id)
     }
@@ -177,6 +405,17 @@ pub struct LensEntry {
     pub definition: LensDefinition,
     pub enabled: bool,
     pub built_in: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EffectiveCatalog {
+    pub lenses: Vec<LensDefinition>,
+    pub highlights: Vec<HighlightDefinition>,
+}
+
+pub trait ConfigPublished: Send + Sync {
+    fn published(&self, catalog: &EffectiveCatalog) -> Result<()>;
 }
 
 pub trait LensCatalogRepository: Send + Sync {

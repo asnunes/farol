@@ -128,6 +128,7 @@ wire-fresh:
 #
 # Everything the web side has to satisfy.
 check-web:
+    cd web && npm run lint
     cd web && npm test
     cd web && npx tsc -b
 

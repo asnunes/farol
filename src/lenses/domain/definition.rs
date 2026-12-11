@@ -16,15 +16,10 @@ pub struct LensDefinition {
     pub title: String,
     pub group: LensGroup,
     pub prompt: String,
+    pub highlights: Vec<super::HighlightSelection>,
 }
 
 impl LensDefinition {
-    /// What an answer remembers of the prompt it followed, so a prompt edited
-    /// afterwards marks the answer as written against something else.
-    pub fn prompt_hash(&self) -> String {
-        stable_hash(&self.prompt)
-    }
-
     /// About how long an answer to this lens should run, in lines: a guide
     /// handed to the session, never a wall. Refusing past a count made the
     /// session compress until the reader had to rebuild the meaning, which
@@ -41,6 +36,7 @@ const DEFAULT_ABOUT_LINES: usize = 6;
 /// What a lens is written about.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub enum LensGroup {
     /// The pull request as a whole, once.
     Pr,
@@ -62,6 +58,7 @@ impl LensGroup {
 /// What the session types: `farol lens write tests --file …`.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export, type = "string"))]
 pub struct LensId(String);
 
 impl LensId {

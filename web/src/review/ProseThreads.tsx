@@ -11,7 +11,12 @@ import type { CommentView, NewAbout } from "@/api";
  *
  * No comment for the pull request here: GitHub takes one only on a line of
  * the diff, and this text is not on it. */
-export function ProseThreads({ about, label, threads, actions }: ProseThreadsProps) {
+export function ProseThreads({
+  about,
+  label,
+  threads,
+  actions,
+}: ProseThreadsProps) {
   const [writing, setWriting] = useState(false);
   const here: ProseActions = { ...actions, pendingOffered: false };
 
@@ -28,8 +33,13 @@ export function ProseThreads({ about, label, threads, actions }: ProseThreadsPro
           onSave={async (body) => {
             if (await actions.add(about, body)) setWriting(false);
           }}
-          onSaveAndSend={async (body,...to) => {
-            await actions.addAndSend(about, body, () => setWriting(false),...to);
+          onSaveAndSend={async (body, ...to) => {
+            await actions.addAndSend(
+              about,
+              body,
+              () => setWriting(false),
+              ...to,
+            );
           }}
           onCancel={() => setWriting(false)}
         />
@@ -41,7 +51,7 @@ export function ProseThreads({ about, label, threads, actions }: ProseThreadsPro
           onClick={() => setWriting(true)}
         >
           <MessageSquarePlus className="size-3.5" aria-hidden="true" />
-          Comment
+          Discuss with AI
         </Button>
       )}
     </div>

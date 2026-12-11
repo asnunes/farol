@@ -35,6 +35,7 @@ function highlighter(): Promise<HighlighterCore> {
     themes: [light, dark],
     engine: createOnigurumaEngine(import("shiki/wasm")),
   }).then((made) => (built = made));
+
   return core;
 }
 
@@ -47,12 +48,14 @@ export async function load(id: string): Promise<void> {
   if (!isBundled(id)) return;
 
   let pending = loaded.get(id);
+
   if (!pending) {
     pending = (async () => {
       const [engine, grammar] = await Promise.all([
         highlighter(),
         bundledLanguages[id as keyof typeof bundledLanguages](),
       ]);
+
       await engine.loadLanguage(grammar);
     })();
     loaded.set(id, pending);
@@ -67,9 +70,11 @@ export async function load(id: string): Promise<void> {
  * the caller's business, and until it has finished the file is drawn plain. */
 export function tokenizerFor(id: string): Tokenize | null {
   const engine = built;
+
   if (!engine || !engine.getLoadedLanguages().includes(id)) return null;
 
   const existing = tokenizers.get(id);
+
   if (existing) return existing;
 
   const options = {
@@ -77,12 +82,14 @@ export function tokenizerFor(id: string): Tokenize | null {
     themes: { light: light.name!, dark: dark.name! },
     defaultColor: false as const,
   };
+
   const convert = (
     tokens: ReturnType<typeof engine.codeToTokens>["tokens"],
   ): Token[][] =>
     tokens.map((line) =>
       line.map((token) => ({ content: token.content, style: token.htmlStyle })),
     );
+
   const tokenize: Tokenize = (code) =>
     convert(engine.codeToTokens(code, options).tokens);
 
@@ -92,31 +99,39 @@ export function tokenizerFor(id: string): Tokenize | null {
     string[],
     Map<number, GrammarState | undefined>
   >();
+
   tokenize.range = (lines, from, to) => {
     let states = checkpoints.get(lines);
+
     if (!states) {
       states = new Map([[0, undefined]]);
       checkpoints.set(lines, states);
     }
     const start = Math.floor(from / CHECKPOINT_LINES) * CHECKPOINT_LINES;
     let cursor = start;
+
     while (!states.has(cursor)) cursor -= CHECKPOINT_LINES;
     while (cursor < start) {
       const next = Math.min(cursor + CHECKPOINT_LINES, lines.length);
+
       const result = engine.codeToTokens(lines.slice(cursor, next).join("\n"), {
         ...options,
         grammarState: states.get(cursor),
       });
+
       states.set(next, result.grammarState);
       cursor = next;
     }
+
     const result = engine.codeToTokens(lines.slice(start, to).join("\n"), {
       ...options,
       grammarState: states.get(start),
     });
+
     return convert(result.tokens).slice(from - start, to - start);
   };
   tokenizers.set(id, tokenize);
+
   return tokenize;
 }
 

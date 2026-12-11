@@ -8,10 +8,10 @@ import type { CommentView, FileDiff } from "@/api";
 /** The grammar is fetched over the network and this is about what reaches the
  * screen, so the tokenizer is stood in for. */
 let tokenizer: Tokenize | null = null;
+
 vi.mock("@/hooks/useHighlight", () => ({ useHighlight: () => tokenizer }));
 
 const { Diff } = await import("./Diff");
-
 
 function diff(): FileDiff {
   return {
@@ -28,7 +28,12 @@ function diff(): FileDiff {
         newStart: 1,
         newLines: 2,
         lines: [
-          { kind: "context", oldNumber: 1, newNumber: 1, content: "fn main() {}" },
+          {
+            kind: "context",
+            oldNumber: 1,
+            newNumber: 1,
+            content: "fn main() {}",
+          },
           { kind: "added", oldNumber: null, newNumber: 2, content: "// nota" },
         ],
       },
@@ -39,6 +44,7 @@ function diff(): FileDiff {
 /** The same file, with a line taken out above what stayed. */
 function withARemoval(): FileDiff {
   const one = diff();
+
   one.hunks[0].oldLines = 2;
   one.hunks[0].lines.unshift({
     kind: "removed",
@@ -47,6 +53,7 @@ function withARemoval(): FileDiff {
     content: "fn main() { }",
   });
   one.hunks[0].lines[1].oldNumber = 2;
+
   return one;
 }
 
@@ -66,8 +73,18 @@ function deleted(): FileDiff {
         newStart: 0,
         newLines: 0,
         lines: [
-          { kind: "removed", oldNumber: 1, newNumber: null, content: "fn gone() {}" },
-          { kind: "removed", oldNumber: 2, newNumber: null, content: "// and this" },
+          {
+            kind: "removed",
+            oldNumber: 1,
+            newNumber: null,
+            content: "fn gone() {}",
+          },
+          {
+            kind: "removed",
+            oldNumber: 2,
+            newNumber: null,
+            content: "// and this",
+          },
         ],
       },
     ],
@@ -92,10 +109,30 @@ function rewritten(): FileDiff {
         newStart: 1,
         newLines: 2,
         lines: [
-          { kind: "removed", oldNumber: 1, newNumber: null, content: "let a = 1;" },
-          { kind: "removed", oldNumber: 2, newNumber: null, content: "let b = 2;" },
-          { kind: "added", oldNumber: null, newNumber: 1, content: "let a = 3;" },
-          { kind: "added", oldNumber: null, newNumber: 2, content: "let b = 4;" },
+          {
+            kind: "removed",
+            oldNumber: 1,
+            newNumber: null,
+            content: "let a = 1;",
+          },
+          {
+            kind: "removed",
+            oldNumber: 2,
+            newNumber: null,
+            content: "let b = 2;",
+          },
+          {
+            kind: "added",
+            oldNumber: null,
+            newNumber: 1,
+            content: "let a = 3;",
+          },
+          {
+            kind: "added",
+            oldNumber: null,
+            newNumber: 2,
+            content: "let b = 4;",
+          },
         ],
       },
     ],
@@ -116,10 +153,17 @@ describe("the diff on screen", () => {
       ]);
 
     const { container } = render(
-      <Diff diff={diff()} file={file()} view="unified" comments={[]} actions={noComments()} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="unified"
+        comments={[]}
+        actions={noComments()}
+      />,
     );
 
     const tokens = container.querySelectorAll(".tok");
+
     expect(tokens).toHaveLength(2);
     expect(tokens[0].getAttribute("style")).toContain("--shiki-light: #7d4fae");
     expect(tokens[0].getAttribute("style")).toContain("--shiki-dark: #c39ae8");
@@ -131,7 +175,13 @@ describe("the diff on screen", () => {
     tokenizer = null;
 
     const { container } = render(
-      <Diff diff={diff()} file={file()} view="unified" comments={[]} actions={noComments()} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="unified"
+        comments={[]}
+        actions={noComments()}
+      />,
     );
 
     expect(container.textContent).toContain("fn main() {}");
@@ -153,6 +203,7 @@ describe("commenting on the diff", () => {
     actions = noComments(),
   ) {
     tokenizer = null;
+
     return render(
       <Diff
         diff={diff()}
@@ -179,6 +230,7 @@ describe("commenting on the diff", () => {
     const railed = [...container.querySelectorAll(".row")].map((r) =>
       r.className.includes("commented"),
     );
+
     expect(railed).toEqual([true, true]);
   });
 
@@ -192,7 +244,13 @@ describe("commenting on the diff", () => {
       // naming that group holds the line's code as well as its gutter.
       tokenizer = null;
       render(
-        <Diff diff={diff()} file={file()} view={view} comments={[]} actions={noComments()} />,
+        <Diff
+          diff={diff()}
+          file={file()}
+          view={view}
+          comments={[]}
+          actions={noComments()}
+        />,
       );
 
       const plus = screen.getByLabelText("Comment on new line 2");
@@ -212,7 +270,13 @@ describe("commenting on the diff", () => {
     // itself, numbered once on each side.
     tokenizer = null;
     render(
-      <Diff diff={diff()} file={file()} view="split" comments={[]} actions={noComments()} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="split"
+        comments={[]}
+        actions={noComments()}
+      />,
     );
 
     const before = screen.getByLabelText("Comment on old line 1");
@@ -240,10 +304,13 @@ describe("commenting on the diff", () => {
 
     // The label the box opens under is also the box's name, so the span the
     // drag covered is what a screen reader reads out of it.
-    expect((screen.getByLabelText("Thread on lines 1–2") as HTMLTextAreaElement).tagName).toBe(
-      "TEXTAREA",
+    expect(
+      (screen.getByLabelText("Thread on lines 1–2") as HTMLTextAreaElement)
+        .tagName,
+    ).toBe("TEXTAREA");
+    expect(container.querySelector(".commentbox .lbl")?.textContent).toBe(
+      "Thread on lines 1–2",
     );
-    expect(container.querySelector(".commentbox .lbl")?.textContent).toBe("Thread on lines 1–2");
   });
 
   it("opens the box on the line whose plus was pressed", () => {
@@ -256,16 +323,20 @@ describe("commenting on the diff", () => {
 
   it("closes the editor once the question is saved while the agent send is still pending", () => {
     const actions = noComments();
+
     actions.agent = "Codex";
     actions.addAndSend = (_about, _body, onSaved) => {
       onSaved();
+
       return new Promise(() => {});
     };
     draw([], actions);
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Why this order?" },
+    });
 
-    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send to Codex" }));
 
     expect(screen.queryByLabelText("Thread on line 2")).toBeNull();
   });
@@ -273,15 +344,22 @@ describe("commenting on the diff", () => {
   it("preserves the draft on another line when an earlier save finishes", async () => {
     const actions = noComments();
     let confirm!: () => void;
-    actions.add = () => new Promise(resolve => { confirm = () => resolve(true); });
+
+    actions.add = () =>
+      new Promise((resolve) => {
+        confirm = () => resolve(true);
+      });
     draw([], actions);
 
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "First question" } });
-    fireEvent.click(screen.getByRole("button", { name: "Comment" }));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "First question" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save locally" }));
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     fireEvent.click(screen.getByLabelText("Comment on new line 1"));
     const draft = screen.getByRole<HTMLTextAreaElement>("textbox");
+
     fireEvent.change(draft, { target: { value: "Second question" } });
 
     await act(async () => confirm());
@@ -292,13 +370,14 @@ describe("commenting on the diff", () => {
 
   it("sends what was written, against the lines it was written about", () => {
     const actions = noComments();
+
     draw([], actions);
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
 
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "Why this order?" },
     });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).toHaveBeenCalledWith(
       { path: "src/a.rs", side: "new", from: 2, to: 2 },
@@ -310,11 +389,12 @@ describe("commenting on the diff", () => {
     // A comment with nothing in it says nothing, and the server refuses it
     // anyway. Refusing here saves the round trip and the error banner.
     const actions = noComments();
+
     draw([], actions);
     fireEvent.click(screen.getByLabelText("Comment on new line 2"));
 
     fireEvent.change(screen.getByRole("textbox"), { target: { value: "   " } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.click(screen.getByText("Save locally"));
 
     expect(actions.add).not.toHaveBeenCalled();
   });
@@ -342,8 +422,14 @@ describe("commenting on the diff", () => {
 });
 
 describe("commenting on the old side of the diff", () => {
-  function draw(diff: FileDiff, view: DiffView, comments: CommentView[], actions = noComments()) {
+  function draw(
+    diff: FileDiff,
+    view: DiffView,
+    comments: CommentView[],
+    actions = noComments(),
+  ) {
     tokenizer = null;
+
     return render(
       <Diff
         diff={diff}
@@ -365,13 +451,19 @@ describe("commenting on the old side of the diff", () => {
 
   it("writes a comment on a removed line against the old numbers", () => {
     const actions = noComments();
+
     draw(withARemoval(), "unified", [], actions);
 
     fireEvent.click(screen.getByLabelText("Comment on old line 1"));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why did this go?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Why did this go?" },
+    });
+    fireEvent.click(screen.getByText("Save locally"));
 
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 1 }, "Why did this go?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "old", from: 1, to: 1 },
+      "Why did this go?",
+    );
   });
 
   it("covers a span dragged down the removed lines, either way round", () => {
@@ -388,10 +480,15 @@ describe("commenting on the old side of the diff", () => {
       fireEvent.mouseDown(rows[first - 1]);
       fireEvent.mouseEnter(rows[second - 1]);
       fireEvent.mouseUp(window);
-      fireEvent.change(screen.getByRole("textbox"), { target: { value: "All of it?" } });
-      fireEvent.click(screen.getByText("Comment"));
+      fireEvent.change(screen.getByRole("textbox"), {
+        target: { value: "All of it?" },
+      });
+      fireEvent.click(screen.getByText("Save locally"));
 
-      expect(actions.add).toHaveBeenCalledWith({ path: "src/gone.rs", side: "old", from: 1, to: 2 }, "All of it?");
+      expect(actions.add).toHaveBeenCalledWith(
+        { path: "src/gone.rs", side: "old", from: 1, to: 2 },
+        "All of it?",
+      );
       unmount();
     }
   });
@@ -405,7 +502,9 @@ describe("commenting on the old side of the diff", () => {
 
     expect(laidOut(container)).toEqual(["row", "row", "comment"]);
     expect(
-      [...container.querySelectorAll(".row")].map((r) => r.className.includes("commented")),
+      [...container.querySelectorAll(".row")].map((r) =>
+        r.className.includes("commented"),
+      ),
     ).toEqual([true, true]);
   });
 
@@ -413,12 +512,35 @@ describe("commenting on the old side of the diff", () => {
     // Line 1 was rewritten, so it exists on both sides. Read by number alone,
     // each question would land on both rows.
     const { container } = draw(rewritten(), "unified", [
-      comment({ id: "1", side: "old", from: 1, to: 1, body: "Why was this here?" }),
-      comment({ id: "2", side: "new", from: 1, to: 1, body: "Why is this here?" }),
+      comment({
+        id: "1",
+        side: "old",
+        from: 1,
+        to: 1,
+        body: "Why was this here?",
+      }),
+      comment({
+        id: "2",
+        side: "new",
+        from: 1,
+        to: 1,
+        body: "Why is this here?",
+      }),
     ]);
 
-    expect(laidOut(container)).toEqual(["row", "comment", "row", "row", "comment", "row"]);
-    const said = [...container.querySelectorAll(".comment .body")].map((el) => el.textContent);
+    expect(laidOut(container)).toEqual([
+      "row",
+      "comment",
+      "row",
+      "row",
+      "comment",
+      "row",
+    ]);
+
+    const said = [...container.querySelectorAll(".comment .body")].map(
+      (el) => el.textContent,
+    );
+
     expect(said).toEqual(["Why was this here?", "Why is this here?"]);
   });
 
@@ -427,12 +549,28 @@ describe("commenting on the old side of the diff", () => {
     // line with its replacement on one row, so both hang off that row — each
     // from the side it belongs to.
     const { container } = draw(rewritten(), "split", [
-      comment({ id: "1", side: "old", from: 2, to: 2, body: "Why was this here?" }),
-      comment({ id: "2", side: "new", from: 1, to: 1, body: "Why is this here?" }),
+      comment({
+        id: "1",
+        side: "old",
+        from: 2,
+        to: 2,
+        body: "Why was this here?",
+      }),
+      comment({
+        id: "2",
+        side: "new",
+        from: 1,
+        to: 1,
+        body: "Why is this here?",
+      }),
     ]);
 
     expect(laidOut(container)).toEqual(["row", "comment", "row", "comment"]);
-    const said = [...container.querySelectorAll(".comment .body")].map((el) => el.textContent);
+
+    const said = [...container.querySelectorAll(".comment .body")].map(
+      (el) => el.textContent,
+    );
+
     expect(said).toEqual(["Why is this here?", "Why was this here?"]);
   });
 
@@ -467,12 +605,14 @@ describe("picking the lines a comment is about with the keyboard", () => {
         actions={actions}
       />,
     );
+
     return actions;
   }
 
   /** Shift and an arrow, on the `+` that has focus. */
   function stretch(plus: HTMLElement, key: "ArrowUp" | "ArrowDown", times = 1) {
-    for (let i = 0; i < times; i++) fireEvent.keyDown(plus, { key, shiftKey: true });
+    for (let i = 0; i < times; i++)
+      fireEvent.keyDown(plus, { key, shiftKey: true });
   }
 
   it("reaches down the lines from the plus, and opens the box over all of them", () => {
@@ -485,10 +625,15 @@ describe("picking the lines a comment is about with the keyboard", () => {
 
     expect(plus.getAttribute("aria-label")).toBe("Comment on new lines 1–2");
     fireEvent.click(plus);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Both of these?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Both of these?" },
+    });
+    fireEvent.click(screen.getByText("Save locally"));
 
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "new", from: 1, to: 2 }, "Both of these?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "new", from: 1, to: 2 },
+      "Both of these?",
+    );
   });
 
   it("marks every line reached, the way a drag does", () => {
@@ -505,10 +650,11 @@ describe("picking the lines a comment is about with the keyboard", () => {
 
     stretch(screen.getByLabelText("Comment on new line 1"), "ArrowDown");
 
-    expect([...container.querySelectorAll(".row")].map((r) => r.className.includes("picking"))).toEqual([
-      true,
-      true,
-    ]);
+    expect(
+      [...container.querySelectorAll(".row")].map((r) =>
+        r.className.includes("picking"),
+      ),
+    ).toEqual([true, true]);
   });
 
   it("stops at the end of the hunk rather than reaching for lines nobody printed", () => {
@@ -539,10 +685,15 @@ describe("picking the lines a comment is about with the keyboard", () => {
 
     stretch(plus, "ArrowDown");
     fireEvent.click(plus);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "All of it?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "All of it?" },
+    });
+    fireEvent.click(screen.getByText("Save locally"));
 
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/gone.rs", side: "old", from: 1, to: 2 }, "All of it?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/gone.rs", side: "old", from: 1, to: 2 },
+      "All of it?",
+    );
   });
 
   it("will not reach across into the other side, however far it is pushed", () => {
@@ -555,9 +706,14 @@ describe("picking the lines a comment is about with the keyboard", () => {
 
     expect(plus.getAttribute("aria-label")).toBe("Comment on old lines 1–2");
     fireEvent.click(plus);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why both?" } });
-    fireEvent.click(screen.getByText("Comment"));
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 2 }, "Why both?");
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Why both?" },
+    });
+    fireEvent.click(screen.getByText("Save locally"));
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "old", from: 1, to: 2 },
+      "Why both?",
+    );
   });
 
   it("picks a passage in the left column of a split view too", () => {
@@ -566,10 +722,15 @@ describe("picking the lines a comment is about with the keyboard", () => {
 
     stretch(plus, "ArrowDown");
     fireEvent.click(plus);
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why both?" } });
-    fireEvent.click(screen.getByText("Comment"));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Why both?" },
+    });
+    fireEvent.click(screen.getByText("Save locally"));
 
-    expect(actions.add).toHaveBeenCalledWith({ path: "src/a.rs", side: "old", from: 1, to: 2 }, "Why both?");
+    expect(actions.add).toHaveBeenCalledWith(
+      { path: "src/a.rs", side: "old", from: 1, to: 2 },
+      "Why both?",
+    );
   });
 
   it("gives the span up when the reader tabs off the plus", () => {
@@ -582,7 +743,9 @@ describe("picking the lines a comment is about with the keyboard", () => {
         actions={noComments()}
       />,
     );
+
     const plus = screen.getByLabelText("Comment on new line 1");
+
     stretch(plus, "ArrowDown");
 
     fireEvent.blur(plus);
@@ -607,12 +770,22 @@ describe("where the keyboard is left when a comment box closes", () => {
    * way there is a control to hand focus back to. */
   function open() {
     tokenizer = null;
+
     const page = render(
-      <Diff diff={diff()} file={file()} view="unified" comments={[]} actions={noComments()} />,
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="unified"
+        comments={[]}
+        actions={noComments()}
+      />,
     );
+
     const plus = screen.getByLabelText("Comment on new line 2");
+
     plus.focus();
     fireEvent.click(plus);
+
     return { ...page, plus };
   }
 
@@ -634,6 +807,7 @@ describe("where the keyboard is left when a comment box closes", () => {
 
     expect(screen.getByLabelText("Thread on line 2")).toBe(box);
     const said = box.getAttribute("aria-describedby");
+
     expect(document.getElementById(said ?? "")?.textContent).toContain("⌘↵");
   });
 
@@ -645,9 +819,13 @@ describe("where the keyboard is left when a comment box closes", () => {
     // no layout, so what is checked is the containing block that prevents it.
     const { container } = open();
     const box = screen.getByRole("textbox");
-    const said = document.getElementById(box.getAttribute("aria-describedby") ?? "");
+
+    const said = document.getElementById(
+      box.getAttribute("aria-describedby") ?? "",
+    );
 
     const wrapper = container.querySelector(".commentbox");
+
     expect(wrapper?.className).toContain("relative");
     expect(wrapper?.contains(said)).toBe(true);
   });
@@ -664,9 +842,14 @@ describe("where the keyboard is left when a comment box closes", () => {
 
   it("hands it back when the comment has been saved, too", async () => {
     const { plus } = open();
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "Why this order?" } });
 
-    await act(async () => void fireEvent.click(screen.getByText("Comment")));
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Why this order?" },
+    });
+
+    await act(
+      async () => void fireEvent.click(screen.getByText("Save locally")),
+    );
 
     expect(document.activeElement).toBe(plus);
   });
@@ -679,32 +862,71 @@ describe("pending comments with no thread here", () => {
     const actions = {
       ...noComments(),
       looseOn: () => [
-        { id: "PRRC_file", path: "src/a.rs", lines: null, at: "src/a.rs (file)", body: "On the whole file." },
-        { id: "PRRC_line", path: "src/a.rs", lines: { side: "new" as const, from: 2, to: 2 }, at: "src/a.rs:2", body: "On line two." },
+        {
+          id: "PRRC_file",
+          path: "src/a.rs",
+          lines: null,
+          at: "src/a.rs (file)",
+          body: "On the whole file.",
+        },
+        {
+          id: "PRRC_line",
+          path: "src/a.rs",
+          lines: { side: "new" as const, from: 2, to: 2 },
+          at: "src/a.rs:2",
+          body: "On line two.",
+        },
       ],
     };
-    const { container } = render(<Diff diff={diff()} file={file()} view="unified" comments={[]} actions={actions} />);
 
-    const drawn = [...container.querySelectorAll("[data-pending], .row")].map((el) =>
-      el.getAttribute("data-pending") ?? "row",
+    const { container } = render(
+      <Diff
+        diff={diff()}
+        file={file()}
+        view="unified"
+        comments={[]}
+        actions={actions}
+      />,
     );
+
+    const drawn = [...container.querySelectorAll("[data-pending], .row")].map(
+      (el) => el.getAttribute("data-pending") ?? "row",
+    );
+
     expect(drawn).toEqual(["PRRC_file", "row", "row", "PRRC_line"]);
   });
 });
 
 describe("line number width", () => {
-  it.each([9, 10, 99, 100, 999, 1000])("fits the last displayed line at %i", (number) => {
-    const one = diff();
-    one.lineCount = 2000;
-    const hunk = one.hunks[0];
-    hunk.oldStart = hunk.newStart = number - 1;
-    hunk.lines[0].oldNumber = hunk.lines[0].newNumber = number - 1;
-    hunk.lines[1].newNumber = number;
+  it.each([9, 10, 99, 100, 999, 1000])(
+    "fits the last displayed line at %i",
+    (number) => {
+      const one = diff();
 
-    const { container } = render(<Diff diff={one} file={file()} view="unified" comments={[]} actions={noComments()} />);
-    const pane = container.querySelector<HTMLElement>(".diff");
-    expect(pane?.style.getPropertyValue("--line-number-width")).toBe(`${String(number).length}ch`);
-  });
+      one.lineCount = 2000;
+      const hunk = one.hunks[0];
+
+      hunk.oldStart = hunk.newStart = number - 1;
+      hunk.lines[0].oldNumber = hunk.lines[0].newNumber = number - 1;
+      hunk.lines[1].newNumber = number;
+
+      const { container } = render(
+        <Diff
+          diff={one}
+          file={file()}
+          view="unified"
+          comments={[]}
+          actions={noComments()}
+        />,
+      );
+
+      const pane = container.querySelector<HTMLElement>(".diff");
+
+      expect(pane?.style.getPropertyValue("--line-number-width")).toBe(
+        `${String(number).length}ch`,
+      );
+    },
+  );
 });
 
 describe("scrolling sideways", () => {
@@ -712,10 +934,21 @@ describe("scrolling sideways", () => {
     // A row only knew its own line, so a short line's tint stopped at the
     // edge of the pane while the long line beside it scrolled on.
     const one = diff();
+
     one.hunks[0].lines[1].content = "\tlet x = 1;";
-    const { container } = render(<Diff diff={one} file={file()} view="unified" comments={[]} actions={noComments()} />);
+
+    const { container } = render(
+      <Diff
+        diff={one}
+        file={file()}
+        view="unified"
+        comments={[]}
+        actions={noComments()}
+      />,
+    );
 
     const pane = container.querySelector<HTMLElement>(".diff");
+
     expect(pane?.style.getPropertyValue("--longest-line")).toBe("18");
   });
 });

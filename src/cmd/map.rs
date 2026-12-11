@@ -44,7 +44,7 @@ impl Action for MapAction {
 
                 println!("Wrote {path} ({} bytes).", export.body.len());
                 println!(
-                    "The map only. The code comes from git, and what you have read stays here."
+                    "The report includes answers and author definitions. The code comes from git; reading marks and conversations stay here."
                 );
                 Ok(())
             }

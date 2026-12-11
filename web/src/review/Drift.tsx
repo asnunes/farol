@@ -2,8 +2,19 @@ import { useState } from "react";
 import { CloudUpload, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import type { DriftView } from "@/api";
 
 /** Why the pull request is not at the commit under review, and the way out.
@@ -12,7 +23,14 @@ import type { DriftView } from "@/api";
  * somebody else's branch is not one click away, and the other two need a pull
  * or a commit, which belong in a terminal. The push asks first, because it
  * publishes code. */
-export function Drift({ drift, mine, number, branch, pushing, onPush }: DriftProps) {
+export function Drift({
+  drift,
+  mine,
+  number,
+  branch,
+  pushing,
+  onPush,
+}: DriftProps) {
   const [open, setOpen] = useState(false);
   const pushable = drift.kind === "unpushed" && mine;
 
@@ -39,19 +57,29 @@ export function Drift({ drift, mine, number, branch, pushing, onPush }: DriftPro
                 {drift.commits}
               </Button>
             </TooltipTrigger>
-            <TooltipContent>Push {commits(drift.commits)} to the pull request to sync read marks</TooltipContent>
+            <TooltipContent>
+              Push {commits(drift.commits)} to the pull request to sync read
+              marks
+            </TooltipContent>
           </Tooltip>
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogContent className="border-rule bg-surface sm:max-w-md">
               <DialogHeader>
-                <DialogTitle className="font-sans text-base text-ink">Push {branch}?</DialogTitle>
+                <DialogTitle className="font-sans text-base text-ink">
+                  Push {branch}?
+                </DialogTitle>
                 <DialogDescription className="text-ink-muted">
-                  {commits(drift.commits)} go to origin and onto pull request #{number}, where everyone on it sees
-                  them.
+                  {commits(drift.commits)} go to origin and onto pull request #
+                  {number}, where everyone on it sees them.
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>
-                <Button size="xs" variant="ghost" className="text-ink-muted" onClick={() => setOpen(false)}>
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  className="text-ink-muted"
+                  onClick={() => setOpen(false)}
+                >
                   Cancel
                 </Button>
                 <LoadingButton
@@ -70,7 +98,12 @@ export function Drift({ drift, mine, number, branch, pushing, onPush }: DriftPro
       ) : (
         <Tooltip delayDuration={0}>
           <TooltipTrigger asChild>
-            <span className="inline-flex cursor-default" role="img" aria-label={said(drift)} tabIndex={0}>
+            <span
+              className="inline-flex cursor-default"
+              role="img"
+              aria-label={said(drift)}
+              tabIndex={0}
+            >
               <TriangleAlert className="size-3.5" aria-hidden="true" />
             </span>
           </TooltipTrigger>

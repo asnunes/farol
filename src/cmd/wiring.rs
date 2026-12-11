@@ -39,10 +39,10 @@ use crate::lenses::application::{
 use crate::lenses::domain::{LensAnswerRepository, LensCatalogRepository};
 use crate::lenses::infra::{JsonLensAnswers, JsonLensCatalog};
 use crate::map::application::{
-    AddBlock, AddFile, AddLineNote, CheckMap, DeriveMap, DiscardNote, ExportMap, FocusFile,
-    GetFileDiff, GetFileLines, GetReview, GetScope, ImportMap, MapDerivation, MapEditor,
-    MapReconciler, MapVersions, MoveBlock, RemoveBlock, RemoveFile, RemoveLineNote, ResetMap,
-    RestoreNote, ShowMap, UpdateBlock, UpdateFile, UpdateLineNote,
+    AddBlock, AddFile, AddLineNote, CheckMap, DeriveMap, DiscardNote, ExportMap, GetFileDiff,
+    GetFileLines, GetReview, GetScope, ImportMap, MapDerivation, MapEditor, MapReconciler,
+    MapVersions, MoveBlock, RemoveBlock, RemoveFile, RemoveLineNote, ResetMap, RestoreNote,
+    ShowMap, UpdateBlock, UpdateFile, UpdateLineNote,
 };
 use crate::map::domain::MapRepository;
 use crate::map::infra::JsonMapRepository;
@@ -75,14 +75,12 @@ pub struct Ctx {
     pub restore_note: RestoreNote,
     pub discard_note: DiscardNote,
 
-    pub focus_file: FocusFile,
-
     pub derive_map: DeriveMap,
     pub show_map: ShowMap,
     pub check_map: CheckMap,
     pub reset_map: ResetMap,
-    pub export_map: ExportMap,
-    pub import_map: ImportMap,
+    pub export_map: crate::lenses::application::ExportReport,
+    pub import_map: crate::lenses::application::ImportReport,
     pub scope: GetScope,
 
     pub add_thread: AddThread,
@@ -142,7 +140,7 @@ impl Ctx {
             shared.versions.clone(),
             ports.maps.clone(),
         );
-        let show_answer = ShowAnswer::new(ports.lens_answers.clone());
+        let show_answer = ShowAnswer::new(ports.lens_answers.clone(), ports.lens_catalog.clone());
         let write_answer = WriteAnswer::new(
             ports.lens_catalog.clone(),
             ports.lens_answers.clone(),
@@ -169,14 +167,21 @@ impl Ctx {
             restore_note: RestoreNote::new(editor.clone()),
             discard_note: DiscardNote::new(editor.clone()),
 
-            focus_file: FocusFile::new(editor.clone()),
-
             derive_map: DeriveMap::new(derivation, versions.clone()),
             show_map: ShowMap::new(versions.clone()),
             check_map: CheckMap::new(versions.clone(), scope.clone()),
             reset_map: ResetMap::new(editor),
-            export_map: ExportMap::new(versions.clone(), scope.clone(), name),
-            import_map: ImportMap::new(scope.clone(), ports.maps.clone()),
+            export_map: crate::lenses::application::ExportReport::new(
+                ExportMap::new(versions.clone(), scope.clone(), name),
+                scope.clone(),
+                ports.lens_catalog.clone(),
+                ports.lens_answers.clone(),
+            ),
+            import_map: crate::lenses::application::ImportReport::new(
+                ImportMap::new(scope.clone(), ports.maps.clone()),
+                ports.review_definitions.clone(),
+                ports.lens_answers.clone(),
+            ),
             scope: GetScope::new(scope.clone()),
 
             acknowledge_thread: AcknowledgeThread::new(shared.comments.clone()),
@@ -201,6 +206,7 @@ impl Ctx {
                 ports.lens_answers.clone(),
                 scope,
                 versions,
+                shared.diffs.clone(),
             ),
             show_answer,
 
@@ -233,6 +239,7 @@ pub struct Ports {
     pub maps: Arc<dyn MapRepository>,
     pub progress: Arc<dyn ProgressRepository>,
     pub lens_catalog: Arc<dyn LensCatalogRepository>,
+    pub review_definitions: Arc<dyn crate::lenses::domain::ReviewDefinitions>,
     pub lens_answers: Arc<dyn LensAnswerRepository>,
     pub modes: Arc<dyn ModeStore>,
     pub drafts: Arc<dyn PullDraftStore>,
@@ -264,7 +271,15 @@ impl Ports {
         let pusher = Arc::new(GitPush::new(workspace.root()));
         // Read by the CLI too: the session writes answers from the terminal and
         // each one is checked against the user's lenses.
-        let lens_catalog = lens_catalog()?;
+        let review_definitions: Arc<dyn crate::lenses::domain::ReviewDefinitions> =
+            Arc::new(crate::lenses::infra::JsonReviewDefinitions::new(
+                workspace.store().lenses_dir().join("definitions.json"),
+            ));
+        let lens_catalog: Arc<dyn LensCatalogRepository> =
+            Arc::new(crate::lenses::application::ReviewConfiguration::new(
+                lens_catalog()?,
+                review_definitions.clone(),
+            ));
         let source = Arc::new(GixSource::open(workspace.into_repo(), &branch, request)?);
 
         // One host behind three ports: each use case is handed the one it
@@ -296,6 +311,7 @@ impl Ports {
             maps,
             progress,
             lens_catalog,
+            review_definitions,
             lens_answers,
             modes,
             drafts,
@@ -327,13 +343,8 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
     ServerUseCases {
         reading: ReadingCases {
             scope: GetScope::new(shared.scope.clone()),
-            review: shared.review,
-            see_lens: SeeLens::new(
-                ports.lens_answers.clone(),
-                shared.progress.clone(),
-                shared.versions.clone(),
-                shared.scope.clone(),
-            ),
+            review: shared.review.clone(),
+            see_lens: SeeLens::new(shared.review.clone(), shared.progress.clone()),
             file_diff: GetFileDiff::new(shared.diffs.clone()),
             file_lines: GetFileLines::new(shared.scope.clone()),
             mark_viewed: MarkViewed::new(shared.progress.clone()),
@@ -431,6 +442,8 @@ impl Shared {
             GetReview::new(versions.clone(), scope.clone(), progress.clone()),
             ports.lens_catalog.clone(),
             ports.lens_answers.clone(),
+            scope.clone(),
+            diffs.clone(),
         );
         let list_read_files = ListReadFiles::new(progress.clone(), scope.clone(), review.clone());
         let read: Arc<dyn ReadFiles> = Arc::new(LensAwareReads(list_read_files.clone()));
@@ -509,6 +522,7 @@ pub fn config_cases() -> Result<ConfigUseCases> {
         config_repository()?,
         lens_catalog()?,
         agent_settings(crate::shared::paths::config_dir()?),
+        Arc::new(SkillPublisher(skill_cases()?.1)),
     ))
 }
 
@@ -597,19 +611,25 @@ impl ConfigUseCases {
         repo: Arc<dyn crate::config::domain::ConfigRepository>,
         lenses: Arc<dyn LensCatalogRepository>,
         agents: crate::config::application::AgentSettings,
+        publisher: Arc<dyn crate::lenses::domain::ConfigPublished>,
     ) -> Self {
         use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentAction};
         let get_agents = GetAgentSettings::new(agents);
+        let edits = crate::lenses::application::CatalogEdits::new(lenses.clone(), publisher);
         Self {
             set_action: SetAgentAction(get_agents.clone()),
             refresh_provider: RefreshProvider(get_agents.clone()),
             get_agents,
             list_lenses: ListLenses::new(lenses.clone()),
-            add_lens: AddLens::new(lenses.clone()),
-            update_lens: UpdateLens::new(lenses.clone()),
-            enable_lens: EnableLens::new(lenses.clone()),
-            disable_lens: DisableLens::new(lenses.clone()),
-            delete_lens: DeleteLens::new(lenses),
+            add_lens: AddLens::new(edits.clone()),
+            update_lens: UpdateLens::new(edits.clone()),
+            enable_lens: EnableLens::new(edits.clone()),
+            disable_lens: DisableLens::new(edits.clone()),
+            delete_lens: DeleteLens::new(edits.clone()),
+            set_highlight: crate::lenses::application::SetHighlight(edits.clone()),
+            select_highlight: crate::lenses::application::SelectHighlight(edits.clone()),
+            edit_catalog: crate::lenses::application::EditCatalog(edits),
+            render_skill: crate::skill::application::RenderSkill,
             get: crate::config::application::GetConfig::new(repo.clone()),
             set_setting: crate::config::application::SetSetting::new(repo.clone()),
             reset_setting: crate::config::application::ResetSetting::new(repo),
@@ -706,4 +726,29 @@ pub fn prepare_review(
         branch: scope.branch,
         base: scope.base_ref,
     })
+}
+
+pub fn skill_cases() -> Result<(
+    crate::skill::application::InstallSkills,
+    crate::skill::application::RefreshInstalledSkills,
+)> {
+    let files: Arc<dyn crate::skill::domain::SkillFiles> = Arc::new(
+        crate::skill::infra::LocalSkillFiles::new(crate::shared::paths::config_dir()?),
+    );
+    let install = crate::skill::application::InstallSkills::new(files.clone());
+    let refresh = crate::skill::application::RefreshInstalledSkills::new(files, install.clone());
+    Ok((install, refresh))
+}
+
+struct SkillPublisher(crate::skill::application::RefreshInstalledSkills);
+impl crate::lenses::domain::ConfigPublished for SkillPublisher {
+    fn published(&self, catalog: &crate::lenses::domain::EffectiveCatalog) -> Result<()> {
+        self.0.execute(catalog)
+    }
+}
+
+pub fn check_skills() -> Result<crate::skill::application::CheckInstalledSkills> {
+    Ok(crate::skill::application::CheckInstalledSkills(Arc::new(
+        crate::skill::infra::LocalSkillFiles::new(crate::shared::paths::config_dir()?),
+    )))
 }

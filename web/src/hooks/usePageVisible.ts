@@ -7,6 +7,7 @@ export function usePageVisible() {
 
 function subscribe(changed: () => void) {
   document.addEventListener("visibilitychange", changed);
+
   return () => document.removeEventListener("visibilitychange", changed);
 }
 

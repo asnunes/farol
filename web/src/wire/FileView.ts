@@ -2,6 +2,7 @@
 import type { FileStatus } from "./FileStatus";
 import type { LensView } from "./LensView";
 import type { LineNoteView } from "./LineNoteView";
+import type { ReferenceView } from "./ReferenceView";
 
 export type FileView = { path: string, status: FileStatus, additions: number, deletions: number, viewed: boolean, 
 /**
@@ -14,16 +15,14 @@ covered: boolean,
  */
 note: string | null, lineNotes: Array<LineNoteView>, 
 /**
- * Why the map puts this file in focus, when it does.
- */
-focus: string | null, 
-/**
  * The file's own lenses, drawn under its header.
  */
-lenses: Array<LensView>, 
+lenses: Array<LensView>, highlights: Array<ReferenceView>, 
 /**
- * Whether its diff starts folded: always, unless the map puts the file in
- * focus or a lens asks for it to be seen. The reader's time is what the
- * screen spends, and code nobody pointed at is not worth spending it on.
+ * Full-file inspection is optional; references carry the relevant excerpts.
  */
-folded: boolean, directlyViewed: boolean, contentVersion: string, missingBlockLenses: Array<string> | null, };
+folded: boolean, directlyViewed: boolean, contentVersion: string, missingBlockLenses: Array<string> | null, 
+/**
+ * Lens keys whose recorded reading currently covers this file individually.
+ */
+seenByLenses: Array<string>, };

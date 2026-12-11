@@ -8,7 +8,6 @@ use axum::{Extension, Json};
 use serde::{Deserialize, Serialize};
 
 use super::super::ConfigUseCases;
-use super::batch::{Draft, batch};
 use super::{away, fail};
 use crate::error::Result;
 use crate::lenses::domain::{LensCatalog, LensGroup, LensId, LensTarget};
@@ -26,7 +25,24 @@ pub(super) async fn create(
         Ok(group) => group,
         Err(e) => return fail(e.into()),
     };
-    answer(state.add_lens.execute(&body.title, group, &body.prompt))
+    let result = state
+        .edit_catalog
+        .execute(vec![crate::lenses::application::CatalogDraft {
+            key: "lens".into(),
+            change: crate::lenses::application::CatalogChange::AddLens {
+                title: body.title,
+                group,
+                prompt: body.prompt,
+                enabled: body.enabled.unwrap_or(true),
+                highlights: body.highlights.unwrap_or_default(),
+            },
+        }]);
+    answer(result.and_then(|saved| {
+        if let Some(error) = saved.errors.values().next() {
+            return Err(crate::error::Error::msg(error.clone()));
+        }
+        saved.require_published()
+    }))
 }
 
 /// Title, prompt and on/off, each only when sent: the panel saves a switch on
@@ -45,6 +61,8 @@ pub(super) async fn save(
         body.title.as_deref(),
         body.prompt.as_deref(),
         body.enabled,
+        body.group,
+        body.highlights,
     ))
 }
 
@@ -58,29 +76,6 @@ pub(super) async fn delete(
     }
 }
 
-pub(super) async fn save_drafts(
-    State(state): State<Arc<ConfigUseCases>>,
-    Json(drafts): Json<Vec<Draft>>,
-) -> impl IntoResponse {
-    batch(drafts, move |_, change| {
-        let saved = match change {
-            LensChange::Add {
-                group,
-                title,
-                prompt,
-            } => state.add_lens.execute(&title, group, &prompt),
-            LensChange::Remove { id } => state.delete_lens.execute(&LensId::parse(&id)?),
-            LensChange::Edit { id, title, prompt } => {
-                state
-                    .update_lens
-                    .execute(&LensId::parse(&id)?, Some(&title), Some(&prompt), None)
-            }
-        }?;
-        Ok(CatalogView::from(&saved))
-    })
-    .await
-}
-
 /// The reader marking a lens as seen, or taking the mark back.
 pub(super) async fn seen(
     Extension(cases): Extension<ReadingCases>,
@@ -92,9 +87,13 @@ pub(super) async fn seen(
     };
     let at = super::review::now();
     away(move || {
-        cases
-            .see_lens
-            .execute(&id, &body.target, body.seen, &body.content_version, &at)?;
+        cases.see_lens.execute(
+            &id,
+            &body.target,
+            body.seen,
+            body.content_version.as_deref().unwrap_or_default(),
+            &at,
+        )?;
         super::review::reading(&cases)
     })
     .await
@@ -114,7 +113,7 @@ fn answer(outcome: Result<LensCatalog>) -> axum::response::Response {
 #[serde(deny_unknown_fields)]
 pub(super) struct SeenBody {
     #[serde(rename = "contentVersion")]
-    content_version: String,
+    content_version: Option<String>,
     lens: String,
     target: LensTarget,
     seen: bool,
@@ -123,6 +122,8 @@ pub(super) struct SeenBody {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct CreateBody {
+    enabled: Option<bool>,
+    highlights: Option<Vec<crate::lenses::domain::HighlightSelection>>,
     title: String,
     group: String,
     prompt: String,
@@ -131,6 +132,8 @@ pub(super) struct CreateBody {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct SaveBody {
+    group: Option<LensGroup>,
+    highlights: Option<Vec<crate::lenses::domain::HighlightSelection>>,
     title: Option<String>,
     prompt: Option<String>,
     enabled: Option<bool>,
@@ -153,6 +156,7 @@ impl From<&LensCatalog> for CatalogView {
                     group: entry.definition.group,
                     prompt: entry.definition.prompt,
                     enabled: entry.enabled,
+                    highlights: entry.definition.highlights,
                 })
                 .collect(),
         }
@@ -166,22 +170,5 @@ struct LensRow {
     group: LensGroup,
     prompt: String,
     enabled: bool,
-}
-
-#[derive(Deserialize)]
-#[serde(tag = "kind", rename_all = "lowercase", deny_unknown_fields)]
-enum LensChange {
-    Add {
-        group: LensGroup,
-        title: String,
-        prompt: String,
-    },
-    Remove {
-        id: String,
-    },
-    Edit {
-        id: String,
-        title: String,
-        prompt: String,
-    },
+    highlights: Vec<crate::lenses::domain::HighlightSelection>,
 }

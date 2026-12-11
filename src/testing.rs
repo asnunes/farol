@@ -196,6 +196,15 @@ impl ReviewScopeSource for FakeDiffSource {
 }
 
 impl FileDiffSource for FakeDiffSource {
+    fn side_hash(&self, path: &str, side: crate::diff::domain::Side) -> Result<Option<String>> {
+        let hash = self.content_hash(path)?;
+        Ok(Some(if side == crate::diff::domain::Side::Old {
+            format!("old-{hash}")
+        } else {
+            hash
+        }))
+    }
+
     fn file_diff(&self, path: &str) -> Result<FileDiff> {
         // The real source refuses a path outside the window; a fake that did
         // not would let tests pass over behaviour that does not exist.
@@ -505,6 +514,7 @@ pub fn fake_ports(paths: &[&str]) -> (tempfile::TempDir, crate::cmd::Ports) {
         progress: Arc::new(InMemoryProgressRepository::default()),
         lens_catalog: Arc::new(InMemoryLensCatalog::default()),
         lens_answers: Arc::new(InMemoryLensAnswers::default()),
+        review_definitions: Arc::new(InMemoryReviewDefinitions::default()),
         modes: Arc::new(InMemoryModeStore::default()),
         drafts: Arc::new(InMemoryPullDrafts::default()),
         pulls: unhosted.clone(),
@@ -1197,21 +1207,35 @@ impl crate::agent::domain::AgentChannel for RecordingChannel {
 
 /// The user's lenses, kept in memory.
 #[derive(Default)]
-pub struct InMemoryLensCatalog(Mutex<crate::lenses::domain::LensCatalog>);
+pub struct InMemoryLensCatalog {
+    catalog: Mutex<crate::lenses::domain::LensCatalog>,
+    write_error: Option<String>,
+}
 
 impl InMemoryLensCatalog {
     pub fn with(catalog: crate::lenses::domain::LensCatalog) -> Self {
-        Self(Mutex::new(catalog))
+        Self {
+            catalog: Mutex::new(catalog),
+            write_error: None,
+        }
+    }
+
+    pub fn failing_writes(mut self, message: &str) -> Self {
+        self.write_error = Some(message.into());
+        self
     }
 }
 
 impl crate::lenses::domain::LensCatalogRepository for InMemoryLensCatalog {
     fn read(&self) -> crate::error::Result<crate::lenses::domain::LensCatalog> {
-        Ok(self.0.lock().unwrap().clone())
+        Ok(self.catalog.lock().unwrap().clone())
     }
 
     fn write(&self, catalog: &crate::lenses::domain::LensCatalog) -> crate::error::Result<()> {
-        *self.0.lock().unwrap() = catalog.clone();
+        if let Some(message) = &self.write_error {
+            return Err(crate::error::Error::msg(message));
+        }
+        *self.catalog.lock().unwrap() = catalog.clone();
         Ok(())
     }
 }
@@ -1222,6 +1246,10 @@ impl crate::lenses::domain::LensCatalogRepository for InMemoryLensCatalog {
 pub struct InMemoryLensAnswers(Mutex<Vec<crate::lenses::domain::LensAnswer>>);
 
 impl crate::lenses::domain::LensAnswerRepository for InMemoryLensAnswers {
+    fn replace(&self, answers: &[crate::lenses::domain::LensAnswer]) -> Result<()> {
+        *self.0.lock().unwrap() = answers.to_vec();
+        Ok(())
+    }
     fn all(&self) -> crate::error::Result<Vec<crate::lenses::domain::LensAnswer>> {
         Ok(self.0.lock().unwrap().clone())
     }
@@ -1306,5 +1334,144 @@ mod tests {
                 url: "https://example.test/1".into(),
             }
         );
+    }
+}
+
+pub fn catalog_edits(
+    repository: Arc<dyn crate::lenses::domain::LensCatalogRepository>,
+) -> crate::lenses::application::CatalogEdits {
+    crate::lenses::application::CatalogEdits::new(
+        repository,
+        Arc::new(FakeConfigPublisher::default()),
+    )
+}
+
+#[derive(Default)]
+pub struct FakeConfigPublisher {
+    attempts: Mutex<Vec<crate::lenses::domain::EffectiveCatalog>>,
+    error: Option<String>,
+}
+
+impl FakeConfigPublisher {
+    pub fn failing(message: &str) -> Self {
+        Self {
+            error: Some(message.into()),
+            ..Self::default()
+        }
+    }
+
+    pub fn attempts(&self) -> Vec<crate::lenses::domain::EffectiveCatalog> {
+        self.attempts.lock().unwrap().clone()
+    }
+}
+
+impl crate::lenses::domain::ConfigPublished for FakeConfigPublisher {
+    fn published(
+        &self,
+        catalog: &crate::lenses::domain::EffectiveCatalog,
+    ) -> crate::error::Result<()> {
+        self.attempts.lock().unwrap().push(catalog.clone());
+        if let Some(message) = &self.error {
+            return Err(crate::error::Error::msg(message));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+pub struct InMemoryReviewDefinitions(Mutex<Option<crate::lenses::domain::EffectiveCatalog>>);
+impl crate::lenses::domain::ReviewDefinitions for InMemoryReviewDefinitions {
+    fn load(&self) -> Result<Option<crate::lenses::domain::EffectiveCatalog>> {
+        Ok(self.0.lock().unwrap().clone())
+    }
+    fn save(&self, catalog: &crate::lenses::domain::EffectiveCatalog) -> Result<()> {
+        *self.0.lock().unwrap() = Some(catalog.clone());
+        Ok(())
+    }
+}
+
+pub fn submission(lens: &str, text: &str) -> crate::lenses::domain::AnswerSubmission {
+    use crate::lenses::domain::*;
+    AnswerSubmission {
+        instructions_version: LensCatalog::default()
+            .instructions_version(&LensId::parse(lens).unwrap())
+            .unwrap(),
+        text: text.into(),
+        references: vec![],
+        highlights: vec![],
+        represented_paths: Default::default(),
+    }
+}
+
+/// Authoring and reading the same saved block through real use cases over shared fake ports.
+pub struct LensFixture {
+    pub map: MapServices,
+    pub scope: crate::diff::application::ReviewScope,
+    pub diffs: crate::diff::application::FileDiffs,
+    pub catalog: Arc<InMemoryLensCatalog>,
+    pub answers: Arc<InMemoryLensAnswers>,
+    pub progress: crate::progress::application::ProgressStore,
+}
+
+impl LensFixture {
+    pub fn new(paths: &[&str]) -> Self {
+        let (map, scope) = with_block(paths);
+        let source = paths
+            .iter()
+            .fold(FakeDiffSource::with_paths(paths), |source, path| {
+                source.with_line_count(path, 100)
+            });
+        let diffs = crate::diff::application::FileDiffs::new(Arc::new(source));
+        Self {
+            map,
+            scope,
+            progress: crate::progress::application::ProgressStore::new(
+                Arc::new(InMemoryProgressRepository::default()),
+                diffs.clone(),
+            ),
+            diffs,
+            catalog: Arc::new(InMemoryLensCatalog::default()),
+            answers: Arc::new(InMemoryLensAnswers::default()),
+        }
+    }
+
+    pub fn review(&self) -> crate::lenses::application::GetReviewWithLenses {
+        crate::lenses::application::GetReviewWithLenses::new(
+            crate::map::application::GetReview::new(
+                self.map.versions.clone(),
+                self.scope.clone(),
+                self.progress.clone(),
+            ),
+            self.catalog.clone(),
+            self.answers.clone(),
+            self.scope.clone(),
+            self.diffs.clone(),
+        )
+    }
+
+    pub fn answer(
+        &self,
+        lens: &str,
+        aim: crate::lenses::application::Aim,
+        text: &str,
+    ) -> crate::lenses::domain::LensAnswer {
+        use crate::lenses::domain::LensCatalogRepository;
+        let id = crate::lenses::domain::LensId::parse(lens).unwrap();
+        let mut input = submission(lens, text);
+        input.instructions_version = self
+            .catalog
+            .read()
+            .unwrap()
+            .instructions_version(&id)
+            .unwrap();
+        crate::lenses::application::WriteAnswer::new(
+            self.catalog.clone(),
+            self.answers.clone(),
+            self.scope.clone(),
+            self.diffs.clone(),
+            self.map.versions.clone(),
+        )
+        .execute(&id, aim, input)
+        .expect("the fixture answer must be valid")
     }
 }

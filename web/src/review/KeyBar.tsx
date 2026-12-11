@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Settings, Space } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Kbd } from "@/components/ui/kbd";
+import { ShortcutKey } from "./ShortcutKey";
 import { MOD } from "@/hooks/useShortcuts";
 import { ThemeSwitch } from "@/review/ThemeSwitch";
 import type { Theme } from "@/hooks/useTheme";
@@ -27,7 +27,13 @@ import type { Theme } from "@/hooks/useTheme";
  * than no row at all: it looks broken and offers nothing to press. One button
  * stands in for the whole list, which is the only way to reach the keys at all
  * on a screen with no `?` to press. */
-export function KeyBar({ theme, onTheme, sidebarOpen, onHelp, onSettings }: KeyBarProps) {
+export function KeyBar({
+  theme,
+  onTheme,
+  sidebarOpen,
+  onHelp,
+  onSettings,
+}: KeyBarProps) {
   const shortcuts = [
     { keys: [`${MOD}B`], what: sidebarOpen ? "hide sidebar" : "show sidebar" },
     ...SHORTCUTS,
@@ -55,7 +61,7 @@ export function KeyBar({ theme, onTheme, sidebarOpen, onHelp, onSettings }: KeyB
         className="keyhelp gap-1.5 font-sans text-xs font-normal text-ink-muted hover:bg-sunken hover:text-ink md:hidden"
         onClick={onHelp}
       >
-        <Key>?</Key>
+        <ShortcutKey>?</ShortcutKey>
         keys
       </Button>
 
@@ -64,9 +70,18 @@ export function KeyBar({ theme, onTheme, sidebarOpen, onHelp, onSettings }: KeyB
           // Centred rather than sitting on a baseline: a chip holding an icon
           // and a chip holding a letter have different baselines inside them,
           // and a row aligned that way comes out stepped.
-          <span key={what} className="flex items-center gap-1 whitespace-nowrap">
+          <span
+            key={what}
+            className="flex items-center gap-1 whitespace-nowrap"
+          >
             {keys.map((key, i) => (
-              <Key key={i}>{typeof key === "string" ? key : <key.Icon className="size-3" />}</Key>
+              <ShortcutKey key={i}>
+                {typeof key === "string" ? (
+                  key
+                ) : (
+                  <key.Icon className="size-3" />
+                )}
+              </ShortcutKey>
             ))}
             <span className="ml-0.5">{what}</span>
           </span>
@@ -76,21 +91,14 @@ export function KeyBar({ theme, onTheme, sidebarOpen, onHelp, onSettings }: KeyB
   );
 }
 
-function Key({ children }: KeyProps) {
-  return (
-    // `min-w` with padding rather than a fixed square: every other key on the
-    // bar is one character, and `Ctrl+B` is six.
-    <Kbd className="h-[1.35rem] min-w-[1.35rem] justify-center rounded border border-rule-strong bg-sunken px-1 text-[0.6875rem] text-ink-soft">
-      {children}
-    </Kbd>
-  );
-}
-
 /** The keys of the reading itself, which say nothing about the screen. */
-const SHORTCUTS: { keys: (string | { Icon: typeof ArrowUp })[]; what: string }[] = [
-  { keys: ["j", "k", { Icon: ArrowUp }, { Icon: ArrowDown }], what: "file" },
-  { keys: ["n"], what: "next unread" },
-  { keys: [";", { Icon: Space }], what: "mark read" },
+const SHORTCUTS: {
+  keys: (string | { Icon: typeof ArrowUp })[];
+  what: string;
+}[] = [
+  { keys: ["j", "k", { Icon: ArrowUp }, { Icon: ArrowDown }], what: "section" },
+  { keys: ["n"], what: "next unseen" },
+  { keys: [";", { Icon: Space }], what: "mark seen" },
   { keys: ["[", "]"], what: "block" },
   { keys: ["."], what: "activity" },
   { keys: ["?"], what: "help" },
@@ -104,5 +112,3 @@ type KeyBarProps = {
   onHelp: () => void;
   onSettings: () => void;
 };
-
-type KeyProps = { children: React.ReactNode };

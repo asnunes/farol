@@ -9,7 +9,11 @@ describe("naming the files of a list", () => {
   });
 
   it("adds the directory that separates two files of the same name", () => {
-    const label = fileLabels(["web/src/App.tsx", "src/map/mod.rs", "src/diff/mod.rs"]);
+    const label = fileLabels([
+      "web/src/App.tsx",
+      "src/map/mod.rs",
+      "src/diff/mod.rs",
+    ]);
 
     expect(label("src/map/mod.rs")).toBe("map/mod.rs");
     expect(label("src/diff/mod.rs")).toBe("diff/mod.rs");
@@ -18,7 +22,10 @@ describe("naming the files of a list", () => {
   it("goes further up while the nearest directory is shared too", () => {
     // One segment says `domain` for both, which is the ambiguity it was meant
     // to settle rather than repeat.
-    const label = fileLabels(["src/map/domain/mod.rs", "src/diff/domain/mod.rs"]);
+    const label = fileLabels([
+      "src/map/domain/mod.rs",
+      "src/diff/domain/mod.rs",
+    ]);
 
     expect(label("src/map/domain/mod.rs")).toBe("map/domain/mod.rs");
     expect(label("src/diff/domain/mod.rs")).toBe("diff/domain/mod.rs");

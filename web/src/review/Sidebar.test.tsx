@@ -26,21 +26,29 @@ describe("telling the files in the sidebar apart", () => {
       key: "block:first:Architecture",
       target: { kind: "block", slug: "first" },
     });
+
     const r = review([block("first", ["a.rs"], { lenses: [architecture] })]);
+
     r.lenses = [lens({ id: "Overview", seen: true })];
     show(r);
 
-    const items = [...document.querySelectorAll(".lensitem, .fileitem")].map((el) => el.textContent);
+    const items = [...document.querySelectorAll(".lensitem, .fileitem")].map(
+      (el) => el.textContent,
+    );
+
     expect(items[0]).toContain("Overview");
     expect(items[1]).toContain("Architecture");
     expect(items[2]).toContain("a.rs");
-    expect(document.querySelector(".lensitem[data-seen=true]")?.textContent).toContain("Overview");
+    expect(
+      document.querySelector(".lensitem[data-seen=true]")?.textContent,
+    ).toContain("Overview");
   });
 
   it("shows a unique name alone, with the path only in the tooltip", async () => {
     show(review([block("first", ["web/src/App.tsx"])]));
 
     const row = screen.getByRole("button", { name: "web/src/App.tsx" });
+
     expect(row.textContent).toContain("App.tsx");
     expect(row.textContent).not.toContain("web/src");
 
@@ -72,16 +80,28 @@ describe("telling the files in the sidebar apart", () => {
       ]),
     );
 
-    expect(named("src/map/domain/mod.rs").textContent).toBe("map/domain/mod.rs");
-    expect(named("src/diff/domain/mod.rs").textContent).toBe("diff/domain/mod.rs");
+    expect(named("src/map/domain/mod.rs").textContent).toBe(
+      "map/domain/mod.rs",
+    );
+    expect(named("src/diff/domain/mod.rs").textContent).toBe(
+      "diff/domain/mod.rs",
+    );
   });
 
-  it("keeps why a file is in focus, next to its path", async () => {
-    show(review([{ ...block("one", []), files: [file("src/gen/schema.rs", { focus: "generated" })] }]));
+  it("keeps a file note, next to its path", async () => {
+    show(
+      review([
+        {
+          ...block("one", []),
+          files: [file("src/gen/schema.rs", { note: "generated" })],
+        },
+      ]),
+    );
 
     fireEvent.focus(named("src/gen/schema.rs"));
 
     const text = (await tooltip()).textContent ?? "";
+
     expect(text).toContain("src/gen/schema.rs");
     expect(text).toContain("generated");
   });
@@ -92,12 +112,15 @@ describe("telling the files in the sidebar apart", () => {
     show(review([block("first", ["src/map/domain/mod.rs"])]));
 
     const row = screen.getByRole("button", { name: "src/map/domain/mod.rs" });
+
     expect(screen.queryByRole("tooltip")).toBeNull();
 
     row.focus();
     fireEvent.focus(row);
 
-    expect(within(await tooltip()).getByText("src/map/domain/mod.rs")).toBeTruthy();
+    expect(
+      within(await tooltip()).getByText("src/map/domain/mod.rs"),
+    ).toBeTruthy();
   });
 
   it("counts the reader's own comments on the row of the file they are on", () => {
@@ -113,20 +136,34 @@ describe("telling the files in the sidebar apart", () => {
       ],
     );
 
-    expect(named("src/map/mod.rs").querySelector(".asked")?.textContent).toBe("2");
+    expect(named("src/map/mod.rs").querySelector(".asked")?.textContent).toBe(
+      "2",
+    );
     expect(named("src/diff/mod.rs").querySelector(".asked")).toBeNull();
   });
 
   it("says what the change did to each file, before its name", () => {
     // A deleted file looked like any other until it was opened.
-    show(review([{ ...block("one", []), files: [file("gone.rs", { status: "deleted" }), file("kept.rs")] }]));
+    show(
+      review([
+        {
+          ...block("one", []),
+          files: [file("gone.rs", { status: "deleted" }), file("kept.rs")],
+        },
+      ]),
+    );
 
-    expect(named("gone.rs").querySelector(".status")?.getAttribute("aria-label")).toBe("Deleted");
-    expect(named("kept.rs").querySelector(".status")?.getAttribute("aria-label")).toBe("Modified");
+    expect(
+      named("gone.rs").querySelector(".status")?.getAttribute("aria-label"),
+    ).toBe("Deleted");
+    expect(
+      named("kept.rs").querySelector(".status")?.getAttribute("aria-label"),
+    ).toBe("Modified");
   });
 
   it("still picks the file it was clicked on", () => {
     const onPick = vi.fn();
+
     show(review([block("first", ["src/map/mod.rs"])]), onPick);
 
     fireEvent.click(named("src/map/mod.rs"));
@@ -146,6 +183,7 @@ describe("telling the files in the sidebar apart", () => {
     );
 
     const blocks = container.querySelectorAll(".blk");
+
     expect(blocks[1].getAttribute("data-state")).toBe("done");
   });
 
@@ -158,21 +196,44 @@ describe("telling the files in the sidebar apart", () => {
     );
 
     const blocks = container.querySelectorAll(".blk");
+
     expect(blocks[1].getAttribute("data-state")).toBe("todo");
   });
 });
 
-function show(view: ReviewView, onPick = vi.fn(), comments: CommentView[] = []) {
-  const on = (path: string) => comments.filter((c) => c.about.kind === "lines" && c.about.path === path);
+function show(
+  view: ReviewView,
+  onPick = vi.fn(),
+  comments: CommentView[] = [],
+) {
+  const on = (path: string) =>
+    comments.filter((c) => c.about.kind === "lines" && c.about.path === path);
+
   return render(
     <TooltipProvider>
-      <Sidebar review={view} comments={on} current={null} onPick={onPick} onCheckFile={vi.fn()} onCheckLens={vi.fn()} />
+      <Sidebar
+        review={view}
+        comments={on}
+        current={null}
+        onPick={onPick}
+        onCheckFile={vi.fn()}
+        onCheckLens={vi.fn()}
+      />
     </TooltipProvider>,
   );
 }
 
 function comment(path: string, id: string): CommentView {
-  return { id, revision: id, about: { kind: "lines", path, side: "new", from: 1, to: 1 }, at: `${path}:1`, body: "why?", pending: null, replies: [], waiting: null };
+  return {
+    id,
+    revision: id,
+    about: { kind: "lines", path, side: "new", from: 1, to: 1 },
+    at: `${path}:1`,
+    body: "why?",
+    pending: null,
+    replies: [],
+    waiting: null,
+  };
 }
 
 /** The row for a path, found the way a screen reader would name it. */

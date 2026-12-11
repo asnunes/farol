@@ -19,7 +19,10 @@ export function Panel({ activity, onJump, onClose }: PanelProps) {
         <b className="font-semibold text-ink">Agent activity</b>
         <span className="flex-1" />
         {fresh > 0 && (
-          <button className="font-sans text-xs text-comment-faint hover:text-comment-ink" onClick={activity.readAll}>
+          <button
+            className="font-sans text-xs text-comment-faint hover:text-comment-ink"
+            onClick={activity.readAll}
+          >
             Mark all read
           </button>
         )}
@@ -36,7 +39,11 @@ export function Panel({ activity, onJump, onClose }: PanelProps) {
       <ul className="overflow-x-hidden overflow-y-auto p-1">
         {working.length > 0 && <Section>In progress</Section>}
         {working.map((w) => (
-          <WorkingRow key={w.thread.id} item={w} onJump={() => onJump(w.thread)} />
+          <WorkingRow
+            key={w.thread.id}
+            item={w}
+            onJump={() => onJump(w.thread)}
+          />
         ))}
         {updates.length > 0 && <Section>Updates</Section>}
         {updates.map((u) => (
