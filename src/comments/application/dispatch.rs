@@ -155,6 +155,8 @@ impl Dispatch {
         let id = id.to_string();
         match reply {
             Ok(Some(reply)) => {
+                // Direct turns run here and never call `farol thread ack`.
+                self.comments.acknowledge(&id, &name)?;
                 let dispatch = self.clone();
                 std::thread::spawn(move || {
                     let _lease = lease;

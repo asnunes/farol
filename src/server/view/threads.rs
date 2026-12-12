@@ -192,6 +192,10 @@ impl CommentView {
                 .as_ref()
                 .map(|waiting| WaitingView {
                     on: waiting.on.clone(),
+                    independent: matches!(
+                        waiting.target,
+                        crate::agent::domain::AgentTarget::Independent { .. }
+                    ),
                     stage: match waiting.stage {
                         Stage::Queued => StageView::Queued,
                         Stage::Sent => StageView::Sent,
@@ -260,6 +264,7 @@ pub struct WaitingView {
     /// Where a queued thread stands in the queue, from 1; set where the whole
     /// list is known.
     pub position: Option<u32>,
+    pub independent: bool,
 }
 
 #[derive(Debug, Serialize)]

@@ -82,6 +82,7 @@ pub struct ConfigUseCases {
     pub select_highlight: crate::lenses::application::SelectHighlight,
     pub edit_catalog: crate::lenses::application::EditCatalog,
     pub render_skill: crate::skill::application::RenderSkill,
+    pub provider_logins: crate::config::application::GetProviderLogins,
     pub get_agents: crate::config::application::GetAgentSettings,
     pub set_action: crate::config::application::SetAgentAction,
     pub refresh_provider: crate::config::application::RefreshProvider,

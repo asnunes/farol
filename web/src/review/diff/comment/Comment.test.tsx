@@ -171,6 +171,7 @@ describe("a comment on the page", () => {
         comment={comment({
           waiting: {
             on: "Codex",
+            independent: false,
             stage: "sent",
             purpose: "answer",
             since: "100",
@@ -183,6 +184,9 @@ describe("a comment on the page", () => {
 
     expect(screen.getByRole("status").textContent).toBe("Asked");
     expect(
+      screen.getByText(/Codex · Original session · Awaiting confirmation/),
+    ).toBeTruthy();
+    expect(
       screen.getByRole("img", { name: "Codex" }),
       "who is on it is the harness's mark",
     ).toBeTruthy();
@@ -192,6 +196,7 @@ describe("a comment on the page", () => {
         comment={comment({
           waiting: {
             on: "Codex",
+            independent: false,
             stage: "working",
             purpose: "answer",
             since: "100",
@@ -290,6 +295,7 @@ describe("a comment on the page", () => {
         comment={comment({
           waiting: {
             on: "Codex",
+            independent: false,
             stage: "sent",
             purpose: "answer",
             since: "100",
@@ -311,6 +317,7 @@ describe("a comment on the page", () => {
         comment={comment({
           waiting: {
             on: "Claude Code",
+            independent: false,
             stage: "working",
             purpose: "answer",
             since: "100",
@@ -535,6 +542,7 @@ describe("a comment on the page", () => {
           comment={comment({
             waiting: {
               on: "Codex",
+              independent: false,
               stage: "working",
               purpose: "pending",
               since: "100",
@@ -618,6 +626,7 @@ it("says a queued thread's place in line while the session is busy", () => {
       comment={comment({
         waiting: {
           on: "Claude Code",
+          independent: false,
           stage: "queued",
           purpose: "answer",
           since: "100",

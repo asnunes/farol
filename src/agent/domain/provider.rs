@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 pub trait ProviderRuntime: Send + Sync {
     fn cli_available(&self, provider: &Provider) -> bool;
+    fn login(&self, provider: &Provider) -> Login;
     fn discover_models(&self, provider: &Provider) -> Result<Vec<Model>>;
     fn run(
         &self,
@@ -15,6 +16,15 @@ pub trait ProviderRuntime: Send + Sync {
         root: &Path,
         prompt: &str,
     ) -> Result<String>;
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "kebab-case")]
+pub enum Login {
+    SignedIn,
+    SignedOut,
+    Unknown,
 }
 
 #[derive(Clone)]

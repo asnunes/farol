@@ -84,6 +84,13 @@ pub(super) struct SettingBody {
     value: crate::config::domain::SettingValue,
 }
 
+pub(super) async fn provider_logins(State(state): State<Arc<ConfigUseCases>>) -> impl IntoResponse {
+    match super::away(move || state.provider_logins.execute()).await {
+        Ok(logins) => Json(logins).into_response(),
+        Err(e) => fail(e),
+    }
+}
+
 pub(super) async fn agent_settings(State(state): State<Arc<ConfigUseCases>>) -> impl IntoResponse {
     match super::away(move || state.get_agents.execute()).await {
         Ok(view) => Json(view).into_response(),

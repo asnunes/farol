@@ -37,6 +37,10 @@ impl AgentChannel for AcpChannel {
     fn harness(&self) -> &'static str {
         self.native.harness()
     }
+    fn has_route(&self) -> bool {
+        self.native.has_route()
+            || super::provider_command::executable(Path::new(self.executable), None).is_some()
+    }
     fn send(&self, text: &str) -> Result<(), AgentError> {
         self.native.send(text)
     }

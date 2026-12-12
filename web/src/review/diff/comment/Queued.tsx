@@ -14,6 +14,7 @@ export function Queued({ waiting }: QueuedProps) {
         Queued{waiting.position ? `, ${ordinal(waiting.position)}` : ""}
       </span>
       <HarnessMark harness={waiting.on} />
+      <span className="text-xs text-ink-muted">{waiting.on}</span>
     </span>
   );
 }

@@ -85,6 +85,7 @@ pub(super) fn router(
             "/api/config/agents/actions",
             put(config::save_agent_actions),
         )
+        .route("/api/config/agents/logins", get(config::provider_logins))
         .route("/api/config/agents", get(config::agent_settings))
         .route(
             "/api/config/agents/actions/{id}",

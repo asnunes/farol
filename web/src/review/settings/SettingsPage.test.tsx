@@ -277,6 +277,7 @@ it("configures a newly registered action directly with the efforts its model sup
     ],
   };
 
+  vi.spyOn(api, "providerLogins").mockResolvedValue({ work: "signed-in" });
   vi.spyOn(api, "agents").mockResolvedValue(view);
 
   const save = vi
@@ -310,4 +311,28 @@ it("configures a newly registered action directly with the efforts its model sup
       },
     ]),
   );
+});
+
+it("rechecks provider login without confusing an installed CLI with a signed-in account", async () => {
+  vi.spyOn(api, "agents").mockResolvedValue({
+    actions: [],
+    providers: [
+      {
+        id: "work",
+        label: "Work",
+        harness: "Codex",
+        available: true,
+        catalog: { models: [], diagnostic: null },
+      },
+    ],
+  });
+  vi.spyOn(api, "providerLogins")
+    .mockResolvedValueOnce({ work: "signed-out" })
+    .mockResolvedValue({ work: "signed-in" });
+  show("agents/providers");
+  expect(await screen.findByText("Sign in required")).toBeTruthy();
+  expect(screen.getByText("codex login")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Check sign-in" }));
+  expect(await screen.findByText("Signed in")).toBeTruthy();
+  expect(screen.queryByText("codex login")).toBeNull();
 });

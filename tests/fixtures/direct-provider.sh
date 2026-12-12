@@ -1,5 +1,13 @@
 #!/bin/sh
 set -eu
+if [ "$*" = "auth status --json" ]; then
+    if [ -n "${FAROL_TEST_ACCOUNT:-}" ]; then
+        echo '{"loggedIn":true,"account":"private-value"}'
+        exit
+    fi
+    echo '{"loggedIn":false}'
+    exit 1
+fi
 if [ "${FAROL_TEST_RETURN_ARGS:-}" = 1 ]; then
     printf '{"result":"%s"}\n' "$*"
     exit

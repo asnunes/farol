@@ -1,11 +1,50 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { OpenAgentSettings, ReviewRecipients } from "@/hooks/useRecipients";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
 
 const span = { side: "new" as const, from: 9, to: 9 };
 
 describe("the box a comment is written in", () => {
+  it("explains how to connect and keeps signed-out providers out of the send menu", () => {
+    const open = vi.fn();
+
+    render(
+      <OpenAgentSettings.Provider value={open}>
+        <ReviewRecipients.Provider
+          value={[
+            {
+              recipient: { kind: "independent", provider: "work" },
+              label: "Work",
+              harness: "Codex",
+              model: null,
+              effort: null,
+              defaultFor: ["thread.answer"],
+              login: "signed-out",
+            },
+          ]}
+        >
+          <Box
+            active={null}
+            label={threadOn(span)}
+            onSave={vi.fn()}
+            onCancel={vi.fn()}
+            agent={null}
+            onSaveAndSend={vi.fn()}
+          />
+        </ReviewRecipients.Provider>
+      </OpenAgentSettings.Provider>,
+    );
+    expect(
+      screen.getByText(/Work · Independent · Sign in required/),
+    ).toBeTruthy();
+    expect(screen.getByText("farol open")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Check providers" }));
+    expect(open).toHaveBeenCalledOnce();
+    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
+  });
+
   it("offers only Comment when no agent session is connected", () => {
     render(
       <Box

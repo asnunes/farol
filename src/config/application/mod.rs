@@ -8,6 +8,8 @@ pub use set_setting::SetSetting;
 
 mod agent_settings;
 mod get_agent_settings;
+mod get_provider_logins;
+pub use get_provider_logins::GetProviderLogins;
 mod refresh_provider;
 mod set_agent_action;
 pub use agent_settings::AgentSettings;

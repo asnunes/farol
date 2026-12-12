@@ -4,7 +4,7 @@ import type { Drafts } from "@/hooks/useDrafts";
 import type { AgentDraft } from "@/api";
 import type { ActionView } from "@/wire/ActionView";
 import type { AgentTarget } from "@/wire/AgentTarget";
-import type { ProviderView } from "@/wire/ProviderView";
+import type { ProviderChoice } from "./ProviderSelect";
 
 export function AgentActionRow({
   action,
@@ -56,7 +56,7 @@ function sameChoice(a: AgentTarget, b: AgentTarget): boolean {
 
 type AgentActionRowProps = {
   action: ActionView;
-  providers: ProviderView[];
+  providers: ProviderChoice[];
   drafts: Drafts<AgentDraft>;
   busy: boolean;
 };

@@ -3,7 +3,7 @@ import { Popover } from "radix-ui";
 import { HarnessMark } from "@/components/HarnessMark";
 import { modelSummary } from "@/lib/modelSummary";
 import type { AgentTarget } from "@/wire/AgentTarget";
-import type { ProviderView } from "@/wire/ProviderView";
+import type { ProviderChoice } from "./ProviderSelect";
 import { ProviderSelect } from "./ProviderSelect";
 import { ModelFields } from "./ModelFields";
 
@@ -51,6 +51,9 @@ export function AgentTargetPicker({
             )}
           </span>
           <span className="font-medium">{name}</span>
+          {provider && (
+            <span className="text-ink-muted">{provider.status}</span>
+          )}
           {caption && <span className="text-ink-soft">{caption}</span>}
         </button>
       </Popover.Trigger>
@@ -87,7 +90,7 @@ export function AgentTargetPicker({
 type AgentTargetPickerProps = {
   actionLabel: string;
   target: AgentTarget;
-  providers: ProviderView[];
+  providers: ProviderChoice[];
   busy: boolean;
   onChange: (target: AgentTarget) => void;
 };

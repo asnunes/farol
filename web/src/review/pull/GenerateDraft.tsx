@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useRecipientLabel } from "@/hooks/useRecipients";
+import { useDefaultRecipient, useRecipientLabel } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
-import { HarnessMark } from "@/components/HarnessMark";
 import { Sparkles } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 
@@ -14,17 +13,18 @@ export function GenerateDraft({
   asked,
   onGenerate,
 }: GenerateDraftProps) {
+  const destination = useDefaultRecipient("pull.draft");
   const labelFor = useRecipientLabel();
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   function send(...to: [Recipient?]) {
-    setSentTo(labelFor(to[0], agent));
+    setSentTo(labelFor(to[0], destination?.label ?? agent));
     onGenerate(...to);
   }
 
   return (
     <div className="agent-split inline-flex items-center">
-      {agent && (
+      {(agent || ((requesting || asked) && sentTo)) && (
         <LoadingButton
           size="xs"
           variant="outline"
@@ -32,15 +32,15 @@ export function GenerateDraft({
           loading={requesting || asked}
           loadingLabel={
             <>
-              {requesting ? "Asking" : "Asked"}{" "}
-              <HarnessMark harness={sentTo ?? agent} className="text-current" />
+              {requesting ? "Requesting draft from" : "Waiting for draft from"}{" "}
+              {sentTo ?? agent}
             </>
           }
-          title={`Ask ${agent} for the title and description, following the instruction in Settings`}
+          title={`Ask ${requesting || asked ? (sentTo ?? agent) : agent} for the title and description`}
           onClick={() => send()}
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
-          Generate
+          Generate{destination && ` · ${destination.label}`}
         </LoadingButton>
       )}
       <RecipientMenu

@@ -2387,6 +2387,15 @@ fn a_session_that_is_gone_answers_with_what_to_do() {
         ("CLAUDE_CODE_MESSAGING_SOCKET", gone.as_str()),
         ("CLAUDE_CODE_MESSAGING_TOKEN", "test-token"),
     ]);
+    let view = s.json("/api/comments");
+    assert!(view["agent"].is_null());
+    assert!(
+        view["recipients"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|r| r["recipient"]["kind"] != "origin")
+    );
     let id = write_comment(&s);
 
     let (status, body) = s.probe("POST", &format!("/api/comments/{id}/send"), None);
@@ -2646,6 +2655,18 @@ fn resumed_sessions_return_their_final_answer_without_cli_instructions() {
 }
 
 #[test]
+fn a_direct_turn_shows_work_in_progress_without_a_shell_acknowledgement() {
+    let (server, _inbox) = acp_review("working");
+    let thread = write_comment(&server);
+    let (status, _) = server.probe("POST", &format!("/api/comments/{thread}/send"), None);
+    let stage = server.comments_on("src/a.rs")[0]["waiting"]["stage"].clone();
+    server.repo.write("finish-turn", "done");
+    assert_eq!(status, 200);
+    assert_eq!(stage, "working");
+    assert_eq!(settled_answer(&server)["replies"][0]["body"], "Answer.");
+}
+
+#[test]
 fn an_unanswered_acp_turn_explains_the_outcome_and_releases_the_thread() {
     for (scenario, notice) in [
         ("lost", "could not confirm"),
@@ -2782,6 +2803,13 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
         "work":{"label":"Work Claude","harness":"claude-code","executable":program,"env":{"FAROL_TEST_ACCOUNT":"private-value"}}
     }).to_string()).unwrap();
     let server = Serving::over(repo, &["--no-watch"]);
+    assert_eq!(
+        server.json("/api/config/agents/logins"),
+        serde_json::json!({
+            "work":"signed-in","claude":"signed-out","codex":"signed-in"
+        }),
+        "only the login state leaves the CLI, scoped to each provider environment"
+    );
     let page = server.json("/api/config/agents");
     assert_eq!(page["actions"].as_array().unwrap().len(), 3);
     let provider = page["providers"]

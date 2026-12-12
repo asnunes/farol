@@ -614,11 +614,12 @@ impl ConfigUseCases {
         publisher: Arc<dyn crate::lenses::domain::ConfigPublished>,
     ) -> Self {
         use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentAction};
-        let get_agents = GetAgentSettings::new(agents);
+        let get_agents = GetAgentSettings::new(agents.clone());
         let edits = crate::lenses::application::CatalogEdits::new(lenses.clone(), publisher);
         Self {
             set_action: SetAgentAction(get_agents.clone()),
             refresh_provider: RefreshProvider(get_agents.clone()),
+            provider_logins: crate::config::application::GetProviderLogins(agents),
             get_agents,
             list_lenses: ListLenses::new(lenses.clone()),
             add_lens: AddLens::new(edits.clone()),

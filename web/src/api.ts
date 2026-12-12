@@ -3,6 +3,7 @@ import type { AuthoringSaved } from "./wire/AuthoringSaved";
 import type { CatalogDraft } from "./wire/CatalogDraft";
 import type { SkillPreviewView } from "./wire/SkillPreviewView";
 import type { Recipient } from "@/wire/Recipient";
+import type { Login } from "./wire/Login";
 import type { AgentsView } from "./wire/AgentsView";
 import type { AgentTarget } from "./wire/AgentTarget";
 import { sessionPath } from "./lib/session";
@@ -30,6 +31,8 @@ export const api = {
     writeJson<AuthoringSaved>("/api/authoring", "PUT", drafts),
   previewSkill: (drafts: CatalogDraft[]) =>
     writeJson<SkillPreviewView>("/api/authoring/skill", "POST", drafts),
+  providerLogins: () =>
+    fetch("/api/config/agents/logins").then(json<Record<string, Login>>),
   agents: () => fetch("/api/config/agents").then(json<AgentsView>),
   saveAgentActions: (changes: AgentDraft[]) =>
     batch<AgentsView>("/api/config/agents/actions", changes),

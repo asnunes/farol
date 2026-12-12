@@ -112,7 +112,9 @@ it("waits for a new draft after Generate instead of taking the one already there
   fireEvent.click(screen.getByRole("button", { name: "Generate" }));
   await waitFor(() =>
     expect(
-      screen.getByRole("button", { name: /Asked Claude Code/ }),
+      screen.getByRole("button", {
+        name: /Waiting for draft from Claude Code/,
+      }),
     ).toBeTruthy(),
   );
   expect(

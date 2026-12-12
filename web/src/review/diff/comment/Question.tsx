@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Prose } from "@/review/Prose";
 import { Close } from "./Close";
 import { Copy } from "./Copy";
+import { Status } from "./Status";
 import { Queued } from "./Queued";
 import { Send } from "./Send";
 import { UseAsPending } from "./UseAsPending";
@@ -54,6 +55,8 @@ export function Question({
       <div className="acts ml-auto flex max-w-full flex-wrap items-center gap-0.5">
         {comment.waiting?.stage === "queued" ? (
           <Queued waiting={comment.waiting} />
+        ) : minimized && comment.waiting ? (
+          <Status waiting={comment.waiting} />
         ) : (
           canSend(comment) && (
             <Send

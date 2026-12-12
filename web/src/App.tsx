@@ -1,4 +1,4 @@
-import { ReviewRecipients } from "@/hooks/useRecipients";
+import { OpenAgentSettings, ReviewRecipients } from "@/hooks/useRecipients";
 import { useCallback, useRef, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -209,19 +209,23 @@ export default function App() {
           )}
 
           <ReadingGeneration.Provider value={generation}>
-            <Reading
-              key={generation}
-              review={review}
-              view={view}
-              onView={setView}
-              current={current}
-              onCurrent={setCurrent}
-              onToggleViewed={(path, viewed) => void mark(path, viewed)}
-              files={files}
-              lenses={lenses}
-              comments={comments}
-              onSeen={(lens, seen) => void markLens(lens, seen)}
-            />
+            <OpenAgentSettings.Provider
+              value={() => settings.open("agents/providers")}
+            >
+              <Reading
+                key={generation}
+                review={review}
+                view={view}
+                onView={setView}
+                current={current}
+                onCurrent={setCurrent}
+                onToggleViewed={(path, viewed) => void mark(path, viewed)}
+                files={files}
+                lenses={lenses}
+                comments={comments}
+                onSeen={(lens, seen) => void markLens(lens, seen)}
+              />
+            </OpenAgentSettings.Provider>
           </ReadingGeneration.Provider>
 
           <KeyBar

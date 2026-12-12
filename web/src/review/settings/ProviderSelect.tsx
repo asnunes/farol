@@ -35,8 +35,7 @@ export function ProviderSelect({
           )}
         {providers.map((p) => (
           <option key={p.id} value={p.id} disabled={!p.available}>
-            {p.label}
-            {!p.available && " (unavailable)"}
+            {p.label} · {p.status}
           </option>
         ))}
       </select>
@@ -44,8 +43,10 @@ export function ProviderSelect({
   );
 }
 
+export type ProviderChoice = ProviderView & { status: string };
+
 type ProviderSelectProps = {
-  providers: ProviderView[];
+  providers: ProviderChoice[];
   selected?: string;
   busy: boolean;
   onChange: (target: AgentTarget) => void;

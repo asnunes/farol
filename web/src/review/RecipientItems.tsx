@@ -1,3 +1,4 @@
+import { loginLabel } from "@/hooks/useProviderLogins";
 import { Monitor } from "lucide-react";
 import { useAlternatives } from "@/hooks/useRecipients";
 import { HarnessMark } from "@/components/HarnessMark";
@@ -13,7 +14,7 @@ export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
   return (
     <>
       <div className="px-2 py-1 text-xs text-ink-muted">Send once to</div>
-      {options.map(({ recipient, label, harness, model, effort }) => (
+      {options.map(({ recipient, label, harness, model, effort, login }) => (
         <DropdownMenuItem
           key={
             recipient.kind === "origin"
@@ -36,8 +37,8 @@ export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
             </span>
             <span className="break-words text-xs text-ink-muted">
               {recipient.kind === "origin"
-                ? `Conversation that opened this review · ${harness}`
-                : modelSummary(model, effort)}
+                ? `${harness} · Linked · Activity unknown`
+                : `Independent · ${loginLabel(login)} · ${modelSummary(model, effort)}`}
             </span>
           </span>
         </DropdownMenuItem>

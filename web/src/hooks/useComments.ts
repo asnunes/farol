@@ -1,3 +1,4 @@
+import { useProviderLogins } from "./useProviderLogins";
 import { useCommentMutation } from "./useCommentMutation";
 import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
@@ -35,9 +36,34 @@ export function useThreads(
   const { data, error } = useQuery({
     queryKey: queryKeys.comments.at(generation),
     queryFn: ({ signal }) => api.comments(signal),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   const found = data ?? emptyComments;
+  const options = found.recipients ?? [];
+
+  const logins = useProviderLogins(
+    options.some((o) => o.recipient.kind === "independent"),
+  );
+
+  const recipients = options.map((option) => ({
+    ...option,
+    checking: option.recipient.kind === "independent" && logins.isPending,
+    login:
+      option.recipient.kind === "independent"
+        ? logins.data?.[option.recipient.provider]
+        : undefined,
+  }));
+
+  function destination(action: string, name: string | null) {
+    const chosen = recipients.find((o) => o.defaultFor.includes(action));
+
+    if (chosen?.checking || chosen?.login === "signed-out") return null;
+
+    return name;
+  }
+
   const cache = commentCache(client, generation);
 
   useEffect(() => {
@@ -204,11 +230,16 @@ export function useThreads(
 
       return send(saved.id, ...to);
     },
-    /** Which harness a Send reaches, or null when no session is connected. */
-    recipients: found.recipients ?? [],
-    agent: found.agent,
-    pendingAgent: found.actionAgents?.["thread.pending"] ?? null,
-    draftAgent: found.actionAgents?.["pull.draft"] ?? null,
+    recipients,
+    agent: destination("thread.answer", found.agent),
+    pendingAgent: destination(
+      "thread.pending",
+      found.actionAgents?.["thread.pending"] ?? null,
+    ),
+    draftAgent: destination(
+      "pull.draft",
+      found.actionAgents?.["pull.draft"] ?? null,
+    ),
     send,
     isSending: (id: string) => Boolean(delivery.pendingFor(id)),
     create,

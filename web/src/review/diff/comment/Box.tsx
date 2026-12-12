@@ -1,4 +1,5 @@
 import type { CommentAction } from "@/hooks/useComments";
+import { AgentHint } from "@/review/AgentHint";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { HarnessMark } from "@/components/HarnessMark";
@@ -108,8 +109,7 @@ export function Box({
         {keysText}
       </span>
 
-      {/* With a session connected, asking is the point, so it is the button
-          that stands out and comes first; saving alone is the quieter one. */}
+      <AgentHint agent={agent} />
       <div className="mt-2 flex flex-wrap gap-2">
         <LoadingButton
           size="xs"

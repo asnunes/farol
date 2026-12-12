@@ -36,6 +36,14 @@ impl AgentChannel for ClaudeSocket {
         HARNESS
     }
 
+    fn has_route(&self) -> bool {
+        use std::os::unix::fs::FileTypeExt;
+        // Connecting just to probe would put an empty message in the inbox.
+        self.socket
+            .metadata()
+            .is_ok_and(|m| m.file_type().is_socket())
+    }
+
     fn send(&self, text: &str) -> Result<(), AgentError> {
         let mut stream = UnixStream::connect(&self.socket).map_err(refusal)?;
         stream

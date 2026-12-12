@@ -36,7 +36,9 @@ impl AgentWork {
 
     pub fn recipients(&self) -> Vec<RecipientOption> {
         let mut options = Vec::new();
-        if let Some((_, origin)) = &self.origin {
+        if let Some((_, origin)) = &self.origin
+            && origin.has_route()
+        {
             options.push(RecipientOption {
                 harness: origin.harness().into(),
                 model: None,
@@ -104,7 +106,15 @@ impl AgentWork {
         self.settings
             .actions()
             .iter()
-            .map(|a| (a.id.into(), self.resolve(a).ok().map(|d| d.name().into())))
+            .map(|a| {
+                (
+                    a.id.into(),
+                    self.resolve(a).ok().and_then(|d| match &d {
+                        Destination::Origin { channel, .. } if !channel.has_route() => None,
+                        _ => Some(d.name().into()),
+                    }),
+                )
+            })
             .collect()
     }
 
