@@ -9,18 +9,19 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
   const name = choice.selected?.label ?? agent;
 
   return (
-    <span className="inline-flex items-center gap-1.5 empty:hidden">
+    <span className="ml-auto inline-flex max-w-full items-center gap-1.5 empty:hidden">
       <RecipientMenu choice={choice} disabled={pending} />
       {name && (
         <LoadingButton
-          className="sender bg-comment-ink text-surface hover:bg-comment-ink/90"
+          className="sender font-sans"
+          variant="outline"
           size="xs"
-          aria-label={pending ? undefined : `Ask ${name}`}
+          aria-label={pending ? undefined : `Send to ${name}`}
           loading={pending}
           loadingLabel="Sending…"
           onClick={() => void actions.send(comment.id, ...choice.to)}
         >
-          Ask
+          Send
         </LoadingButton>
       )}
     </span>

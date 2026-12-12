@@ -47,7 +47,6 @@ export function Comment({ comment, actions }: CommentProps) {
           comment={comment}
           actions={actions}
           minimized={minimized}
-          sending={sending}
           offerUse={offerUse}
         />
         {!minimized && (

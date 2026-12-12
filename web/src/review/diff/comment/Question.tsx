@@ -4,7 +4,6 @@ import { Close } from "./Close";
 import { Copy } from "./Copy";
 import { Status } from "./Status";
 import { Queued } from "./Queued";
-import { Send } from "./Send";
 import { UseAsPending } from "./UseAsPending";
 import { span } from "./quoted";
 import { linesOf } from "@/api";
@@ -12,12 +11,11 @@ import type { DrawnThreadActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
 
 /** The line a thread opens on: where it is, what was asked, and what can be
- * done to the thread as a whole — send it, copy it, close it, fold it. */
+ * done to the thread as a whole — copy it, close it, fold it. */
 export function Question({
   comment,
   actions,
   minimized,
-  sending,
   offerUse,
 }: QuestionProps) {
   const lines = linesOf(comment);
@@ -57,16 +55,7 @@ export function Question({
           <Queued waiting={comment.waiting} />
         ) : minimized && comment.waiting ? (
           <Status waiting={comment.waiting} />
-        ) : (
-          canSend(comment) && (
-            <Send
-              comment={comment}
-              agent={actions.agent}
-              actions={actions}
-              pending={sending}
-            />
-          )
-        )}
+        ) : null}
         <Copy comment={comment} />
         <Close comment={comment} actions={actions} />
         {/* Folds the thread to its question, for a reader who is done with it
@@ -87,19 +76,10 @@ export function Question({
   );
 }
 
-function canSend(comment: CommentView): boolean {
-  if (comment.waiting) return false;
-
-  return (
-    Boolean(comment.answerNotice) || comment.replies.at(-1)?.from !== "agent"
-  );
-}
-
 type QuestionProps = {
   comment: CommentView;
   actions: DrawnThreadActions;
   minimized: boolean;
-  sending: boolean;
   /** Whether the question itself may become the pending comment. */
   offerUse: boolean;
 };

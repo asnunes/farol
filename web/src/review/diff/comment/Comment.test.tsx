@@ -58,7 +58,9 @@ describe("a comment on the page", () => {
       }),
     );
     expect(actions.send).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Ask Work Claude" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Send to Work Claude" }),
+    );
     await waitFor(() =>
       expect(actions.send).toHaveBeenCalledWith("18cb-3731", recipient),
     );
@@ -128,22 +130,22 @@ describe("a comment on the page", () => {
   it("offers no Send when no agent session is connected", () => {
     render(<Comment comment={comment()} actions={noComments()} />);
 
-    expect(screen.queryByLabelText(/^Ask /)).toBeNull();
+    expect(screen.queryByLabelText(/^Send to /)).toBeNull();
     expect(screen.getByLabelText("Copy this comment")).toBeTruthy();
   });
 
-  it("asks about the saved comment exactly once", async () => {
+  it("sends the saved comment exactly once", async () => {
     const actions = { ...noComments(), agent: "Claude Code" };
 
     render(<Comment comment={comment()} actions={actions} />);
 
-    fireEvent.click(screen.getByLabelText("Ask Claude Code"));
+    fireEvent.click(screen.getByLabelText("Send to Claude Code"));
 
     expect(actions.send).toHaveBeenCalledWith("18cb-3731");
     expect(actions.send).toHaveBeenCalledOnce();
   });
 
-  it("keeps Ask available after the harness refuses delivery", async () => {
+  it("keeps Send available after the harness refuses delivery", async () => {
     const actions = {
       ...noComments(),
       agent: "Codex",
@@ -152,12 +154,12 @@ describe("a comment on the page", () => {
 
     render(<Comment comment={comment()} actions={actions} />);
 
-    fireEvent.click(screen.getByLabelText("Ask Codex"));
+    fireEvent.click(screen.getByLabelText("Send to Codex"));
 
     await waitFor(() => expect(actions.send).toHaveBeenCalled());
-    expect(screen.getByLabelText<HTMLButtonElement>("Ask Codex").disabled).toBe(
-      false,
-    );
+    expect(
+      screen.getByLabelText<HTMLButtonElement>("Send to Codex").disabled,
+    ).toBe(false);
   });
 
   it("shows the conversation under the question, signed by who wrote each turn", () => {
@@ -252,7 +254,7 @@ describe("a comment on the page", () => {
     ).toBe(true);
   });
 
-  it("says a reply was not sent, and sends it from there", async () => {
+  it("offers to send a local reply without showing a warning", async () => {
     const actions = { ...noComments(), agent: "Codex" };
 
     render(
@@ -272,14 +274,12 @@ describe("a comment on the page", () => {
       />,
     );
 
-    expect(screen.getByRole("status").textContent).toContain(
-      "not sent to Codex",
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Send to Codex" }));
     await waitFor(() => expect(actions.send).toHaveBeenCalledWith("18cb-3731"));
   });
 
-  it("says a comment saved without sending was not sent", () => {
+  it("places Send beside Reply on a locally saved comment without a warning", () => {
     render(
       <Comment
         comment={comment()}
@@ -287,9 +287,12 @@ describe("a comment on the page", () => {
       />,
     );
 
-    expect(screen.getByRole("status").textContent).toContain(
-      "Not sent to Codex",
-    );
+    expect(screen.queryByRole("status")).toBeNull();
+    const send = screen.getByRole("button", { name: "Send to Codex" });
+    const reply = screen.getByRole("button", { name: "Reply" });
+
+    expect(reply.closest(".foot")?.contains(send)).toBe(true);
+    expect(send.getAttribute("data-variant")).toBe("outline");
   });
 
   it("says nothing about sending when no session is connected or the agent has answered", () => {
@@ -351,7 +354,7 @@ describe("a comment on the page", () => {
       />,
     );
 
-    const send = () => screen.queryByLabelText("Ask Claude Code");
+    const send = () => screen.queryByLabelText("Send to Claude Code");
 
     expect(send()).toBeNull();
 

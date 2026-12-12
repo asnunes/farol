@@ -114,10 +114,12 @@ closing asks for confirmation because local threads are not recoverable from Git
 ### Ask the agent
 
 Choose a destination, then press **Ask** (`⌘↵`). Selecting a destination
-never sends a message. **Save locally** keeps a question for later. In an
-existing conversation, **Reply** adds a local message and **Ask** sends the
-conversation to the selected agent. This browser remembers the selection
-for that conversation.
+never sends a message. **Save locally** keeps a question for later. Use
+**Send** beside **Reply** to send the saved conversation to the selected agent.
+
+In the reply editor, **Reply** adds a local message and **Ask** sends the
+conversation with your new message. This browser remembers the agent you
+chose for that conversation.
 
 New questions use the original session first, then the preferred Ask provider,
 then the first available provider. A linked session can be idle. **Asked**

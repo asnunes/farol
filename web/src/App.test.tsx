@@ -1916,7 +1916,7 @@ it("shows a saved question while delivery is pending and resends the same thread
     fail(new Error("Agent unavailable"));
   });
   expect(await screen.findByText("Agent unavailable")).toBeTruthy();
-  fireEvent.click(block.getByRole("button", { name: "Ask Codex" }));
+  fireEvent.click(block.getByRole("button", { name: "Send to Codex" }));
   await waitFor(() =>
     expect(send.mock.calls).toEqual([[saved.id], [saved.id]]),
   );
