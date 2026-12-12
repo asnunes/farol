@@ -2,12 +2,17 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::error::{Error, Result};
+use super::{AgentError, ProviderId};
+use crate::error::Result;
 use serde::{Deserialize, Serialize};
 
-pub trait ProviderRuntime: Send + Sync {
+pub trait ProviderRuntime: ProviderTurn {
     fn cli_available(&self, provider: &Provider) -> bool;
+    fn login(&self, provider: &Provider) -> Login;
     fn discover_models(&self, provider: &Provider) -> Result<Vec<Model>>;
+}
+
+pub trait ProviderTurn: Send + Sync {
     fn run(
         &self,
         provider: &Provider,
@@ -15,6 +20,35 @@ pub trait ProviderRuntime: Send + Sync {
         root: &Path,
         prompt: &str,
     ) -> Result<String>;
+}
+
+#[derive(Clone, Copy, Debug, Serialize, PartialEq, Eq)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "kebab-case")]
+pub enum Login {
+    SignedIn,
+    SignedOut,
+    Unknown,
+}
+
+impl Login {
+    pub fn allows_requests(self) -> bool {
+        self == Self::SignedIn
+    }
+}
+
+/// Read-only provider choices. Delivery cannot edit global preferences.
+pub trait ProviderDirectory: Send + Sync {
+    fn choices(&self) -> Result<Vec<RecipientOption>>;
+    fn select(&self, domain: AgentDomain, id: &ProviderId) -> Result<SelectedProvider>;
+    fn restore(&self, id: &ProviderId, options: ModelOptions) -> Result<SelectedProvider>;
+}
+
+pub struct SelectedProvider {
+    pub runtime: Arc<dyn ProviderTurn>,
+    pub provider: Provider,
+    pub id: ProviderId,
+    pub options: ModelOptions,
 }
 
 #[derive(Clone)]
@@ -68,29 +102,51 @@ pub struct Provider {
 
 #[derive(Clone, Debug, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
+#[serde(rename_all = "camelCase", try_from = "RawModelOptions")]
 pub struct ModelOptions {
-    pub model: Option<String>,
-    pub effort: Option<String>,
-    #[serde(default)]
-    pub manual: bool,
+    model: Option<String>,
+    effort: Option<String>,
+    manual: bool,
 }
 
 impl ModelOptions {
-    pub fn validate_model_id(&self) -> Result<()> {
-        match self.model.as_deref() {
-            Some(id) if !Self::valid_model_id(id) => Err(Error::msg("Enter a valid model ID.")),
-            None if self.manual => Err(Error::msg("Enter a manual model ID.")),
-            _ => Ok(()),
+    pub fn new(
+        model: Option<String>,
+        effort: Option<String>,
+        manual: bool,
+    ) -> std::result::Result<Self, AgentError> {
+        match model.as_deref() {
+            Some(id)
+                if id.is_empty()
+                    || id.trim() != id
+                    || id.starts_with('-')
+                    || id.contains(char::is_control) =>
+            {
+                Err(AgentError::InvalidModel)
+            }
+            None if manual => Err(AgentError::MissingModel),
+            _ => Ok(Self {
+                model,
+                effort,
+                manual,
+            }),
         }
     }
-
-    pub fn requires_catalog(&self) -> bool {
-        self.model.is_some() || self.effort.is_some()
+    pub fn model(&self) -> Option<&str> {
+        self.model.as_deref()
     }
+    pub fn effort(&self) -> Option<&str> {
+        self.effort.as_deref()
+    }
+    pub fn manual(&self) -> bool {
+        self.manual
+    }
+}
 
-    fn valid_model_id(id: &str) -> bool {
-        !id.is_empty() && id.trim() == id && !id.starts_with('-') && !id.contains(char::is_control)
+impl TryFrom<RawModelOptions> for ModelOptions {
+    type Error = AgentError;
+    fn try_from(raw: RawModelOptions) -> std::result::Result<Self, Self::Error> {
+        Self::new(raw.model, raw.effort, raw.manual)
     }
 }
 
@@ -100,7 +156,7 @@ impl ModelOptions {
 pub enum AgentTarget {
     Origin {},
     Independent {
-        provider: String,
+        provider: ProviderId,
         options: ModelOptions,
     },
 }
@@ -111,24 +167,36 @@ pub enum AgentTarget {
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Recipient {
     Origin {},
-    Independent { provider: String },
+    Independent { provider: ProviderId },
 }
 
-impl Recipient {
-    pub fn for_send(self, saved: AgentTarget) -> AgentTarget {
-        match (self, saved) {
-            (Self::Origin {}, _) => AgentTarget::Origin {},
-            (
-                Self::Independent { provider },
-                AgentTarget::Independent {
-                    provider: configured,
-                    options,
-                },
-            ) if provider == configured => AgentTarget::Independent { provider, options },
-            (Self::Independent { provider }, _) => AgentTarget::Independent {
-                provider,
-                options: ModelOptions::default(),
-            },
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentDomain {
+    Ask,
+    PullRequest,
+    ReviewComment,
+}
+
+impl AgentDomain {
+    pub const ALL: [Self; 3] = [Self::Ask, Self::PullRequest, Self::ReviewComment];
+    pub fn parse(id: &str) -> Result<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|domain| domain.id() == id)
+            .ok_or_else(|| super::AgentError::UnknownDomain(id.into()).into())
+    }
+
+    pub fn allows_origin(self) -> bool {
+        self == Self::Ask
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::PullRequest => "pull-request",
+            Self::ReviewComment => "review-comment",
         }
     }
 }
@@ -140,7 +208,7 @@ pub struct RecipientOption {
     pub harness: String,
     pub model: Option<String>,
     pub effort: Option<String>,
-    pub default_for: Vec<String>,
+    pub domain: AgentDomain,
     pub recipient: Recipient,
     pub label: String,
 }
@@ -168,8 +236,28 @@ pub struct Model {
     pub efforts: Vec<String>,
 }
 
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawModelOptions {
+    model: Option<String>,
+    effort: Option<String>,
+    #[serde(default)]
+    manual: bool,
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn malformed_model_selection_is_rejected_at_input() {
+        for invalid in [
+            serde_json::json!({"manual":true}),
+            serde_json::json!({"model":"--bad"}),
+            serde_json::json!({"model":" "}),
+        ] {
+            assert!(serde_json::from_value::<super::ModelOptions>(invalid).is_err());
+        }
+    }
+
     use super::AgentTarget;
 
     #[test]

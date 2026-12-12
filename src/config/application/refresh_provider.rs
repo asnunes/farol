@@ -1,11 +1,19 @@
-use super::{AgentsView, GetAgentSettings};
+use super::AgentSettings;
+use crate::agent::domain::ProviderId;
+use crate::config::domain::agents::AgentConfiguration;
 use crate::error::Result;
 
 #[derive(Clone)]
-pub struct RefreshProvider(pub GetAgentSettings);
+pub struct RefreshProvider {
+    settings: AgentSettings,
+}
 impl RefreshProvider {
-    pub fn execute(&self, id: &str) -> Result<AgentsView> {
-        self.0.settings.refresh(id)?;
-        self.0.execute()
+    pub fn new(settings: AgentSettings) -> Self {
+        Self { settings }
+    }
+
+    pub fn execute(&self, id: &ProviderId) -> Result<AgentConfiguration> {
+        self.settings.refresh(id)?;
+        self.settings.snapshot()
     }
 }

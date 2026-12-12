@@ -30,8 +30,8 @@ export function ProseThreads({
           active={actions.composing(about)}
           label={label}
           agent={actions.agent}
-          onSave={async (body) => {
-            if (await actions.add(about, body)) setWriting(false);
+          onSave={async (body, ...to) => {
+            if (await actions.add(about, body, ...to)) setWriting(false);
           }}
           onSaveAndSend={async (body, ...to) => {
             await actions.addAndSend(

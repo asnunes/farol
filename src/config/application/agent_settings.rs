@@ -1,44 +1,61 @@
-use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime, ProviderRuntimes};
-use crate::config::domain::agents::{AgentAction, AgentPreferences, Catalog};
-use crate::error::{Error, Result};
+use crate::agent::domain::{
+    AgentDomain, AgentError, ModelOptions, Provider, ProviderDirectory, ProviderId,
+    ProviderRuntime, ProviderRuntimes, RecipientOption, SelectedProvider,
+};
+use crate::config::domain::ConfigError;
+use crate::config::domain::agents::{
+    AgentConfiguration, AgentPreferences, Catalog, ProviderConfiguration,
+};
+use crate::error::Result;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AgentSettings {
     pub(super) store: Arc<dyn AgentPreferences>,
     runtimes: ProviderRuntimes,
-    pub(super) actions: &'static [AgentAction],
 }
 
 impl AgentSettings {
-    pub fn new(
-        store: Arc<dyn AgentPreferences>,
-        runtimes: ProviderRuntimes,
-        actions: &'static [AgentAction],
-    ) -> Self {
-        Self {
-            store,
-            runtimes,
-            actions,
-        }
+    pub fn new(store: Arc<dyn AgentPreferences>, runtimes: ProviderRuntimes) -> Self {
+        Self { store, runtimes }
     }
 
-    pub fn available_providers(&self) -> Result<Vec<(String, Provider, Catalog)>> {
+    pub(super) fn snapshot(&self) -> Result<AgentConfiguration> {
+        let providers = self.providers(true)?;
+        let domains = AgentDomain::ALL
+            .into_iter()
+            .map(|id| Ok((id, self.store.domain(id)?)))
+            .collect::<Result<Vec<_>>>()?;
+        Ok(AgentConfiguration { providers, domains })
+    }
+
+    // Opening Settings can discover new models. Reading comments must not launch a CLI.
+    fn providers(&self, discover: bool) -> Result<Vec<ProviderConfiguration>> {
         self.store
             .providers()?
             .into_iter()
-            .filter(|(_, provider)| self.runtime(provider).cli_available(provider))
             .map(|(id, provider)| {
-                let catalog = self.store.catalog(&id, &provider)?;
-                Ok((id, provider, catalog))
+                let available = self.runtime(&provider).cli_available(&provider);
+                let mut catalog = self.store.catalog(&id, &provider)?;
+                if discover
+                    && available
+                    && catalog.models.is_empty()
+                    && catalog.diagnostic.is_none()
+                {
+                    self.refresh(&id)?;
+                    catalog = self.store.catalog(&id, &provider)?;
+                }
+                Ok(ProviderConfiguration {
+                    id,
+                    provider,
+                    available,
+                    catalog,
+                })
             })
             .collect()
     }
 
-    pub fn actions(&self) -> &[AgentAction] {
-        self.actions
-    }
-    pub fn refresh(&self, id: &str) -> Result<()> {
+    pub(super) fn refresh(&self, id: &ProviderId) -> Result<()> {
         let p = self.provider(id)?;
         let catalog = match self.runtime(&p).discover_models(&p) {
             Ok(models) if models.is_empty() => Catalog {
@@ -59,46 +76,59 @@ impl AgentSettings {
         };
         self.store.save_catalog(id, &p, &catalog)
     }
-    pub fn target(&self, action: &AgentAction) -> Result<AgentTarget> {
-        self.store.target(action)
-    }
-    pub fn resolve_target(&self, target: &AgentTarget) -> Result<Option<Provider>> {
-        let AgentTarget::Independent {
-            provider: provider_id,
-            options,
-        } = target
-        else {
-            return Ok(None);
-        };
-        let provider = self.available_provider(provider_id)?;
-        options.validate_model_id()?;
-        if options.requires_catalog() {
-            self.store
-                .catalog(provider_id, &provider)?
-                .validate_selection(options)?;
-        }
-        Ok(Some(provider))
-    }
-
-    fn available_provider(&self, id: &str) -> Result<Provider> {
+    pub(super) fn validate(&self, id: &ProviderId, options: &ModelOptions) -> Result<Provider> {
         let provider = self.provider(id)?;
-        if self.runtime(&provider).cli_available(&provider) {
-            return Ok(provider);
+        if !self.runtime(&provider).cli_available(&provider) {
+            return Err(ConfigError::ProviderUnavailable(provider.label).into());
         }
-        Err(Error::msg(format!(
-            "{} is unavailable. Check its executable in Agents settings.",
-            provider.label
-        )))
+        self.store
+            .catalog(id, &provider)?
+            .validate_selection(options)?;
+        Ok(provider)
     }
 
-    fn provider(&self, id: &str) -> Result<Provider> {
-        self.store.providers()?.remove(id).ok_or_else(|| {
-            Error::msg(format!(
-                "Unknown agent provider {id}. Check Agents settings."
-            ))
-        })
+    pub(super) fn provider(&self, id: &ProviderId) -> Result<Provider> {
+        self.store
+            .providers()?
+            .remove(id)
+            .ok_or_else(|| ConfigError::UnknownProvider(id.as_str().into()).into())
     }
-    pub fn runtime(&self, provider: &Provider) -> &Arc<dyn ProviderRuntime> {
+    pub(super) fn runtime(&self, provider: &Provider) -> &Arc<dyn ProviderRuntime> {
         self.runtimes.for_harness(&provider.harness)
+    }
+}
+
+impl ProviderDirectory for AgentSettings {
+    fn choices(&self) -> Result<Vec<RecipientOption>> {
+        let providers = self.providers(false)?;
+        let mut options = Vec::new();
+        for domain in AgentDomain::ALL {
+            if let Ok(settings) = self.store.domain(domain) {
+                options.extend(settings.choices(domain, &providers));
+            }
+        }
+        Ok(options)
+    }
+
+    fn select(&self, domain: AgentDomain, id: &ProviderId) -> Result<SelectedProvider> {
+        let selected = self.restore(id, self.store.domain(domain)?.options(id))?;
+        if !self
+            .runtime(&selected.provider)
+            .login(&selected.provider)
+            .allows_requests()
+        {
+            return Err(AgentError::SignIn(selected.provider.label).into());
+        }
+        Ok(selected)
+    }
+
+    fn restore(&self, id: &ProviderId, options: ModelOptions) -> Result<SelectedProvider> {
+        let provider = self.validate(id, &options)?;
+        Ok(SelectedProvider {
+            id: id.clone(),
+            runtime: self.runtime(&provider).clone(),
+            provider,
+            options,
+        })
     }
 }

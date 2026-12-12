@@ -104,6 +104,16 @@ impl Registry {
     }
 }
 
+impl crate::review_sessions::domain::ReviewRegistry for Registry {
+    fn servers(&self) -> Result<Vec<Box<dyn crate::review_sessions::domain::ReviewHost>>> {
+        Ok(self
+            .answering()?
+            .into_iter()
+            .map(|entry| Box::new(entry) as Box<dyn crate::review_sessions::domain::ReviewHost>)
+            .collect())
+    }
+}
+
 /// `$XDG_STATE_HOME/farol`, or the path that variable defaults to.
 fn default_root() -> Result<PathBuf> {
     if let Some(state) = std::env::var_os("XDG_STATE_HOME") {

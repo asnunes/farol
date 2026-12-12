@@ -19,7 +19,7 @@ function github(): GitHubState {
     openPull: vi
       .fn()
       .mockResolvedValue({ number: 13, url: "https://example.test/pull/13" }),
-    generatePullDraft: vi.fn().mockResolvedValue(true),
+    generatePullDraft: vi.fn().mockResolvedValue(null),
     creating: false,
     submittingVerdict: null,
     requestingDraft: false,
@@ -92,47 +92,25 @@ it("starts from the agent's draft and asks for a new one with Generate", () => {
   expect(gh.generatePullDraft).toHaveBeenCalled();
 });
 
-it("waits for a new draft after Generate instead of taking the one already there", async () => {
+it("uses the provider response even if the saved draft did not change", async () => {
   const gh = github();
-  const old = pull({ openAt: "x", draft: { title: "Old", body: "Old." } });
+  const draft = { title: "Drafted", body: "Why." };
 
-  const { rerender } = render(
+  vi.mocked(gh.generatePullDraft).mockResolvedValue(draft);
+  render(
     <CreatePullRequest
-      pull={old}
+      pull={pull({ openAt: "x", draft })}
       branch="feature/x"
       agent="Claude Code"
       github={gh}
     />,
   );
-
   fireEvent.click(screen.getByRole("button", { name: "Create pull request…" }));
-  fireEvent.change(screen.getByLabelText("Title"), {
-    target: { value: "Mine" },
-  });
-  fireEvent.click(screen.getByRole("button", { name: "Generate" }));
-  await waitFor(() =>
-    expect(
-      screen.getByRole("button", { name: /Asked Claude Code/ }),
-    ).toBeTruthy(),
-  );
-  expect(
-    (screen.getByLabelText("Title") as HTMLInputElement).value,
-    "the old draft is not the answer",
-  ).toBe("Mine");
+  const title = screen.getByLabelText<HTMLInputElement>("Title");
 
-  rerender(
-    <CreatePullRequest
-      pull={pull({ openAt: "x", draft: { title: "New", body: "New." } })}
-      branch="feature/x"
-      agent="Claude Code"
-      github={gh}
-    />,
-  );
-  await waitFor(() =>
-    expect((screen.getByLabelText("Title") as HTMLInputElement).value).toBe(
-      "New",
-    ),
-  );
+  fireEvent.change(title, { target: { value: "Mine" } });
+  fireEvent.click(screen.getByRole("button", { name: "Generate" }));
+  await waitFor(() => expect(title.value).toBe("Drafted"));
 });
 
 it("keeps saying where the pull request went when the page learns it exists", async () => {

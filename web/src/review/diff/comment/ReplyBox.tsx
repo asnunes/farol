@@ -1,4 +1,5 @@
 import type { ReplyAction } from "@/hooks/useComments";
+import { useThreadDestination } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
@@ -8,20 +9,27 @@ import { Textarea } from "@/components/ui/textarea";
 
 /** Writing back under a comment.
  *
- * With a session connected, "Reply & send" hands the whole conversation to the
+ * With a session connected, "Ask" hands the whole conversation to the
  * agent again; plain "Reply" only adds the turn, for a note to self. */
-export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
+export function ReplyBox({
+  active,
+  agent: fallback,
+  onReply,
+  onCancel,
+}: ReplyBoxProps) {
+  const choice = useThreadDestination();
+  const agent = choice.selected?.label ?? fallback;
   const [text, setText] = useState("");
   const saving = active !== null;
   const box = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => box.current?.focus(), []);
 
-  async function save(andSend: boolean, ...to: [Recipient?]) {
+  async function save(andSend: boolean) {
     if (!text.trim() || saving) return;
-    const send = andSend && (agent !== null || to.length > 0);
+    const send = andSend && agent !== null;
 
-    await onReply(text, send, ...to);
+    await onReply(text, send, ...(send ? choice.to : []));
   }
 
   return (
@@ -33,7 +41,7 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
         rows={2}
         placeholder={
           agent
-            ? "⌘↵ to reply and send, ⇧⌘↵ to only reply, esc to close."
+            ? "⌘↵ to ask, ⇧⌘↵ to only reply, esc to close."
             : "⌘↵ to reply, esc to close."
         }
         value={text}
@@ -70,7 +78,8 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
         >
           Cancel
         </Button>
-        <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
+        <span className="ml-auto inline-flex items-center gap-1.5">
+          <RecipientMenu choice={choice} disabled={saving} />
           {agent && (
             <LoadingButton
               size="xs"
@@ -81,15 +90,9 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
               disabled={!text.trim() || saving}
               onClick={() => void save(true)}
             >
-              Reply &amp; send
+              Ask
             </LoadingButton>
           )}
-          <RecipientMenu
-            label="Reply & send"
-            standalone={!agent}
-            disabled={!text.trim() || saving}
-            onChoose={(to) => void save(true, to)}
-          />
         </span>
       </div>
     </div>

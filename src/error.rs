@@ -52,6 +52,9 @@ pub enum Error {
     ReviewName(#[from] crate::review_sessions::domain::NameError),
 
     #[error(transparent)]
+    Session(#[from] crate::review_sessions::domain::SessionError),
+
+    #[error(transparent)]
     Lens(#[from] LensError),
 
     // ---- the world failing underneath -----------------------------------

@@ -36,6 +36,14 @@ impl AgentChannel for ClaudeSocket {
         HARNESS
     }
 
+    fn has_route(&self) -> bool {
+        use std::os::unix::fs::FileTypeExt;
+        // Connecting just to probe would put an empty message in the inbox.
+        self.socket
+            .metadata()
+            .is_ok_and(|m| m.file_type().is_socket())
+    }
+
     fn send(&self, text: &str) -> Result<(), AgentError> {
         let mut stream = UnixStream::connect(&self.socket).map_err(refusal)?;
         stream
@@ -102,12 +110,12 @@ mod tests {
     }
 
     #[test]
-    fn a_socket_that_is_gone_says_to_serve_again() {
+    fn a_socket_that_is_gone_says_to_reconnect() {
         let dir = tempfile::tempdir().unwrap();
         let error = ClaudeSocket::new(dir.path().join("gone.sock"), "secret".into())
             .send("hello")
             .unwrap_err();
         assert!(matches!(error, AgentError::Gone { .. }));
-        assert!(error.to_string().contains("farol open"), "{error}");
+        assert!(error.to_string().contains("farol connect"), "{error}");
     }
 }

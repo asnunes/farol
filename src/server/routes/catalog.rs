@@ -6,7 +6,7 @@ use tokio::sync::watch;
 use tower::ServiceExt;
 
 use crate::review_sessions::presentation::ReviewInfo;
-use crate::server::catalog::{Catalog, OpenRequest};
+use crate::server::{OpenRequest, catalog::Catalog};
 
 pub(super) async fn list(State(catalog): State<Catalog>) -> Json<Vec<ReviewInfo>> {
     Json(catalog.list())
@@ -18,6 +18,17 @@ pub(super) async fn open(
 ) -> Response {
     match catalog.open(request).await {
         Ok(info) => Json(info).into_response(),
+        Err(e) => super::fail(e),
+    }
+}
+
+pub(super) async fn connect(
+    Extension(attach): Extension<crate::review_sessions::application::AttachAgent>,
+    Path(id): Path<String>,
+    Json(agent): Json<crate::agent::domain::AgentAddress>,
+) -> Response {
+    match attach.execute(&id, agent) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
         Err(e) => super::fail(e),
     }
 }

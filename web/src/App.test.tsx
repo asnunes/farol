@@ -834,7 +834,6 @@ it("recovers the open review after the tunnel returns and offers a changed map i
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     });
 
@@ -1070,7 +1069,6 @@ describe("refreshing an open review", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     });
 
@@ -1697,7 +1695,6 @@ describe("threads the diff no longer reaches", () => {
       ],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     });
     render(<App />);
@@ -1858,7 +1855,6 @@ it("shows a saved question while delivery is pending and resends the same thread
     unreadable: [],
     agent: "Codex",
     recipients: [],
-    actionAgents: {},
   };
 
   const lists = vi
@@ -1902,7 +1898,7 @@ it("shows a saved question while delivery is pending and resends the same thread
   fireEvent.change(block.getByRole("textbox"), {
     target: { value: saved.body },
   });
-  const ask = await block.findByRole("button", { name: "Send to Codex" });
+  const ask = await block.findByRole("button", { name: "Ask Codex" });
 
   fireEvent.click(ask);
   fireEvent.click(ask);

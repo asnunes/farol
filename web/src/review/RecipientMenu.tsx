@@ -1,60 +1,48 @@
-import { ChevronDown } from "lucide-react";
-import { RecipientItems } from "./RecipientItems";
-import { useAlternatives } from "@/hooks/useRecipients";
+import { useContext, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-} from "@/components/ui/dropdown-menu";
-import type { Recipient } from "@/wire/Recipient";
+import { DropdownMenu } from "@/components/ui/dropdown-menu";
+import { OpenAgentSettings, type Destination } from "@/hooks/useRecipients";
+import { useSessionConnection } from "@/hooks/useSessionConnection";
+import { ConnectSession } from "./ConnectSession";
+import { RecipientMenuContent } from "./RecipientMenuContent";
+import { RecipientMenuTrigger } from "./RecipientMenuTrigger";
 
-/** Choosing an item submits just this request. Nothing here edits Settings. */
 export function RecipientMenu({
-  label,
-  onChoose,
+  choice,
   disabled,
-  standalone,
-  action = "thread.answer",
+  children,
 }: RecipientMenuProps) {
-  const options = useAlternatives(action);
+  const open = useContext(OpenAgentSettings);
+  const configure = open ? () => open("providers") : undefined;
+  const { connecting, connect, close } = useSessionConnection(choice);
 
-  if (!options.length) return null;
+  if (!choice.selected && !configure && !children) return null;
+  if (!choice.selected && !connect && !children)
+    return (
+      <Button size="xs" variant="outline" onClick={configure}>
+        Configure providers
+      </Button>
+    );
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          size="xs"
-          variant={standalone ? "outline" : "ghost"}
-          disabled={disabled}
-          className={
-            standalone
-              ? "gap-1"
-              : "agent-menu-trigger h-6 w-6 rounded-l-none border-l px-0"
-          }
-          aria-label={`${label}: choose destination`}
-          title={`${label}: choose destination`}
+    <>
+      <DropdownMenu>
+        <RecipientMenuTrigger selected={choice.selected} disabled={disabled} />
+        <RecipientMenuContent
+          choice={choice}
+          onConnect={connect}
+          onConfigure={configure}
         >
-          {standalone && label}
-          <ChevronDown className="size-3.5" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={4}
-        className="w-60 max-w-[calc(100vw-1rem)]"
-      >
-        <RecipientItems action={action} onChoose={onChoose} />
-      </DropdownMenuContent>
-    </DropdownMenu>
+          {children}
+        </RecipientMenuContent>
+      </DropdownMenu>
+      {connecting && <ConnectSession onClose={close} />}
+    </>
   );
 }
 
 type RecipientMenuProps = {
-  label: string;
-  action?: string;
-  onChoose: (recipient: Recipient) => void;
+  choice: Destination;
   disabled?: boolean;
-  standalone?: boolean;
+  children?: ReactNode;
 };

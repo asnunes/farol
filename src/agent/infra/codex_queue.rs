@@ -29,6 +29,9 @@ impl AgentChannel for CodexQueue {
         HARNESS
     }
 
+    fn has_route(&self) -> bool {
+        super::provider_command::executable(&self.executable, None).is_some()
+    }
     fn send(&self, text: &str) -> Result<(), AgentError> {
         // `--message=` joined, so a text that opens with `-` is not read as a flag.
         let output = crate::shared::process::output(

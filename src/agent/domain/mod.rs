@@ -1,7 +1,9 @@
 mod address;
 mod error;
 mod provider;
+mod provider_id;
 pub use provider::*;
+pub use provider_id::ProviderId;
 
 pub use address::AgentAddress;
 pub use error::*;
@@ -13,6 +15,11 @@ pub use error::*;
 pub trait AgentChannel: Send + Sync {
     /// How the screen names it: "Send to Claude Code".
     fn harness(&self) -> &'static str;
+
+    /// A delivery route can exist even when the session is idle.
+    fn has_route(&self) -> bool {
+        true
+    }
 
     /// Resume without submitting a prompt. Only this pre-delivery step may fall back.
     fn resume_answer(&self) -> Option<Box<dyn AnswerTurn>> {

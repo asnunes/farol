@@ -42,15 +42,13 @@ pub struct CommentsView {
     /// own when the file has none.
     pub drifted: Vec<CommentView>,
     pub unreadable: Vec<UnreadableView>,
-    /// The harness a Send would reach, or null — and then there is no button.
-    /// Carried here because the only reader is the comment's own row.
+    /// The original session linked to this review.
     pub agent: Option<String>,
     pub recipients: Vec<crate::agent::domain::RecipientOption>,
-    pub action_agents: BTreeMap<String, Option<String>>,
 }
 
 impl CommentsView {
-    pub fn of(found: &Found, agent: Option<&str>) -> Self {
+    pub fn of(found: &Found, recipients: Vec<crate::agent::domain::RecipientOption>) -> Self {
         let mut files: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut lenses: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut blocks: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
@@ -96,9 +94,11 @@ impl CommentsView {
                     why: says(one.why),
                 })
                 .collect(),
-            agent: agent.map(str::to_owned),
-            action_agents: BTreeMap::new(),
-            recipients: vec![],
+            agent: recipients
+                .iter()
+                .find(|o| matches!(o.recipient, crate::agent::domain::Recipient::Origin {}))
+                .map(|o| o.harness.clone()),
+            recipients,
         }
     }
 }
@@ -192,6 +192,10 @@ impl CommentView {
                 .as_ref()
                 .map(|waiting| WaitingView {
                     on: waiting.on.clone(),
+                    independent: matches!(
+                        waiting.target,
+                        crate::agent::domain::AgentTarget::Independent { .. }
+                    ),
                     stage: match waiting.stage {
                         Stage::Queued => StageView::Queued,
                         Stage::Sent => StageView::Sent,
@@ -260,6 +264,7 @@ pub struct WaitingView {
     /// Where a queued thread stands in the queue, from 1; set where the whole
     /// list is known.
     pub position: Option<u32>,
+    pub independent: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -336,7 +341,7 @@ mod tests {
             unreadable: Vec::new(),
         };
 
-        let view = CommentsView::of(&found, None);
+        let view = CommentsView::of(&found, vec![]);
 
         assert_eq!(view.files.len(), 2);
         assert_eq!(
@@ -352,7 +357,7 @@ mod tests {
     fn a_file_nobody_commented_on_is_simply_absent() {
         // The page asks for a key that is not there and gets nothing, which is
         // what "no questions on this file" has to look like.
-        let view = CommentsView::of(&Found::default(), None);
+        let view = CommentsView::of(&Found::default(), vec![]);
 
         assert!(view.files.is_empty());
     }

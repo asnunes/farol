@@ -1,5 +1,5 @@
 use super::rpc_process::{ClientRequests, RpcProcess};
-use crate::agent::domain::{Model, ModelOptions, Provider, ProviderRuntime};
+use crate::agent::domain::{Login, Model, ModelOptions, Provider, ProviderRuntime, ProviderTurn};
 use crate::error::{Error, Result};
 use serde_json::{Value, json};
 
@@ -12,6 +12,20 @@ pub struct CodexAppServer;
 impl ProviderRuntime for CodexAppServer {
     fn cli_available(&self, provider: &Provider) -> bool {
         provider.cli_executable().is_some()
+    }
+
+    fn login(&self, provider: &Provider) -> Login {
+        let Some(output) = provider.login_output(&["login", "status"]) else {
+            return Login::Unknown;
+        };
+        let message = String::from_utf8_lossy(&output.stderr);
+        if output.status.success() && message.contains("Logged in") {
+            return Login::SignedIn;
+        }
+        if message.contains("Not logged in") {
+            return Login::SignedOut;
+        }
+        Login::Unknown
     }
 
     fn discover_models(&self, provider: &Provider) -> Result<Vec<Model>> {
@@ -71,7 +85,9 @@ impl ProviderRuntime for CodexAppServer {
         models.extend(default);
         Ok(models)
     }
+}
 
+impl ProviderTurn for CodexAppServer {
     fn run(
         &self,
         provider: &Provider,
@@ -82,7 +98,7 @@ impl ProviderRuntime for CodexAppServer {
         let mut cmd = provider.cli_command(root)?;
         let mut rpc = Self::connect(&mut cmd)?;
         let mut start = json!({"cwd":root,"ephemeral":true});
-        if let Some(model) = &options.model {
+        if let Some(model) = options.model() {
             start["model"] = json!(model);
         }
         rpc.request(2, "thread/start", start)?;
@@ -92,7 +108,7 @@ impl ProviderRuntime for CodexAppServer {
             .and_then(Value::as_str)
             .ok_or_else(|| Error::msg("Codex did not open a thread."))?;
         let mut input = json!({"threadId":thread,"input":[{"type":"text","text":prompt}]});
-        if let Some(effort) = &options.effort {
+        if let Some(effort) = options.effort() {
             input["effort"] = json!(effort);
         }
         rpc.request(3, "turn/start", input)?;

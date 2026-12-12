@@ -1,3 +1,5 @@
+import { rememberChoice } from "./useRecipients";
+import { useProviderLogins } from "./useProviderLogins";
 import { useCommentMutation } from "./useCommentMutation";
 import type { Recipient } from "@/wire/Recipient";
 import { queryKeys } from "@/lib/queryKeys";
@@ -35,9 +37,23 @@ export function useThreads(
   const { data, error } = useQuery({
     queryKey: queryKeys.comments.at(generation),
     queryFn: ({ signal }) => api.comments(signal),
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   const found = data ?? emptyComments;
+  const options = found.recipients ?? [];
+
+  const logins = useProviderLogins(
+    options.some((o) => o.recipient.kind === "independent"),
+  );
+
+  const recipients = options.filter(
+    ({ recipient }) =>
+      recipient.kind === "origin" ||
+      logins.data?.[recipient.provider]?.selectable,
+  );
+
   const cache = commentCache(client, generation);
 
   useEffect(() => {
@@ -171,8 +187,13 @@ export function useThreads(
     composing: (about: NewAbout) =>
       creation.pendingFor(hashKey([about]))?.action ?? null,
     replying: (id: string) => replies.pendingFor(id)?.action ?? null,
-    add: async (about: NewAbout, body: string) =>
-      Boolean(await create(about, body, "comment")),
+    add: async (about: NewAbout, body: string, recipient?: Recipient) => {
+      const saved = await create(about, body, "comment");
+
+      if (saved && recipient) rememberChoice(saved.id, recipient);
+
+      return Boolean(saved);
+    },
     close: (id: string) => write(() => cache.remove(id, api.closeComment(id))),
     reply: async (
       id: string,
@@ -200,15 +221,17 @@ export function useThreads(
       const saved = await create(about, body, "send");
 
       if (!saved) return false;
+      if (to[0]) rememberChoice(saved.id, to[0]);
       onSaved();
 
       return send(saved.id, ...to);
     },
-    /** Which harness a Send reaches, or null when no session is connected. */
-    recipients: found.recipients ?? [],
-    agent: found.agent,
-    pendingAgent: found.actionAgents?.["thread.pending"] ?? null,
-    draftAgent: found.actionAgents?.["pull.draft"] ?? null,
+    recipients,
+    agent: recipients.find((o) => o.domain === "ask")?.label ?? found.agent,
+    pendingAgent:
+      recipients.find((o) => o.domain === "review-comment")?.label ?? null,
+    draftAgent:
+      recipients.find((o) => o.domain === "pull-request")?.label ?? null,
     send,
     isSending: (id: string) => Boolean(delivery.pendingFor(id)),
     create,

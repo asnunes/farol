@@ -8,9 +8,14 @@ pub use set_setting::SetSetting;
 
 mod agent_settings;
 mod get_agent_settings;
+mod get_provider_logins;
 mod refresh_provider;
-mod set_agent_action;
+mod set_agent_domain;
+mod set_provider_executable;
+
 pub use agent_settings::AgentSettings;
-pub use get_agent_settings::{AgentsView, GetAgentSettings};
+pub use get_agent_settings::GetAgentSettings;
+pub use get_provider_logins::GetProviderLogins;
 pub use refresh_provider::RefreshProvider;
-pub use set_agent_action::SetAgentAction;
+pub use set_agent_domain::SetAgentDomain;
+pub use set_provider_executable::SetProviderExecutable;

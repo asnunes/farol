@@ -69,6 +69,7 @@ describe("agent activity", () => {
       id: "t1",
       waiting: {
         on: "Codex",
+        independent: false,
         stage: "working",
         purpose: "pending",
         since: "100",
@@ -127,6 +128,7 @@ describe("agent activity", () => {
       id: "t1",
       waiting: {
         on: "Claude Code",
+        independent: false,
         stage: "sent",
         purpose: "answer",
         since: "100",

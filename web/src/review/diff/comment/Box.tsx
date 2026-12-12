@@ -1,7 +1,7 @@
 import type { CommentAction } from "@/hooks/useComments";
+import { useDestination } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
-import { HarnessMark } from "@/components/HarnessMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
@@ -22,10 +22,12 @@ export function Box({
   label,
   onSave,
   onCancel,
-  agent,
+  agent: fallback,
   onSaveAndSend,
   onAddAsPending,
 }: BoxProps) {
+  const choice = useDestination("ask");
+  const agent = choice.selected?.label ?? fallback;
   const field = useId();
   const keys = useId();
   const [text, setText] = useState("");
@@ -53,11 +55,11 @@ export function Box({
 
   const keysText = keysFor(agent, onAddAsPending !== undefined);
 
-  async function save(action: CommentAction, ...to: [Recipient?]) {
+  async function save(action: CommentAction) {
     if (!text.trim() || saving) return;
-    if (action === "send") await onSaveAndSend(text, ...to);
-    else if (action === "pending") await onAddAsPending?.(text);
-    else await onSave(text);
+    if (action === "send") await onSaveAndSend(text, ...choice.to);
+    else if (action === "pending") await onAddAsPending?.(text, ...choice.to);
+    else await onSave(text, ...choice.to);
   }
 
   return (
@@ -101,15 +103,10 @@ export function Box({
           }
         }}
       />
-      {/* The same sentence the placeholder shows, read out as the box's
-          description instead of as its name — and still there once the box has
-          something in it and the placeholder has gone. */}
       <span id={keys} className="sr-only">
         {keysText}
       </span>
 
-      {/* With a session connected, asking is the point, so it is the button
-          that stands out and comes first; saving alone is the quieter one. */}
       <div className="mt-2 flex flex-wrap gap-2">
         <LoadingButton
           size="xs"
@@ -145,49 +142,28 @@ export function Box({
         >
           Cancel
         </Button>
-        <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
+        <span className="ml-auto inline-flex items-center gap-1.5">
+          <RecipientMenu choice={choice} disabled={saving} />
           {agent && (
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-              title={`Send this message to ${agent}`}
+              aria-label={active === "send" ? undefined : `Ask ${agent}`}
+              title={`Ask ${agent}`}
               loading={active === "send"}
               loadingLabel="Sending…"
               disabled={!text.trim() || saving}
               onClick={() => void save("send")}
             >
-              Send to{" "}
-              <span aria-hidden="true">
-                <HarnessMark harness={agent} className="text-current" />
-              </span>{" "}
-              {agent}
+              Ask
             </LoadingButton>
           )}
-          <RecipientMenu
-            label="Send"
-            standalone={!agent}
-            disabled={!text.trim() || saving}
-            onChoose={(to) => void save("send", to)}
-          />
         </span>
       </div>
-      <p
-        className="hint mt-1.5 font-sans text-xs text-faint"
-        aria-hidden="true"
-      >
-        {keysText}
-      </p>
     </div>
   );
 }
 
-/** What the box is for, in the words the finished comment will carry — the
- * span first and the side after it, which is how `span` writes one everywhere
- * else. Worded the other way round from the `+` in the gutter on purpose: the
- * two sit on the same line while the box is open, and one name over both would
- * leave nothing to tell the control apart from the box it opened. */
-
-/** How the box is worked, which is a description of it and never its name. */
 function keysFor(agent: string | null, pending: boolean): string {
   const main = agent ? `⌘↵ sends to ${agent}` : "⌘↵ saves";
 
@@ -205,11 +181,11 @@ type BoxProps = {
   /** What the box is writing about, which is also its name: the lines, or
    * the lens or block. */
   label: string;
-  onSave: (body: string) => Promise<void>;
+  onSave: (body: string, recipient?: Recipient) => Promise<void>;
   onCancel: () => void;
   /** The harness a send reaches, or null — and then there is only Comment. */
   agent: string | null;
   onSaveAndSend: (body: string, recipient?: Recipient) => Promise<void>;
   /** Offered in a peer review: the thread starts with its pending comment. */
-  onAddAsPending?: (body: string) => Promise<void>;
+  onAddAsPending?: (body: string, recipient?: Recipient) => Promise<void>;
 };

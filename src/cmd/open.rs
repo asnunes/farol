@@ -3,8 +3,11 @@
 use clap::Args;
 
 use super::ScopeFlags;
-use crate::error::{Error, Result};
-use crate::server::{OpenRequest, SessionConfig};
+use crate::error::Result;
+use crate::review_sessions::{
+    application::OpenOptions,
+    domain::{OpenRequest, SessionConfig},
+};
 use crate::shared::paths::Workspace;
 
 #[derive(Args)]
@@ -47,70 +50,28 @@ pub(super) struct OpenArgs {
 
 impl OpenArgs {
     pub(super) fn run(self) -> Result<()> {
-        let preferences = super::wiring::config_cases()?;
-        let config = preferences.get.execute()?;
-        let open_browser = config.should_open(self.open, self.no_open);
-        let workspace = Workspace::here()?;
-        let root = workspace.root().canonicalize()?;
-        let registry = std::sync::Arc::new(super::wiring::registry()?);
         let request = OpenRequest {
-            root: root.clone(),
+            root: Workspace::here()?.root().canonicalize()?,
             name: self.name.clone(),
             mode: self.mode(),
             config: self.session(),
         };
-        let reuse = |server: crate::server::ServerEntry| -> Result<()> {
-            let review = server.open_review(&request)?;
-            if let Some(port) = self.initial_port
-                && port != server.port
-            {
-                eprintln!(
-                    "warning: ignored --initial-port {port}; Farol is already listening on {}.",
-                    server.port
-                );
-            }
-            let url = format!("{}{}", server.url(), review.path());
-            println!("farol is reading at {url}");
-            #[cfg(target_os = "macos")]
-            if open_browser {
-                let _ = std::process::Command::new("open").arg(url).spawn();
-            }
-            Ok(())
+        let options = OpenOptions {
+            foreground: self.foreground,
+            initial_port: self.initial_port,
+            open: self.open,
+            no_open: self.no_open,
         };
-        if let Some(server) = registry.answering()?.into_iter().next() {
-            return reuse(server);
+        let Some(opened) = super::wiring::open_review()?.execute(request, options)? else {
+            return Ok(());
+        };
+        if let Some(port) = opened.ignored_port {
+            eprintln!(
+                "warning: ignored --initial-port {port}; Farol is already listening on {}.",
+                opened.port
+            );
         }
-        if self.foreground {
-            let server = super::wiring::review_server(
-                registry.clone(),
-                request.clone(),
-                self.initial_port.unwrap_or(crate::server::FIRST_PORT),
-                preferences,
-                open_browser,
-            )?;
-            return match server.run() {
-                Err(error @ Error::Listen { port, .. }) => {
-                    if let Some(server) = registry
-                        .answering()?
-                        .into_iter()
-                        .find(|entry| entry.port == port)
-                    {
-                        return reuse(server);
-                    }
-                    Err(error)
-                }
-                result => result,
-            };
-        }
-        let server = crate::server::detach::spawn(&registry)?;
-        let review = server
-            .reviews()?
-            .into_iter()
-            .find(|r| r.root == root)
-            .ok_or_else(|| {
-                crate::error::Error::msg("review closed during startup. Run farol open again.")
-            })?;
-        println!("farol is reading at {}{}", server.url(), review.path());
+        println!("farol is reading at {}", opened.review.url(opened.port));
         Ok(())
     }
 

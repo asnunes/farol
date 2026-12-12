@@ -78,6 +78,7 @@ function state(): ActivityState {
         thread: comment({ id: "t2" }),
         waiting: {
           on: "Codex",
+          independent: false,
           stage: "working",
           purpose: "answer",
           since: "1",
@@ -91,6 +92,7 @@ function state(): ActivityState {
         thread: comment({ id: "t3" }),
         waiting: {
           on: "Claude Code",
+          independent: false,
           stage: "sent",
           purpose: "answer",
           since: "1",

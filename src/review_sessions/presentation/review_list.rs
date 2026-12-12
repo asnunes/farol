@@ -1,10 +1,9 @@
 use std::fmt::{self, Display, Formatter};
 
-use super::ReviewInfo;
+use crate::review_sessions::domain::ListedReview;
 
 pub struct ReviewList<'a> {
-    pub base_url: &'a str,
-    pub rows: &'a [ReviewInfo],
+    pub rows: &'a [ListedReview],
 }
 
 impl Display for ReviewList<'_> {
@@ -12,15 +11,14 @@ impl Display for ReviewList<'_> {
         if self.rows.is_empty() {
             return writeln!(f, "No open reviews.");
         }
-        for row in self.rows {
+        for ListedReview { port, review: row } in self.rows {
             writeln!(
                 f,
-                "{}  {} → {}  {}{}  {}{}",
+                "{}  {} → {}  {}  {}{}",
                 row.label(),
                 row.branch,
                 row.base,
-                self.base_url,
-                row.path(),
+                row.url(*port),
                 row.root.display(),
                 if row.available { "" } else { "  Unavailable" }
             )?;

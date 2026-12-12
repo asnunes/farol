@@ -57,7 +57,6 @@ export const emptyComments: CommentsView = {
   drifted: [],
   unreadable: [],
   recipients: [],
-  actionAgents: {},
   agent: null,
 };
 

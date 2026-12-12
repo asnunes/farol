@@ -332,6 +332,8 @@ impl Ports {
 pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
     let shared = Shared::over(ports);
     let agents = serving.agents;
+    let get_threads =
+        crate::comments::application::GetThreads::new(shared.comments.clone(), agents.clone());
     // One per request, over the threads as stored: the queue is the threads.
     let dispatch = Dispatch::new(
         shared.comments.clone(),
@@ -351,8 +353,8 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
             unmark_viewed: UnmarkViewed::new(shared.progress.clone()),
         },
         threads: ThreadCases {
+            get_threads,
             add_thread: shared.add_thread,
-            list_threads: shared.list_threads,
             reply_to_thread: shared.reply_to_thread,
             close_thread: shared.close_thread,
             send_comment: SendComment::new(dispatch.clone()),
@@ -364,7 +366,7 @@ pub fn server_use_cases(ports: &Ports, serving: Serving) -> ServerUseCases {
                 serving.config.clone(),
                 shared.modes.clone(),
                 shared.scope.clone(),
-                ports.drafts.clone(),
+                WritePullDraft::new(ports.drafts.clone()),
             ),
             generate_pending: GeneratePending::new(shared.comments.clone(), dispatch),
             push_branch: PushBranch::new(shared.gate.clone(), ports.pusher.clone()),
@@ -491,7 +493,64 @@ impl Shared {
     }
 }
 
-pub fn review_server(
+pub fn connect_agent() -> Result<crate::review_sessions::application::ConnectAgent> {
+    Ok(crate::review_sessions::application::ConnectAgent::new(
+        Arc::new(registry()?),
+    ))
+}
+
+pub fn list_reviews() -> Result<crate::review_sessions::application::ListReviews> {
+    Ok(crate::review_sessions::application::ListReviews::new(
+        Arc::new(registry()?),
+    ))
+}
+
+pub fn close_review() -> Result<crate::review_sessions::application::CloseReview> {
+    Ok(crate::review_sessions::application::CloseReview::new(
+        Arc::new(registry()?),
+    ))
+}
+
+pub fn open_review() -> Result<crate::review_sessions::application::OpenReview> {
+    let registry = Arc::new(registry()?);
+    Ok(crate::review_sessions::application::OpenReview::new(
+        registry.clone(),
+        Arc::new(LocalLauncher { registry }),
+        config_repository()?,
+    ))
+}
+
+struct LocalLauncher {
+    registry: Arc<crate::server::Registry>,
+}
+
+impl crate::review_sessions::domain::ReviewLauncher for LocalLauncher {
+    fn show(&self, port: u16, review: &crate::review_sessions::domain::ReviewInfo) {
+        crate::server::open_browser(&review.url(port));
+    }
+
+    fn detached(&self) -> Result<Box<dyn crate::review_sessions::domain::ReviewHost>> {
+        Ok(Box::new(crate::server::detach::spawn(&self.registry)?))
+    }
+
+    fn foreground(
+        &self,
+        request: crate::review_sessions::domain::OpenRequest,
+        port: Option<u16>,
+        browser: bool,
+    ) -> Result<()> {
+        review_server(
+            self.registry.clone(),
+            request,
+            port.unwrap_or(crate::server::FIRST_PORT),
+            config_cases()?,
+            browser,
+        )?
+        .run()
+    }
+}
+
+fn review_server(
     registry: Arc<crate::server::Registry>,
     request: crate::server::OpenRequest,
     port: u16,
@@ -504,6 +563,7 @@ pub fn review_server(
         names: RegisterReviewNames::new(Box::new(repository))?,
         request,
         prepare: prepare_review,
+        attach_agent: crate::review_sessions::application::AttachAgent::new,
         port,
         registry,
         preferences,
@@ -513,7 +573,7 @@ pub fn review_server(
 
 /// The list of servers running on this machine, wherever the environment
 /// says it lives.
-pub fn registry() -> Result<crate::server::Registry> {
+fn registry() -> Result<crate::server::Registry> {
     crate::server::Registry::open()
 }
 
@@ -534,10 +594,7 @@ pub fn agent_here() -> Option<AgentAddress> {
 
 /// Which harness this process was started from, by the name the screen uses.
 pub fn harness_here() -> Option<&'static str> {
-    agent_here().map(|address| match address {
-        AgentAddress::ClaudeCode { .. } => "Claude Code",
-        AgentAddress::Codex { .. } => "Codex",
-    })
+    agent_here().map(|address| address.harness().name())
 }
 
 /// The one place that knows which harness speaks through which transport.
@@ -572,11 +629,6 @@ fn agent_settings(dir: PathBuf) -> crate::config::application::AgentSettings {
             claude: Arc::new(crate::agent::infra::ClaudeCli),
             codex: Arc::new(crate::agent::infra::CodexAppServer),
         },
-        &[
-            SendComment::ACTION,
-            GeneratePending::ACTION,
-            GeneratePullDraft::ACTION,
-        ],
     )
 }
 #[cfg(test)]
@@ -586,7 +638,7 @@ pub fn test_agent_work(
     admission: crate::comments::application::Admission,
 ) -> crate::comments::application::AgentWork {
     crate::comments::application::AgentWork::new(
-        agent_settings(root.into()),
+        Arc::new(crate::testing::FakeProviders::default()),
         admission,
         root.into(),
         root.into(),
@@ -613,12 +665,14 @@ impl ConfigUseCases {
         agents: crate::config::application::AgentSettings,
         publisher: Arc<dyn crate::lenses::domain::ConfigPublished>,
     ) -> Self {
-        use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentAction};
-        let get_agents = GetAgentSettings::new(agents);
+        use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentDomain};
+        let get_agents = GetAgentSettings::new(agents.clone());
         let edits = crate::lenses::application::CatalogEdits::new(lenses.clone(), publisher);
         Self {
-            set_action: SetAgentAction(get_agents.clone()),
-            refresh_provider: RefreshProvider(get_agents.clone()),
+            set_executable: crate::config::application::SetProviderExecutable::new(agents.clone()),
+            set_domain: SetAgentDomain::new(agents.clone()),
+            refresh_provider: RefreshProvider::new(agents.clone()),
+            provider_logins: crate::config::application::GetProviderLogins::new(agents),
             get_agents,
             list_lenses: ListLenses::new(lenses.clone()),
             add_lens: AddLens::new(edits.clone()),
@@ -665,26 +719,15 @@ impl ServerUseCaseFactory for WorkspaceUseCases {
         static ADMISSION: std::sync::OnceLock<crate::comments::application::Admission> =
             std::sync::OnceLock::new();
         let agents = crate::comments::application::AgentWork::new(
-            agent_settings(crate::shared::paths::config_dir()?),
+            Arc::new(agent_settings(crate::shared::paths::config_dir()?)),
             ADMISSION.get_or_init(Default::default).clone(),
             self.root.clone(),
             review,
             agent.map(|a| {
-                let key = match &a {
-                    AgentAddress::Codex { thread } => format!("codex:{thread}"),
-                    AgentAddress::ClaudeCode {
-                        socket, session, ..
-                    } => format!(
-                        "claude:{}",
-                        session
-                            .clone()
-                            .unwrap_or_else(|| socket.display().to_string())
-                    ),
-                };
+                let key = a.session_key();
                 (key, channel(a, &self.root))
             }),
         );
-        agents.observe_draft(ports.drafts.clone())?;
         Ok(server_use_cases(
             &ports,
             Serving {

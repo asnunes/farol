@@ -1,11 +1,11 @@
-use crate::agent::domain::{Model, ModelOptions, Provider, ProviderRuntime};
+use crate::agent::domain::{Login, Model, ModelOptions, Provider, ProviderRuntime, ProviderTurn};
 use crate::error::{Error, Result};
 use serde_json::{Value, json};
 use std::{
     io::{Read, Seek, Write},
     path::Path,
     process::{Command, Stdio},
-    time::{Duration, Instant},
+    time::Duration,
 };
 
 pub struct ClaudeCli;
@@ -13,6 +13,18 @@ pub struct ClaudeCli;
 impl ProviderRuntime for ClaudeCli {
     fn cli_available(&self, provider: &Provider) -> bool {
         provider.cli_executable().is_some()
+    }
+
+    fn login(&self, provider: &Provider) -> Login {
+        let login = provider
+            .login_output(&["auth", "status", "--json"])
+            .and_then(|output| serde_json::from_slice::<Value>(&output.stdout).ok())
+            .and_then(|value| value["loggedIn"].as_bool());
+        match login {
+            Some(true) => Login::SignedIn,
+            Some(false) => Login::SignedOut,
+            None => Login::Unknown,
+        }
     }
 
     fn discover_models(&self, provider: &Provider) -> Result<Vec<Model>> {
@@ -40,7 +52,9 @@ impl ProviderRuntime for ClaudeCli {
         )?;
         Ok(Self::models_from_output(&raw))
     }
+}
 
+impl ProviderTurn for ClaudeCli {
     fn run(
         &self,
         provider: &Provider,
@@ -50,10 +64,10 @@ impl ProviderRuntime for ClaudeCli {
     ) -> Result<String> {
         let mut cmd = provider.cli_command(root)?;
         cmd.args(["-p", "--no-session-persistence", "--output-format", "json"]);
-        if let Some(model) = &options.model {
+        if let Some(model) = options.model() {
             cmd.args(["--model", model]);
         }
-        if let Some(effort) = &options.effort {
+        if let Some(effort) = options.effort() {
             cmd.args(["--effort", effort]);
         }
         let raw = Self::output(&mut cmd, prompt, None)?;
@@ -143,20 +157,9 @@ impl ClaudeCli {
             .stderr(Stdio::null())
             .spawn()?;
         let status = if let Some(limit) = timeout {
-            let start = Instant::now();
-            loop {
-                if let Some(done) = child.try_wait()? {
-                    break done;
-                }
-                if start.elapsed() >= limit {
-                    let _ = child.kill();
-                    let _ = child.wait();
-                    return Err(Error::msg(
-                        "Model discovery timed out. Check the CLI and refresh.",
-                    ));
-                }
-                std::thread::sleep(Duration::from_millis(25));
-            }
+            super::provider_command::wait_for(&mut child, limit)?.ok_or_else(|| {
+                Error::msg("Model discovery timed out. Check the CLI and refresh.")
+            })?
         } else {
             child.wait()?
         };

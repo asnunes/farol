@@ -9,7 +9,7 @@ import { Replies } from "./Replies";
 import { ReplyBox } from "./ReplyBox";
 import { Stage } from "./Stage";
 import { Status } from "./Status";
-import { Unsent } from "./Unsent";
+import { Send } from "./Send";
 import type { DrawnThreadActions } from "@/hooks/useComments";
 import type { CommentView, RemotePendingView } from "@/api";
 
@@ -29,7 +29,11 @@ export function Conversation({
   under,
 }: ConversationProps) {
   const [replying, setReplying] = useState(false);
-  const hasRecipients = useHasRecipients();
+  const hasRecipients = useHasRecipients("review-comment");
+
+  const canSend =
+    Boolean(comment.answerNotice) || comment.replies.at(-1)?.from !== "agent";
+
   const peer = actions.pendingOffered;
 
   return (
@@ -56,9 +60,6 @@ export function Conversation({
       {comment.waiting && comment.waiting.stage !== "queued" && (
         <Status waiting={comment.waiting} />
       )}
-      {actions.agent && !sending && unsent(comment) && (
-        <Unsent agent={actions.agent} reply={comment.replies.length > 0} />
-      )}
       {comment.pending !== null && (
         <Pending
           id={comment.pending.id}
@@ -78,20 +79,23 @@ export function Conversation({
           }}
           onCancel={() => setReplying(false)}
         />
-      ) : comment.waiting || sending ? null : (
+      ) : comment.waiting ? null : (
         <div className="foot flex flex-wrap items-center gap-1">
-          <Button
-            variant="outline"
-            size="xs"
-            className="opener h-6 px-2 font-sans"
-            onClick={() => setReplying(true)}
-          >
-            <MessageSquareReply className="size-3.5" aria-hidden="true" />
-            Reply
-          </Button>
+          {!sending && (
+            <Button
+              variant="outline"
+              size="xs"
+              className="opener h-6 px-2 font-sans"
+              onClick={() => setReplying(true)}
+            >
+              <MessageSquareReply className="size-3.5" aria-hidden="true" />
+              Reply
+            </Button>
+          )}
           {/* Once there is a pending comment, a new one is Regenerate, on the
               comment itself. */}
-          {peer &&
+          {!sending &&
+            peer &&
             (actions.pendingAgent || hasRecipients) &&
             comment.pending === null && (
               <Generate
@@ -103,26 +107,19 @@ export function Conversation({
                 }
               />
             )}
+          {canSend && (
+            <Send
+              comment={comment}
+              agent={actions.agent}
+              actions={actions}
+              pending={sending}
+            />
+          )}
         </div>
       )}
       {peer && <Stage thread={comment} remote={remote} />}
     </div>
   );
-}
-
-/** The reviewer had the last word and it never left: a thread saved with
- * plain Comment, or a reply written but not sent. Said on the thread, because
- * otherwise it looks exactly like one the agent is about to answer.
- *
- * A thread whose only purpose was the pull request — written straight as a
- * pending comment — was never meant for the agent, so it is not unsent. */
-function unsent(comment: CommentView): boolean {
-  if (comment.waiting || comment.answerNotice) return false;
-  const last = comment.replies[comment.replies.length - 1];
-
-  if (last === undefined) return comment.pending === null;
-
-  return last.from === "reviewer";
 }
 
 type ConversationProps = {

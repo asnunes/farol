@@ -20,16 +20,8 @@ pub(super) async fn comments(Extension(cases): Extension<ThreadCases>) -> impl I
 }
 
 pub(super) fn snapshot(cases: &ThreadCases) -> crate::error::Result<axum::response::Response> {
-    let found = cases.list_threads.execute()?;
-    let choices = cases.send_comment.choices();
-    let mut view = view::CommentsView::of(
-        &found,
-        choices
-            .get(crate::comments::application::SendComment::ACTION.id)
-            .and_then(Option::as_deref),
-    );
-    view.action_agents = choices;
-    view.recipients = cases.send_comment.recipients();
+    let snapshot = cases.get_threads.execute()?;
+    let view = view::CommentsView::of(&snapshot.found, snapshot.recipients);
     Ok(Json(view).into_response())
 }
 

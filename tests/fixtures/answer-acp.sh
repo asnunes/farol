@@ -20,6 +20,9 @@ fi
 update '{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Replayed answer"}}'
 echo '{"jsonrpc":"2.0","id":2,"result":{}}'
 read_request session/prompt
+if [ "$FAROL_TEST_ACP" = working ]; then
+    while [ ! -f finish-turn ]; do sleep 0.05; done
+fi
 case "$request" in *'farol thread reply'*|*'farol thread ack'*|*'farol github draft'*|*'farol pending write'*) exit 1;; esac
 if [ "$FAROL_TEST_ACP" = lost ]; then exit; fi
 if [ "$version" = 2 ]; then

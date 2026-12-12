@@ -81,14 +81,10 @@ pub(super) fn router(
             get(config::get_config).put(config::set_config),
         )
         .route("/api/config/instructions", put(config::save_instructions))
+        .route("/api/config/agents/logins", get(config::provider_logins))
         .route(
-            "/api/config/agents/actions",
-            put(config::save_agent_actions),
-        )
-        .route("/api/config/agents", get(config::agent_settings))
-        .route(
-            "/api/config/agents/actions/{id}",
-            put(config::save_agent_action),
+            "/api/config/agents",
+            get(config::agent_settings).put(config::save_agents),
         )
         .route(
             "/api/config/agents/providers/{id}/refresh",
@@ -115,6 +111,7 @@ pub(super) fn router(
         .route("/health", get(move || async move { axum::Json(identity) }))
         .route("/api/sessions", get(catalog::list).post(catalog::open))
         .route("/api/sessions/watch", get(catalog::events))
+        .route("/api/sessions/{sid}/agent", put(catalog::connect))
         .route("/api/sessions/{sid}", delete(catalog::close))
         .route("/api/sessions/{sid}/{*tail}", any(catalog::dispatch))
         .route("/r/{repo}/w/{key}", get(catalog::redirect))

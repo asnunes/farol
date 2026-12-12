@@ -18,4 +18,4 @@ since: string,
  * Where a queued thread stands in the queue, from 1; set where the whole
  * list is known.
  */
-position: number | null, };
+position: number | null, independent: boolean, };

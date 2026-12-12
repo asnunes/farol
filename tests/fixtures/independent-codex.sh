@@ -1,5 +1,9 @@
 #!/bin/sh
 set -eu
+if [ "$*" = "login status" ]; then
+    echo "Logged in using ChatGPT" >&2
+    exit
+fi
 test "$1" = app-server
 read_request() {
     IFS= read -r frame

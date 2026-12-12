@@ -8,6 +8,10 @@ use crate::diff::domain::Side;
 
 #[derive(Debug, thiserror::Error)]
 pub enum CommentError {
+    #[error(
+        "The agent did not return a draft with a title and body. Generate it again or edit the fields."
+    )]
+    InvalidDraft,
     #[error("a comment with no text says nothing")]
     Empty,
 

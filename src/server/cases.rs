@@ -8,7 +8,7 @@
 use crate::agent::domain::AgentAddress;
 use crate::comments::application::{
     AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread, EditPending, GeneratePending,
-    GeneratePullDraft, ListThreads, OpenPullRequest, PublishReview, PushBranch, RemovePending,
+    GeneratePullDraft, GetThreads, OpenPullRequest, PublishReview, PushBranch, RemovePending,
     ReplyToThread, ReviewReadiness, SendComment, ShowPullDraft, SyncReadMarks, WritePending,
 };
 use crate::diff::domain::ScopeRequest;
@@ -45,7 +45,7 @@ pub struct ReadingCases {
 #[derive(Clone)]
 pub struct ThreadCases {
     pub add_thread: AddThread,
-    pub list_threads: ListThreads,
+    pub get_threads: GetThreads,
     pub reply_to_thread: ReplyToThread,
     pub close_thread: CloseThread,
     pub send_comment: SendComment,
@@ -82,8 +82,10 @@ pub struct ConfigUseCases {
     pub select_highlight: crate::lenses::application::SelectHighlight,
     pub edit_catalog: crate::lenses::application::EditCatalog,
     pub render_skill: crate::skill::application::RenderSkill,
+    pub provider_logins: crate::config::application::GetProviderLogins,
     pub get_agents: crate::config::application::GetAgentSettings,
-    pub set_action: crate::config::application::SetAgentAction,
+    pub set_domain: crate::config::application::SetAgentDomain,
+    pub set_executable: crate::config::application::SetProviderExecutable,
     pub refresh_provider: crate::config::application::RefreshProvider,
     pub get: crate::config::application::GetConfig,
     pub set_setting: crate::config::application::SetSetting,

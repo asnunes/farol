@@ -204,6 +204,17 @@ impl SettingKind {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
+    #[error("Executable unavailable. Enter an executable path or leave it blank for the default.")]
+    InvalidExecutable,
+    #[error("Unknown agent provider {0}. Check Agents settings.")]
+    UnknownProvider(String),
+    #[error("{0} is unavailable. Check its executable in Agents settings.")]
+    ProviderUnavailable(String),
+    #[error("Model {0} is no longer listed. Refresh the catalog or enter a manual model ID.")]
+    ModelNotListed(String),
+    #[error("Effort {effort} is not available for {model}.")]
+    UnsupportedEffort { effort: String, model: String },
+
     #[error("unknown setting '{0}'. Run farol config list for available keys.")]
     UnknownSetting(String),
 

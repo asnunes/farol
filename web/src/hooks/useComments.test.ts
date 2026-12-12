@@ -43,6 +43,38 @@ describe("a file's comments", () => {
     expect(on("src/quiet.rs")).toBe(on("src/other.rs"));
   });
 
+  it("falls back to the first signed-in provider when the preferred one is unavailable", async () => {
+    vi.spyOn(api, "providerLogins").mockResolvedValue({
+      work: { login: "signed-out", selectable: false },
+      unverified: { login: "unknown", selectable: false },
+      personal: { login: "signed-in", selectable: true },
+    });
+    vi.spyOn(api, "comments").mockResolvedValue({
+      files: {},
+      lenses: {},
+      blocks: {},
+      drifted: [],
+      unreadable: [],
+      agent: "work",
+      recipients: ["work", "personal", "unverified"].map((provider) => ({
+        recipient: { kind: "independent", provider },
+        label: provider,
+        harness: "Codex",
+        model: null,
+        effort: null,
+        domain: "ask" as const,
+      })),
+    });
+    const { result } = renderHook(() => useComments(vi.fn()));
+
+    await waitFor(() =>
+      expect(result.current.recipients.map((o) => o.label)).toEqual([
+        "personal",
+      ]),
+    );
+    expect(result.current.agent).toBe("personal");
+  });
+
   it("shows the saved thread even when sending it to the agent fails", async () => {
     const saved = comment("1");
 
@@ -53,7 +85,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -96,7 +127,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -148,7 +178,6 @@ describe("a file's comments", () => {
       unreadable: [],
       agent: null,
       recipients: [],
-      actionAgents: {},
     });
 
     vi.spyOn(api, "replyComment").mockResolvedValue(reply);
@@ -176,7 +205,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -230,7 +258,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -279,7 +306,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: "Codex",
     };
 
@@ -317,7 +343,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -375,7 +400,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: "Codex",
     });
     let saved!: (value: CommentView) => void;
@@ -400,7 +424,6 @@ describe("a file's comments", () => {
               drifted: [],
               unreadable: [],
               recipients: [],
-              actionAgents: {},
               agent: "Codex",
             });
         }),
@@ -434,7 +457,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -485,7 +507,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     };
 
@@ -536,7 +557,6 @@ describe("a file's comments", () => {
       drifted: [],
       unreadable: [],
       recipients: [],
-      actionAgents: {},
       agent: null,
     });
     const onError = vi.fn();

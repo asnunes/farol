@@ -7,6 +7,12 @@
 
 use std::sync::{Arc, Mutex};
 
+use crate::agent::domain::{
+    AgentAddress, AgentDomain, Harness, ModelOptions, Provider, ProviderDirectory, ProviderId,
+    ProviderTurn, Recipient, RecipientOption, SelectedProvider,
+};
+use crate::review_sessions::domain::{OpenRequest, ReviewHost, ReviewInfo, ReviewRegistry};
+
 use crate::diff::domain::{
     CommitHistorySource, FileChange, FileDiff, FileDiffSource, FileStatus, Hunk, Line, LineKind,
     ReviewScopeSource, Scope,
@@ -996,27 +1002,15 @@ impl crate::comments::domain::ReadMarks for FakePublisher {
 
 /// A pull request draft, remembered in memory.
 #[derive(Default)]
-pub struct InMemoryPullDrafts(
-    Mutex<Option<crate::comments::domain::PullDraft>>,
-    Mutex<Option<String>>,
-);
+pub struct InMemoryPullDrafts(Mutex<Option<crate::comments::domain::PullDraft>>);
 
 impl crate::comments::domain::PullDraftStore for InMemoryPullDrafts {
-    fn waiting_origin(&self) -> Result<Option<String>> {
-        Ok(self.1.lock().unwrap().clone())
-    }
-    fn set_waiting_origin(&self, key: Option<&str>) -> Result<()> {
-        *self.1.lock().unwrap() = key.map(str::to_owned);
-        Ok(())
-    }
-
     fn read(&self) -> Result<Option<crate::comments::domain::PullDraft>> {
         Ok(self.0.lock().unwrap().clone())
     }
 
     fn write(&self, draft: &crate::comments::domain::PullDraft) -> Result<()> {
         *self.0.lock().unwrap() = Some(draft.clone());
-        self.set_waiting_origin(None)?;
         Ok(())
     }
 
@@ -1473,5 +1467,102 @@ impl LensFixture {
         )
         .execute(&id, aim, input)
         .expect("the fixture answer must be valid")
+    }
+}
+
+#[derive(Default)]
+pub struct FakeProviders(pub Option<ModelOptions>);
+
+impl ProviderDirectory for FakeProviders {
+    fn choices(&self) -> Result<Vec<RecipientOption>> {
+        let Some(options) = &self.0 else {
+            return Ok(vec![]);
+        };
+        Ok(AgentDomain::ALL
+            .into_iter()
+            .map(|domain| RecipientOption {
+                domain,
+                recipient: Recipient::Independent {
+                    provider: ProviderId::parse("local").unwrap(),
+                },
+                harness: "Claude Code".into(),
+                label: "Local".into(),
+                model: options.model().map(str::to_owned),
+                effort: options.effort().map(str::to_owned),
+            })
+            .collect())
+    }
+    fn select(&self, _domain: AgentDomain, id: &ProviderId) -> Result<SelectedProvider> {
+        self.restore(
+            id,
+            self.0
+                .clone()
+                .ok_or(crate::agent::domain::AgentError::NoProvider)?,
+        )
+    }
+    fn restore(&self, id: &ProviderId, options: ModelOptions) -> Result<SelectedProvider> {
+        if id.as_str() != "local" || self.0.is_none() {
+            return Err(crate::agent::domain::AgentError::NoProvider.into());
+        }
+        Ok(SelectedProvider {
+            runtime: Arc::new(EchoOptions),
+            id: id.clone(),
+            options,
+            provider: Provider {
+                label: "Local".into(),
+                harness: Harness::ClaudeCode,
+                executable: None,
+                env: Default::default(),
+            },
+        })
+    }
+}
+
+struct EchoOptions;
+impl ProviderTurn for EchoOptions {
+    fn run(
+        &self,
+        _: &Provider,
+        options: &ModelOptions,
+        _: &std::path::Path,
+        _: &str,
+    ) -> Result<String> {
+        Ok(format!(
+            "{} {}",
+            options.model().unwrap_or_default(),
+            options.effort().unwrap_or_default()
+        ))
+    }
+}
+
+pub struct FakeReviewRegistry(pub Vec<Vec<ReviewInfo>>);
+impl ReviewRegistry for FakeReviewRegistry {
+    fn servers(&self) -> Result<Vec<Box<dyn ReviewHost>>> {
+        Ok(self
+            .0
+            .iter()
+            .map(|rows| Box::new(FakeReviewHost(rows.clone())) as Box<dyn ReviewHost>)
+            .collect())
+    }
+}
+struct FakeReviewHost(Vec<ReviewInfo>);
+impl ReviewHost for FakeReviewHost {
+    fn port(&self) -> u16 {
+        4600
+    }
+    fn reviews(&self) -> Result<Vec<ReviewInfo>> {
+        Ok(self.0.clone())
+    }
+    fn connect_agent(&self, id: &str, _: &AgentAddress) -> Result<()> {
+        if self.0.iter().any(|r| r.id == id) {
+            return Ok(());
+        }
+        Err(crate::review_sessions::domain::SessionError::Closed.into())
+    }
+    fn open_review(&self, _: &OpenRequest) -> Result<ReviewInfo> {
+        panic!("Connecting must not open a review")
+    }
+    fn close_review(&self, _: &str) -> Result<()> {
+        panic!("Connecting must not close a review")
     }
 }
