@@ -11,6 +11,20 @@ impl ServerEntry {
         Ok(serde_json::from_str(&answer(response)?)?)
     }
 
+    pub fn connect_agent(
+        &self,
+        id: &str,
+        agent: &crate::agent::domain::AgentAddress,
+    ) -> Result<()> {
+        answer(
+            client()
+                .put(format!("{}/api/sessions/{id}/agent", self.url()))
+                .header("content-type", "application/json")
+                .send(serde_json::to_vec(agent)?.as_slice()),
+        )?;
+        Ok(())
+    }
+
     pub fn reviews(&self) -> Result<Vec<ReviewInfo>> {
         Ok(serde_json::from_str(&answer(
             client().get(format!("{}/api/sessions", self.url())).call(),

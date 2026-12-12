@@ -44,10 +44,20 @@ impl Serving {
     }
 
     fn over_from(repo: Repo, extra: &[&str], env: &[(&str, &str)]) -> Self {
+        // Never deliver test prompts to a CLI installed on the host.
+        let agents = repo.path().join(".farol-config/farol/agents");
+        std::fs::create_dir_all(&agents).unwrap();
+        if !agents.join("providers.json").exists() {
+            std::fs::write(
+                agents.join("providers.json"),
+                include_str!("fixtures/unavailable-providers.json"),
+            )
+            .unwrap();
+        }
         // Each test owns its listener and gets an ephemeral port.
         let mut args = vec![
             "open".to_string(),
-            "--no-open".to_string(),
+            "--no-browser".to_string(),
             "--foreground".to_string(),
             "--initial-port".to_string(),
             "0".to_string(),
@@ -433,7 +443,7 @@ fn the_local_page_and_cli_can_still_read_and_update_the_review() {
         );
     }
     assert_eq!(s.json("/api/review")["viewedFiles"], 1);
-    let result = s.repo.ok(&["open", "--no-open", "--no-watch"]);
+    let result = s.repo.ok(&["open", "--no-browser", "--no-watch"]);
     assert!(
         result.contains(&s.url("")),
         "the CLI must reuse its existing server: {result}"
@@ -1272,10 +1282,10 @@ fn explicit_arguments_update_the_same_process_and_port() {
             "--foreground",
             "--initial-port",
             "0",
-            "--no-open",
+            "--no-browser",
         ],
-        vec!["open", "main", head.trim(), "--no-open"],
-        vec!["open", "--no-open", "--no-watch"],
+        vec!["open", "main", head.trim(), "--no-browser"],
+        vec!["open", "--no-browser", "--no-watch"],
     ] {
         let said = s.repo.ok(&args);
         assert!(said.contains(&s.url("")), "{said}");
@@ -1292,7 +1302,7 @@ fn explicit_arguments_update_the_same_process_and_port() {
         "omitted options restore CLI defaults"
     );
     let before = s.json("/api/review");
-    let error = s.repo.fails(&["open", "missing-ref", "--no-open"]);
+    let error = s.repo.fails(&["open", "missing-ref", "--no-browser"]);
     assert!(error.contains("missing-ref"), "{error}");
     assert_eq!(
         s.json("/api/review"),
@@ -1315,7 +1325,7 @@ fn changing_branches_reuses_the_worktree_and_reads_its_own_store() {
     assert_eq!(current["branch"], "feature/other");
     assert_eq!(current["blocks"][0]["context"], "the other branch");
     let pid = s.json("/health")["pid"].clone();
-    assert!(s.repo.ok(&["open", "--no-open"]).contains(&s.url("")));
+    assert!(s.repo.ok(&["open", "--no-browser"]).contains(&s.url("")));
     assert_eq!(s.json("/health")["pid"], pid);
     assert!(s.repo.ok(&["reviews"]).contains("feature/other"));
 }
@@ -1327,32 +1337,32 @@ fn a_symbolic_head_follows_changes_but_an_explicit_commit_stays_selected() {
         .as_str()
         .unwrap()
         .to_string();
-    s.repo.ok(&["open", "main", &original, "--no-open"]);
+    s.repo.ok(&["open", "main", &original, "--no-browser"]);
     s.repo
         .git(&["commit", "--allow-empty", "-qm", "advance", "--no-gpg-sign"]);
     s.repo.derive();
     assert_eq!(s.json("/api/review")["generatedAt"], original);
-    s.repo.ok(&["open", "main", "HEAD", "--no-open"]);
+    s.repo.ok(&["open", "main", "HEAD", "--no-browser"]);
     assert_ne!(s.json("/api/review")["generatedAt"], original);
 }
 
 #[test]
 fn a_direct_comparison_uses_the_updated_window() {
     let s = Serving::new();
-    s.repo.ok(&["open", "--no-open"]);
+    s.repo.ok(&["open", "--no-browser"]);
     s.repo.write("src/a.rs", "uncommitted edit\n");
     assert!(
         !s.get("/api/file?path=src/a.rs")
             .contains("uncommitted edit"),
         "only commits are reviewed: work on disk stays out of the diff"
     );
-    s.repo.ok(&["open", "HEAD", "--direct", "--no-open"]);
+    s.repo.ok(&["open", "HEAD", "--direct", "--no-browser"]);
     assert_eq!(
         s.probe("GET", "/api/file?path=src/a.rs", None).0,
         400,
         "HEAD compared with itself has no changed files"
     );
-    s.repo.ok(&["open", "main", "--no-open"]);
+    s.repo.ok(&["open", "main", "--no-browser"]);
     assert_eq!(s.probe("GET", "/api/file?path=src/a.rs", None).0, 200);
 }
 
@@ -1362,7 +1372,7 @@ fn reaching_a_worktree_through_a_symlink_reuses_its_canonical_identity() {
     let alias_dir = tempfile::tempdir().unwrap();
     let alias = alias_dir.path().join("review");
     std::os::unix::fs::symlink(s.repo.path(), &alias).unwrap();
-    let result = s.repo.farol_in(&alias, &["open", "main", "--no-open"]);
+    let result = s.repo.farol_in(&alias, &["open", "main", "--no-browser"]);
     assert!(
         result.status.success(),
         "{}",
@@ -1377,7 +1387,13 @@ fn removing_the_first_checkout_leaves_the_other_repository_readable() {
     let first = mapped();
     let second = mapped();
     let mut child = first
-        .command(&["open", "--initial-port", "0", "--foreground", "--no-open"])
+        .command(&[
+            "open",
+            "--initial-port",
+            "0",
+            "--foreground",
+            "--no-browser",
+        ])
         .env("FAROL_STATE_DIR", second.state_dir())
         .stdout(Stdio::piped())
         .spawn()
@@ -1390,7 +1406,9 @@ fn removing_the_first_checkout_leaves_the_other_repository_readable() {
         port,
         id: first_id.clone(),
     };
-    server.repo.ok(&["open", "--no-open", "--name", "second"]);
+    server
+        .repo
+        .ok(&["open", "--no-browser", "--name", "second"]);
     drop(first);
     let rows = server.json("/api/sessions");
     let first = rows
@@ -1430,7 +1448,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     assert!(derive.status.success());
     let start = s
         .repo
-        .farol_in(linked.path(), &["open", "--no-open", "--no-watch"]);
+        .farol_in(linked.path(), &["open", "--no-browser", "--no-watch"]);
     assert!(
         start.status.success(),
         "{}",
@@ -1473,7 +1491,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     let inbox = Inbox::new();
     let opened = s
         .repo
-        .command(&["open", "--no-open"])
+        .command(&["open", "--no-browser"])
         .current_dir(linked.path())
         .envs(inbox.env())
         .output()
@@ -1496,9 +1514,10 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
             .unwrap()
             .contains("Linked worktree only")
     );
-    let renamed = s
-        .repo
-        .farol_in(linked.path(), &["open", "--name", "renamed", "--no-open"]);
+    let renamed = s.repo.farol_in(
+        linked.path(),
+        &["open", "--name", "renamed", "--no-browser"],
+    );
     assert!(renamed.status.success());
     assert_eq!(s.json(&format!("{uri}/review"))["branch"], "feature/linked");
     let stable = format!(
@@ -1509,7 +1528,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     assert_eq!(s.probe("GET", &stable, None).0, 307);
     assert!(
         s.repo
-            .fails(&["open", "--name", "renamed", "--no-open"])
+            .fails(&["open", "--name", "renamed", "--no-browser"])
             .contains("already open")
     );
     drop(linked);
@@ -1585,7 +1604,13 @@ fn shared_ref_changes_reach_a_linked_worktree_and_its_next_read() {
             .success()
     );
     let mut child = repo
-        .command(&["open", "--foreground", "--no-open", "--initial-port", "0"])
+        .command(&[
+            "open",
+            "--foreground",
+            "--no-browser",
+            "--initial-port",
+            "0",
+        ])
         .current_dir(linked.path())
         .stdout(Stdio::piped())
         .spawn()
@@ -1640,7 +1665,7 @@ fn serve_will_not_start_without_a_map() {
     let repo = Repo::new();
     repo.feature();
 
-    let out = repo.farol(&["open", "--initial-port", "0", "--no-open", "--no-watch"]);
+    let out = repo.farol(&["open", "--initial-port", "0", "--no-browser", "--no-watch"]);
 
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
@@ -1675,7 +1700,7 @@ fn serve_refuses_a_port_that_is_already_taken() {
         "open",
         "--initial-port",
         &port.to_string(),
-        "--no-open",
+        "--no-browser",
         "--no-watch",
     ]);
 
@@ -1702,7 +1727,7 @@ impl Detached {
 
     /// Start one and read back the port it announced.
     fn start(repo: &Repo) -> u16 {
-        let out = repo.farol(&["open", "--no-open", "--no-watch", "--initial-port", "0"]);
+        let out = repo.farol(&["open", "--no-browser", "--no-watch", "--initial-port", "0"]);
         assert!(
             out.status.success(),
             "serve should have returned:\n{}",
@@ -2216,7 +2241,7 @@ fn the_shared_server_advances_the_review_queue_without_bypassing_the_active_sess
     }
     // With the fixture's watcher disabled, reopening supplies the comments
     // notification after both replies have reached disk.
-    s.repo.ok(&["open", "--no-open", "--no-watch"]);
+    s.repo.ok(&["open", "--no-browser", "--no-watch"]);
     assert!(
         inbox.next()[1]["message"]["content"]
             .as_str()
@@ -2275,41 +2300,16 @@ fn a_sent_comment_arrives_on_the_socket_of_the_session_that_served() {
 }
 
 #[test]
-fn generate_asks_the_session_for_a_pending_comment_and_the_thread_says_so() {
-    let inbox = Inbox::new();
-    let env = inbox.env();
-    let s = Serving::from_session(
-        &env.iter()
-            .map(|(k, v)| (*k, v.as_str()))
-            .collect::<Vec<_>>(),
-    );
-    s.probe("PUT", "/api/mode", Some(r#"{"mode":"peer"}"#));
-    let id = write_comment(&s);
-
-    let (status, body) = s.probe(
-        "POST",
-        &format!("/api/comments/{id}/generate"),
-        Some(r#"{"instruction":"shorter"}"#),
-    );
-
-    assert_eq!(status, 200, "{body}");
-    let content = inbox.next()[1]["message"]["content"]
-        .as_str()
-        .unwrap()
-        .to_string();
-    assert!(
-        content.contains(&format!("farol pending write {id}")),
-        "{content}"
-    );
-    assert!(content.contains("For this one: shorter"), "{content}");
-    assert!(
-        content.ends_with("do not change, commit or push code in this repository."),
-        "{content}"
-    );
-    assert_eq!(
-        s.comments_on("src/a.rs")[0]["waiting"]["purpose"],
-        "pending"
-    );
+fn generating_a_comment_never_sends_it_to_the_original_session() {
+    let (server, inbox) = acp_review("2");
+    let id = write_comment(&server);
+    for body in ["{}", r#"{"recipient":{"kind":"origin"}}"#] {
+        let (status, reason) =
+            server.probe("POST", &format!("/api/comments/{id}/generate"), Some(body));
+        assert_eq!(status, 400, "{reason}");
+        assert!(reason.contains("provider"), "{reason}");
+    }
+    assert!(inbox.received.try_recv().is_err());
 }
 
 #[test]
@@ -2351,10 +2351,40 @@ fn without_a_session_there_is_no_one_to_send_to() {
 }
 
 #[test]
+fn connect_only_attaches_an_agent_to_the_open_worktree() {
+    let s = Serving::new();
+    let inbox = Inbox::new();
+    assert!(s.repo.fails(&["connect"]).contains("inside"));
+    let before = s.json("/api/sessions");
+    let linked = s
+        .repo
+        .command(&["connect"])
+        .envs(inbox.env())
+        .output()
+        .unwrap();
+    assert!(
+        linked.status.success(),
+        "{}",
+        String::from_utf8_lossy(&linked.stderr)
+    );
+    assert_eq!(before, s.json("/api/sessions"));
+    assert_eq!(s.json("/api/comments")["agent"], "Claude Code");
+    let other = Repo::new();
+    let absent = other
+        .command(&["connect"])
+        .env("FAROL_STATE_DIR", s.repo.state_dir())
+        .envs(inbox.env())
+        .output()
+        .unwrap();
+    assert!(!absent.status.success());
+    assert_eq!(before, s.json("/api/sessions"));
+}
+
+#[test]
 fn a_second_serve_from_another_session_redirects_where_comments_go() {
     let s = Serving::new();
     let inbox = Inbox::new();
-    let mut again = s.repo.command(&["open", "--no-open"]);
+    let mut again = s.repo.command(&["open", "--no-browser"]);
     for (name, value) in inbox.env() {
         again.env(name, value);
     }
@@ -2374,7 +2404,7 @@ fn a_second_serve_from_another_session_redirects_where_comments_go() {
 
     // A plain terminal knows no session, which is not the same as there being
     // none: the one already known stays.
-    let plain = s.repo.ok(&["open", "--no-open"]);
+    let plain = s.repo.ok(&["open", "--no-browser"]);
     assert!(plain.contains("/r/"));
     assert_eq!(s.json("/api/comments")["agent"], "Claude Code");
 }
@@ -2402,7 +2432,7 @@ fn a_session_that_is_gone_answers_with_what_to_do() {
 
     assert_eq!(status, 400);
     assert!(body.contains("no longer listening"), "{body}");
-    assert!(body.contains("farol open"), "{body}");
+    assert!(body.contains("farol connect"), "{body}");
 }
 
 #[test]
@@ -2706,50 +2736,13 @@ fn a_refused_resume_uses_the_native_inbox_with_reply_instructions() {
 }
 
 #[test]
-fn a_captured_draft_fills_the_editable_title_and_description() {
+fn drafting_a_pull_request_requires_an_independent_provider() {
     let (server, inbox) = acp_review("draft");
-    let (status, body) = server.probe("POST", "/api/github/pull/draft", None);
-    assert_eq!(status, 202, "{body}");
-    let draft = std::fs::read(
-        server
-            .repo
-            .path()
-            .join(".git/farol/feature-x/pull-request/draft.json"),
-    )
-    .unwrap();
-    assert_eq!(
-        serde_json::from_slice::<Value>(&draft).unwrap(),
-        serde_json::json!({"title":"Proposed title","body":"Editable description"})
-    );
-    assert!(inbox.received.try_recv().is_err());
-}
-
-#[test]
-fn a_refused_draft_resume_requests_the_native_write_command() {
-    let (server, inbox) = acp_review("refused");
-    assert_eq!(server.probe("POST", "/api/github/pull/draft", None).0, 202);
-    assert!(
-        inbox.next()[1]["message"]["content"]
-            .as_str()
-            .unwrap()
-            .contains("farol github draft")
-    );
-}
-
-#[test]
-fn a_captured_pending_comment_reports_a_refused_github_write_on_the_thread() {
-    let (server, inbox) = acp_review("2");
-    let id = write_comment(&server);
-    let (status, body) = server.probe("POST", &format!("/api/comments/{id}/generate"), Some("{}"));
-    assert_eq!(status, 200, "{body}");
-    let thread = settled_answer(&server);
-    assert!(
-        thread["answerNotice"]
-            .as_str()
-            .unwrap()
-            .contains("Could not save the pending comment")
-    );
-    assert!(thread["replies"].as_array().unwrap().is_empty());
+    for body in [None, Some(r#"{"recipient":{"kind":"origin"}}"#)] {
+        let (status, reason) = server.probe("POST", "/api/github/pull/draft", body);
+        assert_eq!(status, 400, "{reason}");
+        assert!(reason.contains("provider"), "{reason}");
+    }
     assert!(inbox.received.try_recv().is_err());
 }
 
@@ -2790,7 +2783,7 @@ fn acp_review(scenario: &str) -> (Serving, Inbox) {
 }
 
 #[test]
-fn agents_settings_discover_models_and_apply_only_the_configured_action() {
+fn provider_preferences_are_scoped_to_the_domain_and_the_selected_provider() {
     let repo = mapped();
     let dir = repo.path().join(".farol-config/farol/agents");
     std::fs::create_dir_all(&dir).unwrap();
@@ -2798,7 +2791,8 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
     let program = fixtures.join("direct-provider.sh");
     let codex = fixtures.join("independent-codex.sh");
     std::fs::write(dir.join("providers.json"),serde_json::json!({
-        "claude":{"label":"Claude Code","harness":"claude-code","executable":program},
+        "claude":{"label":"Claude Code","harness":"claude-code","executable":program,"env":{"FAROL_TEST_ACCOUNT":"personal"}},
+        "offline":{"label":"Offline","harness":"claude-code","executable":program},
         "codex":{"label":"Codex","harness":"codex","executable":codex},
         "work":{"label":"Work Claude","harness":"claude-code","executable":program,"env":{"FAROL_TEST_ACCOUNT":"private-value"}}
     }).to_string()).unwrap();
@@ -2806,12 +2800,12 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
     assert_eq!(
         server.json("/api/config/agents/logins"),
         serde_json::json!({
-            "work":"signed-in","claude":"signed-out","codex":"signed-in"
+            "work":"signed-in","claude":"signed-in","offline":"signed-out","codex":"signed-in"
         }),
         "only the login state leaves the CLI, scoped to each provider environment"
     );
     let page = server.json("/api/config/agents");
-    assert_eq!(page["actions"].as_array().unwrap().len(), 3);
+    assert_eq!(page["domains"].as_array().unwrap().len(), 3);
     let provider = page["providers"]
         .as_array()
         .unwrap()
@@ -2823,15 +2817,32 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
         serde_json::json!(["low", "high"])
     );
     assert!(!page.to_string().contains("private-value"));
-    let target = |effort: &str| {
-        serde_json::json!({"kind":"independent","provider":"work","options":{"model":"fixture-model","effort":effort,"manual":false}}).to_string()
-    };
-    let action = "/api/config/agents/actions/thread.answer";
+    let update =
+        serde_json::json!([{"key":"providers:work","kind":"provider","executable":program}]);
+    let (_, body) = server.probe("PUT", "/api/config/agents", Some(&update.to_string()));
+    let saved: Value = serde_json::from_str(&body).unwrap();
+    assert_eq!(saved["errors"], serde_json::json!({}));
+    assert!(!body.contains("private-value"));
     assert_eq!(
-        server.probe("PUT", action, Some(&target("unavailable"))).0,
-        400
+        server.json("/api/config/agents/logins")["work"],
+        "signed-in",
+        "editing the executable retains the provider environment"
     );
-    assert_eq!(server.probe("PUT", action, Some(&target("high"))).0, 200);
+    let save = |key: &str, preferred: &str, providers: Value| {
+        let change = serde_json::json!([{"kind":"domain","key":key,"settings":{"preferred":preferred,"providers":providers}}]);
+        let (status, body) = server.probe("PUT", "/api/config/agents", Some(&change.to_string()));
+        assert_eq!(status, 200, "{body}");
+        serde_json::from_str::<Value>(&body).unwrap()
+    };
+    let ask = |effort: &str| {
+        save(
+            "ask",
+            "work",
+            serde_json::json!({"work":{"model":"fixture-model","effort":effort,"manual":false}}),
+        )
+    };
+    assert!(ask("unavailable")["errors"]["ask"].is_string());
+    assert_eq!(ask("high")["errors"], serde_json::json!({}));
     let view = server.json("/api/comments");
     let recipients = view["recipients"].as_array().unwrap();
     let alternative = recipients
@@ -2840,14 +2851,14 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
         .unwrap();
     assert_eq!(alternative["model"], "Fixture model");
     assert_eq!(alternative["effort"], "medium");
-    assert_eq!(alternative["defaultFor"], serde_json::json!([]));
-    let primary = recipients
+    assert_eq!(recipients[0]["recipient"]["provider"], "work");
+    assert_eq!(recipients[0]["domain"], "ask");
+    assert_eq!(recipients[0]["effort"], "high");
+    let draft_option = recipients
         .iter()
-        .find(|r| r["recipient"]["provider"] == "work")
+        .find(|r| r["domain"] == "pull-request" && r["recipient"]["provider"] == "work")
         .unwrap();
-    assert_eq!(primary["defaultFor"], serde_json::json!(["thread.answer"]));
-    assert_eq!(view["actionAgents"]["thread.answer"], "Work Claude");
-    assert!(view["actionAgents"]["pull.draft"].is_null());
+    assert_eq!(draft_option["effort"], "medium");
     let thread = write_comment(&server);
     assert_eq!(
         server
@@ -2864,6 +2875,17 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
             .0,
         200
     );
+    let offline = serde_json::json!({"recipient":{"kind":"independent","provider":"offline"}});
+    assert_eq!(
+        server
+            .probe(
+                "POST",
+                &format!("/api/comments/{thread}/send"),
+                Some(&offline.to_string())
+            )
+            .0,
+        400
+    );
     let once =
         serde_json::json!({"recipient":{"kind":"independent","provider":"claude"}}).to_string();
     let send = format!("/api/comments/{thread}/send");
@@ -2878,11 +2900,15 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
     assert_eq!(changed["replies"][1]["name"], "Claude Code");
     assert_eq!(changed["replies"][1]["body"], "One send only.");
     assert_eq!(
-        server.json("/api/comments")["actionAgents"]["thread.answer"],
+        server.json("/api/comments")["recipients"][0]["label"],
         "Work Claude"
     );
     let (status, error) = server.probe("POST", "/api/github/pull/draft", Some(&once));
-    assert_eq!(status, 202, "{error}");
+    assert_eq!(status, 200, "{error}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&error).unwrap()["title"],
+        "One draft"
+    );
     let (status, error) = server.probe(
         "POST",
         &format!("/api/comments/{thread}/generate"),
@@ -2897,19 +2923,20 @@ fn agents_settings_discover_models_and_apply_only_the_configured_action() {
             .contains("pending comment"),
         "the captured comment reached the GitHub writer"
     );
-    let draft = serde_json::json!({"kind":"independent","provider":"codex","options":{"model":"draft-model","effort":"low","manual":false}});
     assert_eq!(
-        server
-            .probe(
-                "PUT",
-                "/api/config/agents/actions/pull.draft",
-                Some(&draft.to_string())
-            )
-            .0,
-        200
+        save(
+            "pull-request",
+            "codex",
+            serde_json::json!({"codex":{"model":"draft-model","effort":"low","manual":false}})
+        )["errors"],
+        serde_json::json!({})
     );
     let (status, body) = server.probe("POST", "/api/github/pull/draft", None);
-    assert_eq!(status, 202, "{body}");
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(
+        serde_json::from_str::<Value>(&body).unwrap()["title"],
+        "Independent title"
+    );
     let saved: Value = serde_json::from_slice(
         &std::fs::read(
             server

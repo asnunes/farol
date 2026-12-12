@@ -79,6 +79,16 @@ impl LiveReview {
         self
     }
 
+    pub(super) fn connect(
+        &self,
+        agent: crate::agent::domain::AgentAddress,
+        notices: &broadcast::Sender<Notice>,
+    ) {
+        self.state.session.connect(agent);
+        let _ = self.state.changes.send("comments".into());
+        let _ = notices.send((self.id.clone(), "comments".into(), None));
+    }
+
     pub(super) fn root(&self) -> PathBuf {
         self.state.session.identity().root
     }

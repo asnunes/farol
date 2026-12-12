@@ -22,6 +22,17 @@ pub(super) async fn open(
     }
 }
 
+pub(super) async fn connect(
+    State(catalog): State<Catalog>,
+    Path(id): Path<String>,
+    Json(agent): Json<crate::agent::domain::AgentAddress>,
+) -> Response {
+    match catalog.connect(&id, agent) {
+        Ok(()) => StatusCode::NO_CONTENT.into_response(),
+        Err(e) => super::fail(e),
+    }
+}
+
 pub(super) async fn close(State(catalog): State<Catalog>, Path(id): Path<String>) -> Response {
     match catalog.close(id).await {
         Ok(()) => StatusCode::NO_CONTENT.into_response(),

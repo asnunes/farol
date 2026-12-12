@@ -23,7 +23,7 @@ pub(super) struct OpenArgs {
     name: Option<String>,
     /// Do not open a browser on macOS. Linux always prints the URL only.
     #[arg(long, conflicts_with = "open")]
-    no_open: bool,
+    no_browser: bool,
     /// Open a browser on macOS, overriding the saved preference.
     #[arg(long)]
     open: bool,
@@ -49,7 +49,7 @@ impl OpenArgs {
     pub(super) fn run(self) -> Result<()> {
         let preferences = super::wiring::config_cases()?;
         let config = preferences.get.execute()?;
-        let open_browser = config.should_open(self.open, self.no_open);
+        let open_browser = config.should_open(self.open, self.no_browser);
         let workspace = Workspace::here()?;
         let root = workspace.root().canonicalize()?;
         let registry = std::sync::Arc::new(super::wiring::registry()?);
@@ -168,13 +168,13 @@ mod tests {
             for (flags, expected) in [
                 (vec![], saved),
                 (vec!["--open"], true),
-                (vec!["--no-open"], false),
+                (vec!["--no-browser"], false),
             ] {
                 let args = args(&flags);
-                assert_eq!(config.should_open(args.open, args.no_open), expected);
+                assert_eq!(config.should_open(args.open, args.no_browser), expected);
             }
         }
-        assert!(Serve::try_parse_from(["farol", "--open", "--no-open"]).is_err());
+        assert!(Serve::try_parse_from(["farol", "--open", "--no-browser"]).is_err());
     }
 
     #[test]

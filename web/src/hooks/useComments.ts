@@ -1,3 +1,4 @@
+import { rememberChoice } from "./useRecipients";
 import { useProviderLogins } from "./useProviderLogins";
 import { useCommentMutation } from "./useCommentMutation";
 import type { Recipient } from "@/wire/Recipient";
@@ -52,12 +53,6 @@ export function useThreads(
       recipient.kind === "origin" ||
       logins.data?.[recipient.provider] === "signed-in",
   );
-
-  function destination(action: string, name: string | null) {
-    const chosen = options.find((o) => o.defaultFor.includes(action));
-
-    return chosen && !recipients.includes(chosen) ? null : name;
-  }
 
   const cache = commentCache(client, generation);
 
@@ -192,8 +187,13 @@ export function useThreads(
     composing: (about: NewAbout) =>
       creation.pendingFor(hashKey([about]))?.action ?? null,
     replying: (id: string) => replies.pendingFor(id)?.action ?? null,
-    add: async (about: NewAbout, body: string) =>
-      Boolean(await create(about, body, "comment")),
+    add: async (about: NewAbout, body: string, recipient?: Recipient) => {
+      const saved = await create(about, body, "comment");
+
+      if (saved && recipient) rememberChoice(saved.id, recipient);
+
+      return Boolean(saved);
+    },
     close: (id: string) => write(() => cache.remove(id, api.closeComment(id))),
     reply: async (
       id: string,
@@ -221,20 +221,17 @@ export function useThreads(
       const saved = await create(about, body, "send");
 
       if (!saved) return false;
+      if (to[0]) rememberChoice(saved.id, to[0]);
       onSaved();
 
       return send(saved.id, ...to);
     },
     recipients,
-    agent: destination("thread.answer", found.agent),
-    pendingAgent: destination(
-      "thread.pending",
-      found.actionAgents?.["thread.pending"] ?? null,
-    ),
-    draftAgent: destination(
-      "pull.draft",
-      found.actionAgents?.["pull.draft"] ?? null,
-    ),
+    agent: recipients.find((o) => o.domain === "ask")?.label ?? found.agent,
+    pendingAgent:
+      recipients.find((o) => o.domain === "review-comment")?.label ?? null,
+    draftAgent:
+      recipients.find((o) => o.domain === "pull-request")?.label ?? null,
     send,
     isSending: (id: string) => Boolean(delivery.pendingFor(id)),
     create,

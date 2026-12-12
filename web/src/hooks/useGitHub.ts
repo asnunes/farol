@@ -161,7 +161,7 @@ export function useGitHub(onError: (message: string) => void, generation = 0) {
     openPull: (title: string, body: string) =>
       report(open.mutateAsync({ title, body })),
     generatePullDraft: async (recipient?: Recipient) =>
-      (await report(draft.mutateAsync(recipient))) !== null,
+      report(draft.mutateAsync(recipient)),
     push: async () => (await report(push.mutateAsync())) !== null,
     syncRead: () => report(sync.mutateAsync()),
     submit: (verdict: Verdict, summary: string) =>

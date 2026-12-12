@@ -1,5 +1,5 @@
 import type { CommentAction } from "@/hooks/useComments";
-import { RecipientMark } from "@/review/RecipientMark";
+import { useDestination } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useId, useRef, useState } from "react";
@@ -22,10 +22,12 @@ export function Box({
   label,
   onSave,
   onCancel,
-  agent,
+  agent: fallback,
   onSaveAndSend,
   onAddAsPending,
 }: BoxProps) {
+  const choice = useDestination("ask");
+  const agent = choice.selected?.label ?? fallback;
   const field = useId();
   const keys = useId();
   const [text, setText] = useState("");
@@ -53,11 +55,11 @@ export function Box({
 
   const keysText = keysFor(agent, onAddAsPending !== undefined);
 
-  async function save(action: CommentAction, ...to: [Recipient?]) {
+  async function save(action: CommentAction) {
     if (!text.trim() || saving) return;
-    if (action === "send") await onSaveAndSend(text, ...to);
-    else if (action === "pending") await onAddAsPending?.(text);
-    else await onSave(text);
+    if (action === "send") await onSaveAndSend(text, ...choice.to);
+    else if (action === "pending") await onAddAsPending?.(text, ...choice.to);
+    else await onSave(text, ...choice.to);
   }
 
   return (
@@ -140,28 +142,22 @@ export function Box({
         >
           Cancel
         </Button>
-        <span className="agent-split agent-split-primary ml-auto inline-flex items-center empty:hidden">
+        <span className="ml-auto inline-flex items-center gap-1.5">
+          <RecipientMenu choice={choice} disabled={saving} />
           {agent && (
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-              aria-label={active === "send" ? undefined : `Send to ${agent}`}
-              title={`Send to ${agent}`}
+              aria-label={active === "send" ? undefined : `Ask ${agent}`}
+              title={`Ask ${agent}`}
               loading={active === "send"}
               loadingLabel="Sending…"
               disabled={!text.trim() || saving}
               onClick={() => void save("send")}
             >
-              Send <RecipientMark agent={agent} />
+              Ask
             </LoadingButton>
           )}
-          <RecipientMenu
-            label="Send"
-            standalone={!agent}
-            empty={!text.trim()}
-            disabled={saving}
-            onChoose={(to) => void save("send", to)}
-          />
         </span>
       </div>
     </div>
@@ -185,11 +181,11 @@ type BoxProps = {
   /** What the box is writing about, which is also its name: the lines, or
    * the lens or block. */
   label: string;
-  onSave: (body: string) => Promise<void>;
+  onSave: (body: string, recipient?: Recipient) => Promise<void>;
   onCancel: () => void;
   /** The harness a send reaches, or null — and then there is only Comment. */
   agent: string | null;
   onSaveAndSend: (body: string, recipient?: Recipient) => Promise<void>;
   /** Offered in a peer review: the thread starts with its pending comment. */
-  onAddAsPending?: (body: string) => Promise<void>;
+  onAddAsPending?: (body: string, recipient?: Recipient) => Promise<void>;
 };

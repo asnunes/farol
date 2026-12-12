@@ -1,7 +1,7 @@
 import { RecipientMenu } from "@/review/RecipientMenu";
-import { RecipientMark } from "@/review/RecipientMark";
+import { ThreadDestination } from "@/hooks/useRecipients";
 import { useHasRecipients } from "@/hooks/useRecipients";
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Prose } from "@/review/Prose";
@@ -20,7 +20,8 @@ import type { CommentView, RemotePendingView } from "@/api";
  * request's page or left by a thread that was closed: then there is no
  * conversation to ask the agent from. */
 export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
-  const hasRecipients = useHasRecipients();
+  const hasRecipients = useHasRecipients("review-comment");
+  const choice = useContext(ThreadDestination);
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
   const by = thread?.pending?.name ?? "you";
@@ -54,7 +55,7 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
   return (
     <div className="pending overflow-hidden rounded-lg border border-rule-strong bg-surface">
       <div className="flex items-center gap-2 border-b border-rule px-2.5 py-1.5 font-sans text-xs text-ink-muted">
-        <span className="agent-split inline-flex items-center gap-1.5 rounded-full border border-rule-strong px-2 text-[0.6875rem] font-medium text-ink-soft">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-rule-strong px-2 text-[0.6875rem] font-medium text-ink-soft">
           <span
             className={
               published
@@ -143,10 +144,10 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
           {/* What the agent wrote can be written again; what the reviewer
               wrote is theirs, and the agent is asked about it instead. */}
           {thread &&
-            (hasRecipients ||
-              (thread.pending?.by === "agent"
-                ? actions.pendingAgent
-                : actions.agent)) &&
+            choice &&
+            (thread.pending?.by !== "agent" ||
+              hasRecipients ||
+              actions.pendingAgent) &&
             (thread.pending?.by === "agent" ? (
               <Generate
                 pending={actions.pendingFor(thread.id)}
@@ -157,24 +158,18 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
                 }
               />
             ) : (
-              <span className="agent-split inline-flex items-center">
+              <span className="inline-flex items-center gap-1.5">
+                <RecipientMenu choice={choice} />
                 {actions.agent && (
                   <Button
                     variant="outline"
                     size="xs"
-                    className="h-6 px-2 font-sans"
-                    aria-label={`Ask ${actions.agent} about it`}
-                    title={`Ask ${actions.agent} about it`}
-                    onClick={() => void actions.send(thread.id)}
+                    aria-label={`Ask ${choice.selected?.label ?? actions.agent} about it`}
+                    onClick={() => void actions.send(thread.id, ...choice.to)}
                   >
-                    Ask <RecipientMark agent={actions.agent} />
+                    Ask
                   </Button>
                 )}
-                <RecipientMenu
-                  label="Ask"
-                  standalone={!actions.agent}
-                  onChoose={(to) => void actions.send(thread.id, to)}
-                />
               </span>
             ))}
           <Button

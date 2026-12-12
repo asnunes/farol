@@ -20,7 +20,7 @@ describe("the box a comment is written in", () => {
               harness: "Codex",
               model: null,
               effort: null,
-              defaultFor: [],
+              domain: "ask",
             },
           ]}
         >
@@ -35,24 +35,77 @@ describe("the box a comment is written in", () => {
         </ReviewRecipients.Provider>
       </OpenAgentSettings.Provider>,
     );
-    expect(screen.queryByText("farol open")).toBeNull();
-    fireEvent.keyDown(
-      screen.getByRole("button", { name: "Send: choose destination" }),
-      { key: "Enter" },
-    );
+    fireEvent.keyDown(screen.getByRole("button", { name: /Choose agent/ }), {
+      key: "Enter",
+    });
     const menu = await screen.findByRole("menu");
 
-    expect(within(menu).getByText("farol open")).toBeTruthy();
+    expect(within(menu).getByText("Connect original session")).toBeTruthy();
     expect(
       within(menu)
-        .getByRole("menuitem", { name: /Codex/ })
-        .getAttribute("aria-disabled"),
+        .getByRole("menuitemradio", { name: /Codex/ })
+        .getAttribute("aria-checked"),
     ).toBe("true");
-    expect(
-      within(menu).queryByText(/Codex|signed in/i, { selector: "span,div" }),
-    ).toBeNull();
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Providers" }));
-    expect(open).toHaveBeenCalledOnce();
+    fireEvent.click(
+      within(menu).getByRole("menuitem", { name: "Configure Codex" }),
+    );
+    expect(open).toHaveBeenCalledWith("ask:codex");
+  });
+
+  it("offers both connection paths when the review has no agents", async () => {
+    const open = vi.fn();
+
+    const send = vi.fn();
+
+    const editor = (linked: boolean) => (
+      <OpenAgentSettings.Provider value={open}>
+        <ReviewRecipients.Provider
+          value={
+            linked
+              ? [
+                  {
+                    domain: "ask",
+                    recipient: { kind: "origin" },
+                    harness: "Codex",
+                    label: "Original session",
+                    model: null,
+                    effort: null,
+                  },
+                ]
+              : []
+          }
+        >
+          <Box
+            active={null}
+            label={threadOn(span)}
+            onSave={vi.fn()}
+            onCancel={vi.fn()}
+            agent={null}
+            onSaveAndSend={send}
+          />
+        </ReviewRecipients.Provider>
+      </OpenAgentSettings.Provider>
+    );
+
+    const { rerender } = render(editor(false));
+
+    fireEvent.change(screen.getByRole("textbox"), {
+      target: { value: "Keep my question" },
+    });
+    fireEvent.keyDown(screen.getByRole("button", { name: "Connect agent" }), {
+      key: "Enter",
+    });
+    expect(await screen.findByText("Configure providers")).toBeTruthy();
+    fireEvent.click(screen.getByText("Connect original session"));
+    expect(await screen.findByText("Waiting for connection…")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy prompt" })).toBeTruthy();
+    rerender(editor(true));
+    expect(await screen.findByText("Original")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole<HTMLTextAreaElement>("textbox").value).toBe(
+      "Keep my question",
+    );
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("offers only Comment when no agent session is connected", () => {
@@ -68,7 +121,7 @@ describe("the box a comment is written in", () => {
     );
 
     expect(
-      screen.queryByRole("button", { name: "Send to Claude Code" }),
+      screen.queryByRole("button", { name: "Ask Claude Code" }),
     ).toBeNull();
   });
 
@@ -90,9 +143,7 @@ describe("the box a comment is written in", () => {
     fireEvent.change(screen.getByRole("textbox"), {
       target: { value: "Why this order?" },
     });
-    fireEvent.click(
-      screen.getByRole("button", { name: "Send to Claude Code" }),
-    );
+    fireEvent.click(screen.getByRole("button", { name: "Ask Claude Code" }));
 
     expect(onSaveAndSend).toHaveBeenCalledWith("Why this order?");
     expect(onSave).not.toHaveBeenCalled();
@@ -109,7 +160,7 @@ describe("the box a comment is written in", () => {
 
     const { rerender } = render(<Box {...props} active={null} />);
     const field = screen.getByRole<HTMLTextAreaElement>("textbox");
-    const ask = screen.getByRole("button", { name: "Send to Codex" });
+    const ask = screen.getByRole("button", { name: "Ask Codex" });
 
     fireEvent.change(field, { target: { value: "Why?" } });
     rerender(<Box {...props} active="send" />);
@@ -128,9 +179,9 @@ describe("the box a comment is written in", () => {
 
     rerender(<Box {...props} active={null} />);
 
-    expect(
-      screen.getByRole("button", { name: "Send to Codex", busy: false }),
-    ).toBe(ask);
+    expect(screen.getByRole("button", { name: "Ask Codex", busy: false })).toBe(
+      ask,
+    );
     expect(field.disabled).toBe(false);
     expect(field.value).toBe("Why?");
   });
@@ -147,10 +198,9 @@ describe("the box a comment is written in", () => {
       />,
     );
 
-    const ask = screen.getByRole("button", { name: "Send to Claude Code" });
+    const ask = screen.getByRole("button", { name: "Ask Claude Code" });
 
-    expect(ask.querySelector("svg")).toBeTruthy();
-    expect(within(ask).getByText("Send")).toBeTruthy();
+    expect(within(ask).getByText("Ask")).toBeTruthy();
     expect(
       within(ask).queryByText(/Claude Code/, { selector: "button,span" }),
     ).toBeNull();

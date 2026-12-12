@@ -2,12 +2,12 @@
 
 use std::sync::Arc;
 
-use super::{AgentWork, Destination, GeneratePending, Lease, SendComment, Ticket};
+use super::{AgentWork, Destination, Lease, Ticket};
+use crate::agent::domain::AgentDomain;
 use crate::agent::domain::AgentError;
 use crate::comments::application::{Comments, ReviewModes, WritePending, message};
 use crate::comments::domain::{Author, Purpose};
 use crate::config::domain::ConfigRepository;
-use crate::config::domain::agents::AgentAction;
 use crate::error::Result;
 
 /// Admission is shared across HTTP requests. A queued thread keeps its purpose,
@@ -41,11 +41,8 @@ impl Dispatch {
     pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
         self.agents.recipients()
     }
-    pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
-        self.agents.choices()
-    }
-    pub fn available(&self, action: &AgentAction) -> Option<String> {
-        self.agents.resolve(action).ok().map(|d| d.name().into())
+    pub fn origin(&self) -> Option<&str> {
+        self.agents.origin()
     }
 
     pub fn submit(
@@ -55,25 +52,25 @@ impl Dispatch {
         note: Option<String>,
         recipient: Option<crate::agent::domain::Recipient>,
     ) -> Result<()> {
-        let action = match purpose {
-            Purpose::Answer => &SendComment::ACTION,
-            Purpose::Pending => &GeneratePending::ACTION,
+        let domain = match purpose {
+            Purpose::Answer => AgentDomain::Ask,
+            Purpose::Pending => AgentDomain::ReviewComment,
         };
         let thread = self.comments.get(id)?;
         if thread.conversation.waiting.is_some() {
             return Err(AgentError::Busy.into());
         }
-        let (dest, ticket) = self.admit(action, Some(id), recipient)?;
+        let (dest, ticket) = self.admit(domain, Some(id), recipient)?;
         self.schedule(id, purpose, note, dest, ticket)
     }
 
     pub(super) fn admit(
         &self,
-        action: &AgentAction,
+        domain: AgentDomain,
         thread: Option<&str>,
         recipient: Option<crate::agent::domain::Recipient>,
     ) -> Result<(Destination, Ticket)> {
-        let dest = self.agents.resolve_for_send(action, recipient)?;
+        let dest = self.agents.resolve_for_send(domain, recipient)?;
         self.advance()?;
         let ticket = self.agents.reserve(thread, &dest)?;
         Ok((dest, ticket))
@@ -144,7 +141,6 @@ impl Dispatch {
                     mode,
                     config.pending_instruction(),
                     note.unwrap_or_default(),
-                    via,
                 ),
             };
             match &context {
@@ -376,34 +372,18 @@ mod tests {
     }
 
     #[test]
-    fn a_queued_pending_comment_keeps_the_reviewers_note_until_it_goes() {
+    fn generation_cannot_use_the_ask_session_even_when_explicitly_requested() {
         let world = World::ready();
-        let first = world.thread();
-        let second = world
-            .comments
-            .add_lines("src/a.rs", Side::New, 40, 42, "And this?")
-            .unwrap();
-        world.send_comment().execute(&first.id, None).unwrap();
-
-        world
+        let thread = world.thread();
+        let error = world
             .generate_pending()
-            .execute(&second.id, "shorter", None)
-            .unwrap();
-        let waiting = world
-            .comments
-            .get(&second.id)
-            .unwrap()
-            .conversation
-            .waiting
-            .unwrap();
-        assert_eq!(
-            (waiting.stage, waiting.purpose),
-            (Stage::Queued, Purpose::Pending)
-        );
-
-        world.comments.close(&first.id).unwrap();
-        wait_for_delivery(&world);
-        let sent = &world.channel.sent()[1];
-        assert!(sent.contains("For this one: shorter"), "{sent}");
+            .execute(
+                &thread.id,
+                "",
+                Some(crate::agent::domain::Recipient::Origin {}),
+            )
+            .unwrap_err();
+        assert!(error.to_string().contains("Only Ask"));
+        assert!(world.channel.sent().is_empty());
     }
 }

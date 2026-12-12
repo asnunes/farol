@@ -1,6 +1,6 @@
 use super::AgentSettings;
-use crate::agent::domain::AgentTarget;
-use crate::config::domain::agents::Catalog;
+use crate::agent::domain::AgentDomain;
+use crate::config::domain::agents::{Catalog, DomainSettings};
 use crate::error::Result;
 use serde::Serialize;
 
@@ -27,48 +27,37 @@ impl GetAgentSettings {
                     id,
                     label: p.label.clone(),
                     harness: p.harness.name().into(),
+                    executable: p.executable.as_ref().map(|path| path.display().to_string()),
                     available,
                     catalog,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        let actions = self
-            .settings
-            .actions
-            .iter()
-            .map(|a| {
-                let target = self.settings.store.target(a)?;
-                let diagnostic = self
-                    .settings
-                    .resolve_target(&target)
-                    .err()
-                    .map(|e| e.to_string());
-                Ok(ActionView {
-                    id: a.id.into(),
-                    label: a.label.into(),
-                    target,
-                    diagnostic,
+        let domains = AgentDomain::ALL
+            .into_iter()
+            .map(|id| {
+                Ok(DomainView {
+                    id,
+                    settings: self.settings.domain(id)?,
                 })
             })
             .collect::<Result<Vec<_>>>()?;
-        Ok(AgentsView { actions, providers })
+        Ok(AgentsView { domains, providers })
     }
 }
 
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
 pub struct AgentsView {
-    pub actions: Vec<ActionView>,
+    pub domains: Vec<DomainView>,
     pub providers: Vec<ProviderView>,
 }
 
 #[derive(Serialize)]
 #[cfg_attr(test, derive(ts_rs::TS), ts(export))]
-pub struct ActionView {
-    pub id: String,
-    pub label: String,
-    pub target: AgentTarget,
-    pub diagnostic: Option<String>,
+pub struct DomainView {
+    pub id: AgentDomain,
+    pub settings: DomainSettings,
 }
 
 #[derive(Serialize)]
@@ -77,6 +66,7 @@ pub struct ProviderView {
     pub id: String,
     pub label: String,
     pub harness: String,
+    pub executable: Option<String>,
     pub available: bool,
     pub catalog: Catalog,
 }

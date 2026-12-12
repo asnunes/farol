@@ -1,3 +1,4 @@
+import { rememberChoice } from "./useRecipients";
 import { useQueryClient } from "@tanstack/react-query";
 import { queryKeys } from "@/lib/queryKeys";
 import { revalidate } from "@/lib/revalidate";
@@ -102,10 +103,12 @@ export function usePending(
       about: NewAbout,
       body: string,
       onSaved: () => void,
+      recipient?: Recipient,
     ) => {
       const saved = await create(about, body, "pending");
 
       if (!saved) return false;
+      if (recipient) rememberChoice(saved.id, recipient);
       onSaved();
 
       return writePending(saved.id, body);

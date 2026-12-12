@@ -1,4 +1,5 @@
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { agentSections } from "@/lib/agentSections";
 import { AgentsSection } from "./AgentsSection";
 import { api, type AgentDraft } from "@/api";
 import { useSettingsResource } from "@/hooks/useSettingsResource";
@@ -29,6 +30,7 @@ import type { BooleanSetting, Setting, TextSetting } from "@/api";
  * were. It outgrew the dialog it started as once the lens catalog moved in. */
 export function SettingsPage({
   section,
+  anchor,
   onSection,
   onClose,
   guard,
@@ -51,15 +53,16 @@ export function SettingsPage({
     ),
   );
 
-  const inAgents = section === "agents" || section === "agents/providers";
+  const inAgents = section === "agents";
   const agents = useSettingsResource(["agent-settings"], api.agents, inAgents);
   const client = useQueryClient();
 
   const agentDrafts = useDrafts<AgentDraft>(async (changes) => {
-    const errors = await agents.saveBatch(() => api.saveAgentActions(changes));
+    const errors = await agents.saveBatch(() => api.saveAgents(changes));
 
     if (changes.some((change) => !(change.key in errors))) {
       void client.invalidateQueries({ queryKey: queryKeys.comments.all });
+      void client.invalidateQueries({ queryKey: ["provider-logins"] });
     }
 
     return errors;
@@ -141,7 +144,7 @@ export function SettingsPage({
           {/* A column on the side, and a row of tabs where there is no room. */}
           <nav
             aria-label="Settings sections"
-            className="flex shrink-0 flex-wrap gap-1 border-b border-rule bg-surface px-2 py-2 md:w-52 md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:py-4"
+            className="flex shrink-0 flex-wrap gap-1 border-b border-rule bg-surface px-2 py-2 md:w-60 md:flex-col md:flex-nowrap md:border-r md:border-b-0 md:py-4"
           >
             {SECTIONS.map((one) => {
               const { label, icon: Icon } = SECTION_ITEMS[one];
@@ -169,24 +172,28 @@ export function SettingsPage({
                     <div
                       role="group"
                       aria-label="Agents submenu"
-                      className="order-last flex w-full gap-1 border-t border-rule pt-1 md:order-none md:ml-4 md:w-auto md:flex-col md:border-l md:border-t-0 md:py-1 md:pl-2"
+                      className="order-last flex w-full flex-wrap gap-1 md:flex-nowrap border-t border-rule pt-1 md:order-none md:ml-4 md:w-auto md:flex-col md:border-l md:border-t-0 md:py-1 md:pl-2"
                     >
-                      {(["agents", "agents/providers"] as const).map((sub) => (
-                        <Button
-                          key={sub}
-                          variant="ghost"
-                          size="sm"
-                          aria-current={section === sub ? "page" : undefined}
-                          className={cn(
-                            "justify-start text-ink-muted",
-                            section === sub &&
-                              "bg-highlight-dim text-highlight",
-                          )}
-                          onClick={() => onSection(sub)}
-                        >
-                          {sub === "agents" ? "Actions" : "Providers"}
-                        </Button>
-                      ))}
+                      {Object.entries(agentSections).map(([id, title]) => {
+                        const active =
+                          (anchor || "providers").split(":")[0] === id;
+
+                        return (
+                          <Button
+                            key={id}
+                            variant="ghost"
+                            size="sm"
+                            aria-current={active ? "location" : undefined}
+                            className={cn(
+                              "h-auto whitespace-normal text-left justify-start text-ink-muted",
+                              active && "bg-highlight-dim text-highlight",
+                            )}
+                            onClick={() => onSection("agents", id)}
+                          >
+                            {title}
+                          </Button>
+                        );
+                      })}
                     </div>
                   )}
                 </Fragment>
@@ -198,15 +205,12 @@ export function SettingsPage({
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-6 md:px-8">
               <div className="mx-auto flex max-w-3xl flex-col gap-6">
                 <h2 className="font-sans text-lg font-semibold text-ink">
-                  {inAgents
-                    ? section === "agents"
-                      ? "Actions"
-                      : "Providers"
-                    : SECTION_ITEMS[section].label}
+                  {SECTION_ITEMS[section].label}
                 </h2>
                 {inAgents && (
                   <AgentsSection
-                    page={section === "agents" ? "actions" : "providers"}
+                    anchor={anchor}
+                    navigate={(target) => onSection("agents", target)}
                     view={agents.data}
                     drafts={agentDrafts}
                     error={agents.error}
@@ -280,7 +284,8 @@ function isSwitch(setting: Setting): setting is BooleanSetting {
 
 type SettingsPageProps = {
   section: SettingsSection;
-  onSection: (section: SettingsSection) => void;
+  anchor?: string;
+  onSection: (section: SettingsSection, anchor?: string) => void;
   onClose: () => void;
   /** Set here, asked by whoever closes Settings: may it go with what is unsaved? */
   guard: React.RefObject<() => boolean>;

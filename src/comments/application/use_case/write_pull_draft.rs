@@ -3,8 +3,7 @@ use std::sync::Arc;
 use crate::comments::domain::{CommentError, PullDraft, PullDraftStore};
 use crate::error::Result;
 
-/// Keep what the pull request will say, for the page to pick up. Written by
-/// the agent after Generate, through `farol github draft`.
+/// Both the CLI and independent generation produce editable drafts.
 #[derive(Clone)]
 pub struct WritePullDraft {
     drafts: Arc<dyn PullDraftStore>,

@@ -246,22 +246,16 @@ function config(instruction: string, browser = true): Config {
   return { settings: [open, send] };
 }
 
-it("configures a newly registered action directly with the efforts its model supports", async () => {
+it("saves a preferred provider and model options for Ask without changing other domains", async () => {
   const view: import("@/wire/AgentsView").AgentsView = {
-    actions: [
-      {
-        id: "block.explain",
-        label: "Explain a block",
-        target: { kind: "origin" },
-        diagnostic: null,
-      },
-    ],
+    domains: [{ id: "ask", settings: { preferred: null, providers: {} } }],
     providers: [
       {
         id: "work",
         label: "Work Claude",
         harness: "Claude Code",
         available: true,
+        executable: null,
         catalog: {
           diagnostic: null,
           models: [
@@ -281,17 +275,13 @@ it("configures a newly registered action directly with the efforts its model sup
   vi.spyOn(api, "agents").mockResolvedValue(view);
 
   const save = vi
-    .spyOn(api, "saveAgentActions")
+    .spyOn(api, "saveAgents")
     .mockResolvedValue({ resource: view, errors: {} });
 
   show("agents");
   fireEvent.click(
-    await screen.findByRole("button", { name: /Configure Explain a block/ }),
+    await screen.findByRole("button", { name: "Prefer Work Claude for Ask" }),
   );
-  const destination = await screen.findByLabelText("Default destination");
-
-  expect(screen.queryByLabelText("Model")).toBeNull();
-  fireEvent.change(destination, { target: { value: "work" } });
   fireEvent.change(screen.getByLabelText("Model"), {
     target: { value: "model:first" },
   });
@@ -302,11 +292,13 @@ it("configures a newly registered action directly with the efforts its model sup
   await waitFor(() =>
     expect(save).toHaveBeenCalledWith([
       {
-        key: "block.explain",
-        target: {
-          kind: "independent",
-          provider: "work",
-          options: { model: "first", effort: "high", manual: false },
+        key: "ask",
+        kind: "domain",
+        settings: {
+          preferred: "work",
+          providers: {
+            work: { model: "first", effort: "high", manual: false },
+          },
         },
       },
     ]),
@@ -315,13 +307,14 @@ it("configures a newly registered action directly with the efforts its model sup
 
 it("rechecks provider login without confusing an installed CLI with a signed-in account", async () => {
   vi.spyOn(api, "agents").mockResolvedValue({
-    actions: [],
+    domains: [],
     providers: [
       {
         id: "work",
         label: "Work",
         harness: "Codex",
         available: true,
+        executable: null,
         catalog: { models: [], diagnostic: null },
       },
     ],
@@ -329,7 +322,7 @@ it("rechecks provider login without confusing an installed CLI with a signed-in 
   vi.spyOn(api, "providerLogins")
     .mockResolvedValueOnce({ work: "signed-out" })
     .mockResolvedValue({ work: "signed-in" });
-  show("agents/providers");
+  show("agents");
   expect(await screen.findByText("Sign in required")).toBeTruthy();
   expect(screen.getByText("codex login")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Check sign-in" }));

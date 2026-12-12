@@ -572,11 +572,6 @@ fn agent_settings(dir: PathBuf) -> crate::config::application::AgentSettings {
             claude: Arc::new(crate::agent::infra::ClaudeCli),
             codex: Arc::new(crate::agent::infra::CodexAppServer),
         },
-        &[
-            SendComment::ACTION,
-            GeneratePending::ACTION,
-            GeneratePullDraft::ACTION,
-        ],
     )
 }
 #[cfg(test)]
@@ -613,11 +608,12 @@ impl ConfigUseCases {
         agents: crate::config::application::AgentSettings,
         publisher: Arc<dyn crate::lenses::domain::ConfigPublished>,
     ) -> Self {
-        use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentAction};
+        use crate::config::application::{GetAgentSettings, RefreshProvider, SetAgentDomain};
         let get_agents = GetAgentSettings::new(agents.clone());
         let edits = crate::lenses::application::CatalogEdits::new(lenses.clone(), publisher);
         Self {
-            set_action: SetAgentAction(get_agents.clone()),
+            set_executable: crate::config::application::SetProviderExecutable(get_agents.clone()),
+            set_domain: SetAgentDomain(get_agents.clone()),
             refresh_provider: RefreshProvider(get_agents.clone()),
             provider_logins: crate::config::application::GetProviderLogins(agents),
             get_agents,
@@ -685,7 +681,6 @@ impl ServerUseCaseFactory for WorkspaceUseCases {
                 (key, channel(a, &self.root))
             }),
         );
-        agents.observe_draft(ports.drafts.clone())?;
         Ok(server_use_cases(
             &ports,
             Serving {

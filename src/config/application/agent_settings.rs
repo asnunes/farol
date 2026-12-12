@@ -1,5 +1,5 @@
-use crate::agent::domain::{AgentTarget, Provider, ProviderRuntime, ProviderRuntimes};
-use crate::config::domain::agents::{AgentAction, AgentPreferences, Catalog};
+use crate::agent::domain::{AgentDomain, AgentTarget, Provider, ProviderRuntime, ProviderRuntimes};
+use crate::config::domain::agents::{AgentPreferences, Catalog, DomainSettings};
 use crate::error::{Error, Result};
 use std::sync::Arc;
 
@@ -7,20 +7,11 @@ use std::sync::Arc;
 pub struct AgentSettings {
     pub(super) store: Arc<dyn AgentPreferences>,
     runtimes: ProviderRuntimes,
-    pub(super) actions: &'static [AgentAction],
 }
 
 impl AgentSettings {
-    pub fn new(
-        store: Arc<dyn AgentPreferences>,
-        runtimes: ProviderRuntimes,
-        actions: &'static [AgentAction],
-    ) -> Self {
-        Self {
-            store,
-            runtimes,
-            actions,
-        }
+    pub fn new(store: Arc<dyn AgentPreferences>, runtimes: ProviderRuntimes) -> Self {
+        Self { store, runtimes }
     }
 
     pub fn available_providers(&self) -> Result<Vec<(String, Provider, Catalog)>> {
@@ -35,9 +26,6 @@ impl AgentSettings {
             .collect()
     }
 
-    pub fn actions(&self) -> &[AgentAction] {
-        self.actions
-    }
     pub fn refresh(&self, id: &str) -> Result<()> {
         let p = self.provider(id)?;
         let catalog = match self.runtime(&p).discover_models(&p) {
@@ -59,9 +47,10 @@ impl AgentSettings {
         };
         self.store.save_catalog(id, &p, &catalog)
     }
-    pub fn target(&self, action: &AgentAction) -> Result<AgentTarget> {
-        self.store.target(action)
+    pub fn domain(&self, domain: AgentDomain) -> Result<DomainSettings> {
+        self.store.domain(domain)
     }
+
     pub fn resolve_target(&self, target: &AgentTarget) -> Result<Option<Provider>> {
         let AgentTarget::Independent {
             provider: provider_id,
@@ -91,7 +80,7 @@ impl AgentSettings {
         )))
     }
 
-    fn provider(&self, id: &str) -> Result<Provider> {
+    pub(super) fn provider(&self, id: &str) -> Result<Provider> {
         self.store.providers()?.remove(id).ok_or_else(|| {
             Error::msg(format!(
                 "Unknown agent provider {id}. Check Agents settings."

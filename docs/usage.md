@@ -113,33 +113,37 @@ closing asks for confirmation because local threads are not recoverable from Git
 
 ### Ask the agent
 
-When you open a review from a Claude Code or Codex session, choose **Ask**
-(`⌘↵`) to save your question and send it to that session. Use `⇧⌘↵` to save
-it for later. You can send a saved question with the send button beside **Copy**.
+Choose a destination, then press **Ask** (`⌘↵`). Selecting a destination
+never sends a message. **Save locally** keeps a question for later. In an
+existing conversation, **Reply** adds a local message and **Ask** sends the
+conversation to the selected agent. This browser remembers the selection
+for that conversation.
 
-The agent’s answer appears in the thread. If Farol receives no answer, the
-thread shows a notice and lets you send the question again.
+New questions use the original session first, then the preferred Ask provider,
+then the first available provider. A linked session can be idle. **Asked**
+means Farol is waiting for confirmation. **Answering** means a direct turn
+is running or the original agent has acknowledged the question.
 
-**Reply** writes back under a thread, and **Reply & send** hands the whole
-exchange to the agent again. The page marks a thread sent to an agent until the
-agent answers, and says so when a reply of yours was saved but not sent.
+When the session is missing, choose **Connect original session** and paste
+the copied prompt into the conversation you want to link. The agent runs
+`farol connect` in the review worktree. The existing server stays in the
+background and keeps the same review, comparison and mode. The selector
+switches to **Original** when the session connects. Opening the same review
+from another session replaces the link. Opening it from a plain terminal
+keeps the current link.
 
-Running `farol open` again from another session points the open review at that
-session. A `farol open` run from a plain terminal keeps the session already
-known. With the original-session destination, Send is available once a session is connected. An independent provider can answer from a plain terminal.
+### Configure agents
 
-### Choose the agent for each action
+**Settings → Agents** groups shared provider settings and three domains:
+**Ask**, **Generate PR** and **Generate review comment**. Each domain has its
+own preferred provider and its own model and effort per provider. Both
+generation domains always use an independent provider. If the preferred
+provider is unavailable, the first available one is selected.
 
-In **Settings → Agents → Actions**, click the configuration button below an
-action to edit its provider, model and effort together. Save with the settings bar.
-**Original session** uses the conversation that opened the review. An independent
-provider runs its own CLI in the review worktree, even when the review was opened
-from a plain terminal.
-
-Click the main action to send using its saved default. The attached arrow lists
-other destinations for this request. Each provider shows the model and effort it
-reported, with a default label for any unknown value. Choosing an item sends once
-and leaves Settings unchanged.
+Use the gear beside a provider in the selector to edit its settings for that
+domain. Select the provider name there to jump to its global executable,
+sign-in status and model catalog. Only signed-in providers appear in the
+selector. Save changes with the settings bar.
 
 Open **Agents → Providers** to inspect an installation and refresh its models. **Provider default** leaves the option
 to the CLI; **Enter model ID** accepts an unlisted model. Farol offers effort
@@ -168,7 +172,7 @@ directory (normally `~/.config/farol`). For example:
 ```
 
 The supported harness IDs are `claude-code` and `codex`. Executable and environment
-overrides are optional and stay on the server. Each instance has its own catalog.
+overrides are optional. Environment values stay on the server. Each instance has its own catalog.
 
 ### Self review and peer review
 
@@ -287,7 +291,7 @@ farol config set open-browser false
 farol config set send-instruction "Answer it. Leave it open."
 farol config reset send-instruction
 farol open --open
-farol open --no-open
+farol open --no-browser
 ```
 
 `farol config list` shows the settings available on this system, including their
@@ -309,7 +313,7 @@ The review's **Settings** button reads and writes the same preferences; a text
 setting is saved with its **Save** button. The send instruction is read on every
 Send, so a change counts on the next press. Changes to opening the browser
 apply to future `farol open` invocations, including when reusing a running
-server. `--open` and `--no-open` override the saved value for one invocation;
+server. `--open` and `--no-browser` override the saved value for one invocation;
 they cannot be combined. Configuration commands work outside a repository.
 
 Each invocation replaces the previous comparison options. `--initial-port` chooses a

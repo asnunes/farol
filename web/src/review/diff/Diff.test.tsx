@@ -336,7 +336,7 @@ describe("commenting on the diff", () => {
       target: { value: "Why this order?" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Send to Codex" }));
+    fireEvent.click(screen.getByRole("button", { name: "Ask Codex" }));
 
     expect(screen.queryByLabelText("Thread on line 2")).toBeNull();
   });

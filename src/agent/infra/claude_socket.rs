@@ -110,12 +110,12 @@ mod tests {
     }
 
     #[test]
-    fn a_socket_that_is_gone_says_to_serve_again() {
+    fn a_socket_that_is_gone_says_to_reconnect() {
         let dir = tempfile::tempdir().unwrap();
         let error = ClaudeSocket::new(dir.path().join("gone.sock"), "secret".into())
             .send("hello")
             .unwrap_err();
         assert!(matches!(error, AgentError::Gone { .. }));
-        assert!(error.to_string().contains("farol open"), "{error}");
+        assert!(error.to_string().contains("farol connect"), "{error}");
     }
 }

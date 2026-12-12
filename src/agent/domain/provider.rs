@@ -124,21 +124,22 @@ pub enum Recipient {
     Independent { provider: String },
 }
 
-impl Recipient {
-    pub fn for_send(self, saved: AgentTarget) -> AgentTarget {
-        match (self, saved) {
-            (Self::Origin {}, _) => AgentTarget::Origin {},
-            (
-                Self::Independent { provider },
-                AgentTarget::Independent {
-                    provider: configured,
-                    options,
-                },
-            ) if provider == configured => AgentTarget::Independent { provider, options },
-            (Self::Independent { provider }, _) => AgentTarget::Independent {
-                provider,
-                options: ModelOptions::default(),
-            },
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(test, derive(ts_rs::TS), ts(export))]
+#[serde(rename_all = "kebab-case")]
+pub enum AgentDomain {
+    Ask,
+    PullRequest,
+    ReviewComment,
+}
+
+impl AgentDomain {
+    pub const ALL: [Self; 3] = [Self::Ask, Self::PullRequest, Self::ReviewComment];
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::PullRequest => "pull-request",
+            Self::ReviewComment => "review-comment",
         }
     }
 }
@@ -150,7 +151,7 @@ pub struct RecipientOption {
     pub harness: String,
     pub model: Option<String>,
     pub effort: Option<String>,
-    pub default_for: Vec<String>,
+    pub domain: AgentDomain,
     pub recipient: Recipient,
     pub label: String,
 }

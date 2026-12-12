@@ -16,8 +16,8 @@ use crate::error::Result;
 pub struct Config(BTreeMap<String, SettingValue>);
 
 impl Config {
-    pub fn should_open(&self, open: bool, no_open: bool) -> bool {
-        if no_open {
+    pub fn should_open(&self, open: bool, no_browser: bool) -> bool {
+        if no_browser {
             return false;
         }
         open || self.flag(&OPEN_BROWSER)

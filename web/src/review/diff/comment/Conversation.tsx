@@ -1,4 +1,4 @@
-import { useHasRecipients } from "@/hooks/useRecipients";
+import { useHasRecipients, useThreadDestination } from "@/hooks/useRecipients";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 import { MessageSquareReply } from "lucide-react";
@@ -29,7 +29,8 @@ export function Conversation({
   under,
 }: ConversationProps) {
   const [replying, setReplying] = useState(false);
-  const hasRecipients = useHasRecipients();
+  const hasRecipients = useHasRecipients("review-comment");
+  const agent = useThreadDestination().selected?.label ?? actions.agent;
   const peer = actions.pendingOffered;
 
   return (
@@ -56,8 +57,8 @@ export function Conversation({
       {comment.waiting && comment.waiting.stage !== "queued" && (
         <Status waiting={comment.waiting} />
       )}
-      {actions.agent && !sending && unsent(comment) && (
-        <Unsent agent={actions.agent} reply={comment.replies.length > 0} />
+      {agent && !sending && unsent(comment) && (
+        <Unsent agent={agent} reply={comment.replies.length > 0} />
       )}
       {comment.pending !== null && (
         <Pending

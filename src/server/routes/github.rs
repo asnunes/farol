@@ -205,8 +205,8 @@ pub(super) async fn open_pull(
     }
 }
 
-/// Ask the agent to write the pull request's title and description. It writes
-/// them back through the CLI, and the page reloads the draft when it lands.
+/// Independent generation completes in this request, even when the new
+/// draft is identical to the one on disk and no file change is observed.
 pub(super) async fn generate_pull_draft(
     Extension(cases): Extension<GitHubCases>,
     body: Option<Json<super::SendBody>>,
@@ -218,7 +218,11 @@ pub(super) async fn generate_pull_draft(
     })
     .await
     {
-        Ok(()) => StatusCode::ACCEPTED.into_response(),
+        Ok(draft) => Json(view::PullDraftView {
+            title: draft.title,
+            body: draft.body,
+        })
+        .into_response(),
         Err(e) => fail(e),
     }
 }

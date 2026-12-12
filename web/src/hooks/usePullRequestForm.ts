@@ -1,5 +1,5 @@
 import type { Recipient } from "@/wire/Recipient";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import type { GitHubState } from "@/hooks/useGitHub";
 import type { OpenedPullView, PullDraftView } from "@/api";
 
@@ -16,26 +16,13 @@ export function usePullRequestForm(
 ) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
-  const [asked, setAsked] = useState(false);
   const [opened, setOpened] = useState<OpenedPullView | null>(null);
-  // The draft there was when Generate was pressed. Only a different one is
-  // the answer: the old one is still there the moment the agent is asked, and
-  // taking it would fill the form with what it already said.
-  const before = useRef<string | null>(null);
-
-  useEffect(() => {
-    if (!draft || !asked || said(draft) === before.current) return;
-    setTitle(draft.title);
-    setBody(draft.body);
-    setAsked(false);
-  }, [draft, asked]);
 
   return {
     title,
     body,
     setTitle,
     setBody,
-    asked,
     creating: github.creating,
     /** Start from the agent's draft when the form is still empty. */
     begin: () => {
@@ -45,8 +32,11 @@ export function usePullRequestForm(
       }
     },
     generate: async (...to: [Recipient?]) => {
-      before.current = draft ? said(draft) : null;
-      setAsked(await github.generatePullDraft(...to));
+      const generated = await github.generatePullDraft(...to);
+
+      if (!generated) return;
+      setTitle(generated.title);
+      setBody(generated.body);
     },
     /** The pull request, once it is open, for the dialog to say where. */
     opened,
@@ -57,8 +47,3 @@ export function usePullRequestForm(
 }
 
 export type PullRequestForm = ReturnType<typeof usePullRequestForm>;
-
-/** A draft as text, to tell a new one from the one already there. */
-function said(draft: PullDraftView): string {
-  return `${draft.title}\n${draft.body}`;
-}

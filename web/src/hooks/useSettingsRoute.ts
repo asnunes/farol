@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
  * reopens the same section, and a section can be sent as a link. Three
  * sections and one screen do not earn a router: the history API is enough. */
 export function useSettingsRoute(confirmLeave: () => boolean) {
+  const [anchor, setAnchor] = useState(() => location.hash.slice(1));
+
   const [section, setSection] = useState<SettingsSection | null>(() =>
     sectionOf(location.pathname),
   );
@@ -20,6 +22,7 @@ export function useSettingsRoute(confirmLeave: () => boolean) {
 
         return;
       }
+      setAnchor(location.hash.slice(1));
       setSection(next);
     };
 
@@ -29,17 +32,23 @@ export function useSettingsRoute(confirmLeave: () => boolean) {
   }, [section, confirmLeave]);
 
   const open = useCallback(
-    (next: SettingsSection) => {
+    (next: SettingsSection, target = "") => {
       // Not guarded: each section keeps its drafts while Settings is open.
-      if (next === section) return;
+      if (next === section && target === anchor) {
+        document.getElementById(target)?.scrollIntoView({ block: "start" });
+
+        return;
+      }
+      const path = pathOf(next) + (target ? "#" + target : "");
+
+      setAnchor(target);
       // From the review, a step Back can undo; between sections, a swap, so
       // Back from any section returns to the review in one press.
-      if (section === null)
-        history.pushState({ settings: true }, "", pathOf(next));
-      else history.replaceState(history.state, "", pathOf(next));
+      if (section === null) history.pushState({ settings: true }, "", path);
+      else history.replaceState(history.state, "", path);
       setSection(next);
     },
-    [section, confirmLeave],
+    [section, anchor, confirmLeave],
   );
 
   const close = useCallback(() => {
@@ -51,10 +60,10 @@ export function useSettingsRoute(confirmLeave: () => boolean) {
     setSection(null);
   }, [section, confirmLeave]);
 
-  return { section, open, close };
+  return { section, anchor, open, close };
 }
 
-export type SettingsSection = (typeof SECTIONS)[number] | "agents/providers";
+export type SettingsSection = (typeof SECTIONS)[number];
 
 export const SECTIONS = [
   "general",
@@ -65,16 +74,11 @@ export const SECTIONS = [
 
 function sectionOf(path: string): SettingsSection | null {
   if (path === "/settings" || path === "/settings/") return "general";
-  if (/^\/settings\/agents\/providers\/?$/.test(path))
-    return "agents/providers";
-  if (/^\/settings\/agents\/actions\/?$/.test(path)) return "agents";
   const name = path.match(/^\/settings\/([a-z]+)\/?$/)?.[1];
 
   return SECTIONS.find((s) => s === name) ?? null;
 }
 
 function pathOf(section: SettingsSection | null): string {
-  if (section === "agents") return "/settings/agents/actions";
-
   return section ? `/settings/${section}` : "/";
 }

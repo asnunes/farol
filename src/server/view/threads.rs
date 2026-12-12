@@ -42,11 +42,9 @@ pub struct CommentsView {
     /// own when the file has none.
     pub drifted: Vec<CommentView>,
     pub unreadable: Vec<UnreadableView>,
-    /// The harness a Send would reach, or null — and then there is no button.
-    /// Carried here because the only reader is the comment's own row.
+    /// The original session linked to this review.
     pub agent: Option<String>,
     pub recipients: Vec<crate::agent::domain::RecipientOption>,
-    pub action_agents: BTreeMap<String, Option<String>>,
 }
 
 impl CommentsView {
@@ -97,7 +95,6 @@ impl CommentsView {
                 })
                 .collect(),
             agent: agent.map(str::to_owned),
-            action_agents: BTreeMap::new(),
             recipients: vec![],
         }
     }

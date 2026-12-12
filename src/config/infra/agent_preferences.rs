@@ -1,5 +1,5 @@
-use crate::agent::domain::{AgentTarget, Harness, Provider};
-use crate::config::domain::agents::{AgentAction, AgentPreferences, Catalog};
+use crate::agent::domain::{AgentDomain, Harness, Provider};
+use crate::config::domain::agents::{AgentPreferences, Catalog, DomainSettings};
 use crate::error::{Error, Result};
 use serde::{Serialize, de::DeserializeOwned};
 use std::collections::BTreeMap;
@@ -52,11 +52,17 @@ impl AgentPreferences for FileAgentPreferences {
         }
         Ok(providers)
     }
-    fn target(&self, action: &AgentAction) -> Result<AgentTarget> {
-        Ok(read(&self.file("actions", action.id))?.unwrap_or_default())
+    fn domain(&self, domain: AgentDomain) -> Result<DomainSettings> {
+        Ok(read(&self.file("domains", domain.id()))?.unwrap_or_default())
     }
-    fn save(&self, action: &AgentAction, target: &AgentTarget) -> Result<()> {
-        write(&self.file("actions", action.id), target)
+    fn save(&self, domain: AgentDomain, settings: &DomainSettings) -> Result<()> {
+        write(&self.file("domains", domain.id()), settings)
+    }
+    fn set_executable(&self, id: &str, provider: Provider) -> Result<()> {
+        let path = self.dir.join("providers.json");
+        let mut custom: BTreeMap<String, Provider> = read(&path)?.unwrap_or_default();
+        custom.insert(id.into(), provider);
+        write(&path, &custom)
     }
     fn catalog(&self, id: &str, p: &Provider) -> Result<Catalog> {
         let stored: Option<(u64, Catalog)> = read(&self.file("catalogs", id))?;

@@ -53,6 +53,10 @@ impl Session {
         self.config.send_replace(config);
     }
 
+    pub fn connect(&self, agent: AgentAddress) {
+        self.config.send_modify(|config| config.agent = Some(agent));
+    }
+
     pub fn identity(&self) -> ReviewScopeInfo {
         self.identity.borrow().clone()
     }

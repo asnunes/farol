@@ -2,10 +2,9 @@ use crate::comments::application::Dispatch;
 use crate::comments::domain::Purpose;
 use crate::error::Result;
 
-/// Hand one thread to the session that implemented the branch, for an answer:
-/// now if the agent is free, or queued behind what it is on.
+/// Deliver a question to the selected agent, or queue it while the original session is busy.
 ///
-/// The browser sends an id and nothing else; the text is built from the
+/// The browser sends a thread id and its chosen destination; the text is built from the
 /// thread as stored, so the route cannot be used to put arbitrary words in
 /// front of an agent that may be running without permission prompts.
 #[derive(Clone)]
@@ -14,25 +13,15 @@ pub struct SendComment {
 }
 
 impl SendComment {
-    pub const ACTION: crate::config::domain::agents::AgentAction =
-        crate::config::domain::agents::AgentAction {
-            id: "thread.answer",
-            label: "Answer a thread",
-        };
     pub fn new(dispatch: Dispatch) -> Self {
         Self { dispatch }
     }
 
-    /// Which harness a press would reach, for the button to say so — or none,
-    /// and then there is no button.
     pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
         self.dispatch.recipients()
     }
-    pub fn choices(&self) -> std::collections::BTreeMap<String, Option<String>> {
-        self.dispatch.choices()
-    }
-    pub fn harness(&self) -> Option<String> {
-        self.dispatch.available(&Self::ACTION)
+    pub fn harness(&self) -> Option<&str> {
+        self.dispatch.origin()
     }
 
     /// The instruction is read when the thread goes, not when it is queued: a

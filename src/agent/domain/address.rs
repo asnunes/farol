@@ -2,7 +2,7 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-/// Where the session that ran `farol open` can be reached.
+/// Where the session that opened or connected to the review can be reached.
 ///
 /// Read off the environment the harness exports to its shell, never typed:
 /// the token would otherwise pass through the model, and the model could hand

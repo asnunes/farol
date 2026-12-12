@@ -2,10 +2,7 @@ use crate::comments::application::{Comments, Dispatch};
 use crate::comments::domain::Purpose;
 use crate::error::Result;
 
-/// Ask the agent to write a thread's comment for the pull request: now if it
-/// is free, or queued behind what it is on.
-///
-/// Captured replies and CLI writes both go through the pending review's write rules.
+/// Independent generation follows the same write rules as a manual pending comment.
 #[derive(Clone)]
 pub struct GeneratePending {
     comments: Comments,
@@ -13,11 +10,6 @@ pub struct GeneratePending {
 }
 
 impl GeneratePending {
-    pub const ACTION: crate::config::domain::agents::AgentAction =
-        crate::config::domain::agents::AgentAction {
-            id: "thread.pending",
-            label: "Draft a pending comment",
-        };
     pub fn new(comments: Comments, dispatch: Dispatch) -> Self {
         Self { comments, dispatch }
     }
@@ -42,54 +34,16 @@ impl GeneratePending {
 #[cfg(test)]
 mod tests {
     use crate::comments::application::testing::World;
-    use crate::comments::domain::{Author, Purpose};
 
     #[test]
-    fn the_agent_is_asked_for_a_pending_comment_and_the_thread_waits_for_one() {
+    fn an_original_session_alone_cannot_generate_a_pending_comment() {
         let world = World::ready();
         let thread = world.thread();
-
-        world
-            .generate_pending()
-            .execute(&thread.id, "", None)
-            .unwrap();
-
-        let sent = &world.channel.sent()[0];
-        assert!(
-            sent.contains(&format!("farol pending write {}", thread.id)),
-            "{sent}"
-        );
-        assert!(
-            sent.contains("kindly and briefly"),
-            "the instruction from Settings: {sent}"
-        );
-        let waiting = world.comments.get(&thread.id).unwrap().conversation.waiting;
-        assert_eq!(waiting.map(|w| w.purpose), Some(Purpose::Pending));
-    }
-
-    #[test]
-    fn a_regenerate_shows_the_agent_what_it_replaces() {
-        let world = World::ready();
-        let thread = world.thread();
-        world
-            .write_pending()
-            .execute(
-                &thread.id,
-                "Rename it.",
-                Author::Agent("Claude Code".into()),
-            )
-            .unwrap();
-
-        world
+        let err = world
             .generate_pending()
             .execute(&thread.id, "shorter", None)
-            .unwrap();
-
-        let sent = &world.channel.sent()[0];
-        assert!(
-            sent.contains("It replaces this pending comment:\n\nRename it."),
-            "{sent}"
-        );
-        assert!(sent.contains("For this one: shorter"), "{sent}");
+            .unwrap_err();
+        assert!(err.to_string().contains("signed-in provider"));
+        assert!(world.channel.sent().is_empty());
     }
 }

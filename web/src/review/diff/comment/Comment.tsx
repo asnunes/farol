@@ -1,3 +1,4 @@
+import { ThreadDestination, useDestination } from "@/hooks/useRecipients";
 import { cn } from "@/lib/utils";
 import { Conversation } from "./Conversation";
 import { Question } from "./Question";
@@ -15,6 +16,7 @@ import type { CommentView } from "@/api";
  * What is decided here is what both halves need to agree on; each half draws
  * itself. */
 export function Comment({ comment, actions }: CommentProps) {
+  const choice = useDestination("ask", comment.id);
   const remote = actions.pendingOf(comment.id);
   const sending = actions.isSending(comment.id);
 
@@ -30,34 +32,36 @@ export function Comment({ comment, actions }: CommentProps) {
   const onCode = comment.about.kind === "lines";
 
   return (
-    <div
-      data-thread={comment.id}
-      className={cn(
-        "comment commented flex scroll-mt-32 flex-col gap-2 border-b border-comment-rule bg-comment-bg py-2 transition-[box-shadow,background-color] duration-300",
-        // Under code, in from the gutter, so the question starts where the
-        // code does. Under a lens or a block's text there is no gutter to
-        // clear, and the same indent only pushed the question away from it.
-        onCode ? "pr-4 pl-8 md:pr-6 md:pl-16" : "px-3",
-      )}
-    >
-      <Question
-        comment={comment}
-        actions={actions}
-        minimized={minimized}
-        sending={sending}
-        offerUse={offerUse}
-      />
-      {!minimized && (
-        <Conversation
+    <ThreadDestination.Provider value={choice}>
+      <div
+        data-thread={comment.id}
+        className={cn(
+          "comment commented flex scroll-mt-32 flex-col gap-2 border-b border-comment-rule bg-comment-bg py-2 transition-[box-shadow,background-color] duration-300",
+          // Under code, in from the gutter, so the question starts where the
+          // code does. Under a lens or a block's text there is no gutter to
+          // clear, and the same indent only pushed the question away from it.
+          onCode ? "pr-4 pl-8 md:pr-6 md:pl-16" : "px-3",
+        )}
+      >
+        <Question
           comment={comment}
           actions={actions}
-          remote={remote}
+          minimized={minimized}
           sending={sending}
           offerUse={offerUse}
-          under={onCode}
         />
-      )}
-    </div>
+        {!minimized && (
+          <Conversation
+            comment={comment}
+            actions={actions}
+            remote={remote}
+            sending={sending}
+            offerUse={offerUse}
+            under={onCode}
+          />
+        )}
+      </div>
+    </ThreadDestination.Provider>
   );
 }
 

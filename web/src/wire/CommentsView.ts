@@ -40,7 +40,6 @@ blocks: { [key in string]: Array<CommentView> },
  */
 drifted: Array<CommentView>, unreadable: Array<UnreadableView>, 
 /**
- * The harness a Send would reach, or null — and then there is no button.
- * Carried here because the only reader is the comment's own row.
+ * The original session linked to this review.
  */
-agent: string | null, recipients: Array<RecipientOption>, actionAgents: { [key in string]: string | null }, };
+agent: string | null, recipients: Array<RecipientOption>, };

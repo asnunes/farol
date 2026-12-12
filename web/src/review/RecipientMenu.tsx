@@ -1,11 +1,9 @@
-import { useContext } from "react";
-import { ChevronDown, Link2Off, Settings2 } from "lucide-react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
+import { ChevronDown, Plus, Settings2 } from "lucide-react";
 import { RecipientItems } from "./RecipientItems";
-import {
-  OpenAgentSettings,
-  useAlternatives,
-  useOrigin,
-} from "@/hooks/useRecipients";
+import { ConnectSession } from "./ConnectSession";
+import { OpenAgentSettings, type Destination } from "@/hooks/useRecipients";
+import { HarnessMark } from "@/components/HarnessMark";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -13,82 +11,97 @@ import {
   DropdownMenuItem,
   DropdownMenuContent,
 } from "@/components/ui/dropdown-menu";
-import type { Recipient } from "@/wire/Recipient";
 
-/** A destination applies only to the current message. */
 export function RecipientMenu({
-  label,
-  onChoose,
+  choice,
   disabled,
-  standalone,
-  empty,
-  action = "thread.answer",
+  children,
 }: RecipientMenuProps) {
-  const options = useAlternatives(action);
   const open = useContext(OpenAgentSettings);
-  const origin = useOrigin();
-  const disconnected = !origin && action === "thread.answer" && open !== null;
+  const { domain, options, selected, choose } = choice;
+  const [connecting, setConnecting] = useState(false);
+  const origin = options.find((o) => o.recipient.kind === "origin");
+  const canConnect = domain === "ask" && !origin;
 
-  if (!options.length && !disconnected) return null;
+  useEffect(() => {
+    if (!connecting || !origin) return;
+    choose(origin);
+    setConnecting(false);
+  }, [connecting, origin, choose]);
+
+  if (!selected && !open && !children) return null;
+  if (!selected && !canConnect && !children)
+    return (
+      <Button size="xs" variant="outline" onClick={() => open?.("providers")}>
+        Configure providers
+      </Button>
+    );
+
+  const name =
+    selected?.recipient.kind === "origin"
+      ? "Original"
+      : (selected?.model ?? "Default");
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          size="xs"
-          variant={standalone ? "outline" : "ghost"}
-          disabled={disabled}
-          className={
-            standalone
-              ? "gap-1"
-              : "agent-menu-trigger h-6 w-6 rounded-l-none border-l px-0"
-          }
-          aria-label={`${label}: choose destination`}
-          title={
-            disconnected ? "No session linked" : `${label}: choose destination`
-          }
-        >
-          {disconnected && standalone && (
-            <Link2Off className="size-3.5" aria-hidden="true" />
-          )}
-          {standalone && label}
-          <ChevronDown className="size-3.5" aria-hidden="true" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="end"
-        sideOffset={4}
-        className="w-60 max-w-[calc(100vw-1rem)]"
-      >
-        {disconnected && (
-          <div className="border-b border-rule px-2 py-1.5 text-xs text-ink-muted">
-            <div className="flex items-center gap-2 font-medium text-ink-soft">
-              <Link2Off className="size-3.5" />
-              No session linked
-            </div>
-            Run <code>farol open</code> in your agent.
-          </div>
-        )}
-        <RecipientItems action={action} onChoose={onChoose} disabled={empty} />
-        {disconnected && (
-          <DropdownMenuItem
-            className="flex-row items-center gap-2"
-            onSelect={open}
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            className="min-w-0 gap-1.5 bg-surface"
+            disabled={disabled}
+            aria-label={
+              selected
+                ? `Choose agent · ${selected.label} · ${name}`
+                : "Connect agent"
+            }
+            title={selected?.label}
           >
-            <Settings2 className="size-3.5" />
-            Providers
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
+            {selected ? (
+              <>
+                <HarnessMark harness={selected.harness} />
+                <span className="max-w-36 truncate">{name}</span>
+              </>
+            ) : (
+              "Connect agent"
+            )}
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          className="w-60 max-w-[calc(100vw-1rem)]"
+        >
+          {canConnect && (
+            <DropdownMenuItem
+              className="flex-row items-center gap-2"
+              onSelect={() => setConnecting(true)}
+            >
+              <Plus className="size-4" />
+              Connect original session
+            </DropdownMenuItem>
+          )}
+          <RecipientItems choice={choice} />
+          {!options.some((o) => o.recipient.kind === "independent") && open && (
+            <DropdownMenuItem
+              className="flex-row items-center gap-2"
+              onSelect={() => open("providers")}
+            >
+              <Settings2 className="size-4" />
+              Configure providers
+            </DropdownMenuItem>
+          )}
+          {children}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {connecting && <ConnectSession onClose={() => setConnecting(false)} />}
+    </>
   );
 }
-
 type RecipientMenuProps = {
-  label: string;
-  action?: string;
-  onChoose: (recipient: Recipient) => void;
+  choice: Destination;
   disabled?: boolean;
-  empty?: boolean;
-  standalone?: boolean;
+  children?: ReactNode;
 };

@@ -1,34 +1,24 @@
 import type { PendingRequest } from "@/hooks/usePending";
 import type { Recipient } from "@/wire/Recipient";
-import { RecipientMark } from "@/review/RecipientMark";
+import { useDestination } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
-import { RecipientItems } from "@/review/RecipientItems";
 import { useId, useState } from "react";
-import { ChevronDown, Sparkles } from "lucide-react";
+import { Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
 
-/** Ask the agent for the thread's pending comment — or for a new one.
- *
- * One click generates with the instruction from Settings, which is what most
- * presses want. The arrow beside it has a single entry, for the press that
- * wants a word added just this once: the click already is the plain case, so
- * a menu offering it again would be a second way to do the same thing. */
+/** A one-off instruction belongs to the draft alongside its provider choice. */
 export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
+  const choice = useDestination("review-comment");
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const busy = Boolean(pending);
   const field = useId();
 
-  async function generate(instruction: string, ...to: [Recipient?]) {
-    const took = await onGenerate(instruction, ...to);
+  async function generate(instruction: string) {
+    const took = await onGenerate(instruction, ...choice.to);
 
     if (took) {
       setAsking(false);
@@ -68,7 +58,8 @@ export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
           Added to your instruction from Settings{agent && " · ⌘↵ generates"}
         </span>
         <div className="flex gap-2">
-          <span className="agent-split agent-split-primary inline-flex items-center">
+          <span className="inline-flex items-center gap-1.5">
+            <RecipientMenu choice={choice} disabled={busy} />
             {agent && (
               <LoadingButton
                 size="xs"
@@ -81,13 +72,6 @@ export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
                 {label === "Regenerate" ? "Regenerate" : "Generate"}
               </LoadingButton>
             )}
-            <RecipientMenu
-              action="thread.pending"
-              label="Generate"
-              standalone={!agent}
-              disabled={!note.trim() || busy}
-              onChoose={(to) => void generate(note, to)}
-            />
           </span>
           <Button
             size="xs"
@@ -102,15 +86,19 @@ export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
     );
   }
 
-  // One control in two halves, joined: the click is the plain case, and the
-  // arrow is the same action with a word added.
   return (
-    <div className="generate inline-flex items-center">
+    <div className="generate inline-flex items-center gap-1.5">
+      <RecipientMenu choice={choice} disabled={busy}>
+        {agent && (
+          <DropdownMenuItem onSelect={() => setAsking(true)}>
+            {label} with instructions…
+          </DropdownMenuItem>
+        )}
+      </RecipientMenu>
       {agent && (
         <LoadingButton
           variant="outline"
           size="xs"
-          className="h-6 rounded-r-none px-2 font-sans"
           loading={pending?.kind === "generate"}
           loadingLabel="Generating…"
           disabled={busy}
@@ -118,45 +106,8 @@ export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
           {label}
-          <RecipientMark agent={agent} action="thread.pending" />
         </LoadingButton>
       )}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="outline"
-            size="xs"
-            className={
-              agent ? "h-6 rounded-l-none border-l-0 px-1.5" : "h-6 px-2"
-            }
-            aria-label={
-              agent
-                ? `${label}: destination or instructions`
-                : `${label}: choose destination`
-            }
-            disabled={busy}
-          >
-            {!agent && label}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-64">
-          <RecipientItems
-            action="thread.pending"
-            onChoose={(to) => void generate("", to)}
-          />
-          <DropdownMenuItem onSelect={() => setAsking(true)}>
-            <span className="font-sans text-xs text-ink-soft">
-              {label} with instructions…
-            </span>
-            <span className="font-sans text-xs text-faint">
-              {label === "Regenerate"
-                ? "e.g. “shorter”, “suggest the env var version”"
-                : "adds a note to your instruction from Settings, just for this one"}
-            </span>
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
     </div>
   );
 }

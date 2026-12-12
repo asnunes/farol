@@ -18,6 +18,14 @@ export function reviewPath(row: ReviewInfo) {
   return `/r/${row.repo}/${row.alias}`;
 }
 
+export function connectionPrompt() {
+  if (!bound) return "";
+
+  return `Connect this agent session to my existing Farol review for ${bound.repo}/${bound.alias} (branch ${bound.branch}).
+Run \`farol connect\` from this session in the worktree at ${bound.root}. Farol needs this session's environment so Ask can send questions back to this conversation.
+Keep the existing review server running in the background. The connection remains with that server after the command exits. Do not start another server, open a browser, regenerate the map or change code. Confirm the connection or report the error.`;
+}
+
 export function worktreeKey() {
   return bound ? `${bound.repo}/w/${bound.key}` : null;
 }

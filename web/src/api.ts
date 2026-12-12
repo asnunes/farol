@@ -5,7 +5,7 @@ import type { SkillPreviewView } from "./wire/SkillPreviewView";
 import type { Recipient } from "@/wire/Recipient";
 import type { Login } from "./wire/Login";
 import type { AgentsView } from "./wire/AgentsView";
-import type { AgentTarget } from "./wire/AgentTarget";
+import type { DomainSettings } from "./wire/DomainSettings";
 import { sessionPath } from "./lib/session";
 import type { AboutView } from "./wire/AboutView";
 import type { BlockView } from "./wire/BlockView";
@@ -18,6 +18,7 @@ import type { Side } from "./wire/Side";
 import type { CommentsView } from "./wire/CommentsView";
 import type { FileDiffView } from "./wire/FileDiffView";
 import type { OpenedPullView } from "./wire/OpenedPullView";
+import type { PullDraftView } from "./wire/PullDraftView";
 import type { PullRequestView } from "./wire/PullRequestView";
 import type { SentView } from "./wire/SentView";
 import type { SyncedView } from "./wire/SyncedView";
@@ -34,8 +35,8 @@ export const api = {
   providerLogins: () =>
     fetch("/api/config/agents/logins").then(json<Record<string, Login>>),
   agents: () => fetch("/api/config/agents").then(json<AgentsView>),
-  saveAgentActions: (changes: AgentDraft[]) =>
-    batch<AgentsView>("/api/config/agents/actions", changes),
+  saveAgents: (changes: AgentDraft[]) =>
+    batch<AgentsView>("/api/config/agents", changes),
   saveInstructions: (changes: InstructionChange[]) =>
     batch<Config>("/api/config/instructions", changes),
   refreshProvider: (id: string) =>
@@ -161,9 +162,8 @@ export const api = {
       title,
       body,
     }),
-  /** The agent writes the draft back; it arrives with `PullRequestView.draft`. */
   generatePullDraft: (recipient?: Recipient) =>
-    send(
+    writeJson<PullDraftView>(
       sessionPath("/github/pull/draft"),
       "POST",
       recipient ? { recipient } : undefined,
@@ -335,7 +335,9 @@ export type LensRow = {
   enabled: boolean;
 };
 
-export type AgentDraft = { key: string; target: AgentTarget };
+export type AgentDraft =
+  | { key: string; kind: "domain"; settings: DomainSettings }
+  | { key: string; kind: "provider"; executable: string | null };
 export type InstructionChange = { key: string; value: string | null };
 export type LensDraft =
   | { key: string; kind: "edit"; id: string; title: string; prompt: string }

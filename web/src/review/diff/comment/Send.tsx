@@ -1,79 +1,28 @@
-import { useDefaultRecipient, useRecipientLabel } from "@/hooks/useRecipients";
+import { useThreadDestination } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
-import type { Recipient } from "@/wire/Recipient";
-import { useEffect, useRef, useState } from "react";
-import { RecipientMark } from "@/review/RecipientMark";
-import { Check } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
 import type { CommentView } from "@/api";
 
-/** As long as the copy's tick: the two sit side by side and should answer alike. */
-const CONFIRM_FOR = 1500;
-
-/** Hand the comment to the agent session that implemented the branch.
- *
- * The tick means the harness took it, not that the agent read it — neither
- * harness says that much. A failure goes to the page's alert, and Copy stays
- * beside this for whoever would rather paste it. */
 export function Send({ comment, agent, actions, pending }: SendProps) {
-  const destination = useDefaultRecipient();
-
-  const target =
-    destination &&
-    (destination.recipient.kind === "origin"
-      ? "Original session"
-      : "Independent");
-
-  const label = target ? `Send to ${agent} · ${target}` : `Send to ${agent}`;
-  const [sent, setSent] = useState<string | null>(null);
-  const labelFor = useRecipientLabel();
-  const clearing = useRef<number | undefined>(undefined);
-
-  useEffect(() => () => window.clearTimeout(clearing.current), []);
-
-  async function press(...to: [Recipient?]) {
-    const took = await actions.send(comment.id, ...to);
-
-    if (!took) return;
-    setSent(labelFor(to[0], agent));
-    window.clearTimeout(clearing.current);
-    clearing.current = window.setTimeout(() => setSent(null), CONFIRM_FOR);
-  }
+  const choice = useThreadDestination();
+  const name = choice.selected?.label ?? agent;
 
   return (
-    <span className="agent-split agent-split-primary inline-flex items-center empty:hidden">
-      {agent && (
+    <span className="inline-flex items-center gap-1.5 empty:hidden">
+      <RecipientMenu choice={choice} disabled={pending} />
+      {name && (
         <LoadingButton
-          variant="default"
+          className="sender bg-comment-ink text-surface hover:bg-comment-ink/90"
           size="xs"
-          className="sender max-w-full bg-comment-ink text-surface hover:bg-comment-ink/90"
-          aria-label={sent ? `Sent to ${sent}` : label}
-          title={label}
+          aria-label={pending ? undefined : `Ask ${name}`}
           loading={pending}
           loadingLabel="Sending…"
-          onClick={() => void press()}
+          onClick={() => void actions.send(comment.id, ...choice.to)}
         >
-          {sent ? (
-            <Check className="size-3.5 text-add-ink" aria-hidden="true" />
-          ) : (
-            <>
-              Send <RecipientMark agent={agent} />
-            </>
-          )}
+          Ask
         </LoadingButton>
       )}
-      {!agent && pending && (
-        <span role="status" className="text-xs text-comment-ink">
-          Sending…
-        </span>
-      )}
-      <RecipientMenu
-        label="Send"
-        disabled={pending || !!sent}
-        standalone={!agent}
-        onChoose={(to) => void press(to)}
-      />
     </span>
   );
 }

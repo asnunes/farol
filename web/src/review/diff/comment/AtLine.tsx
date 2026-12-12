@@ -48,8 +48,9 @@ export function AtLine({ at, commentary }: AtLineProps) {
         <Box
           active={actions.composing({ path, ...span })}
           label={threadOn(span)}
-          onSave={async (body) => {
-            if (await actions.add({ path, ...span }, body)) select.close();
+          onSave={async (body, ...to) => {
+            if (await actions.add({ path, ...span }, body, ...to))
+              select.close();
           }}
           agent={actions.agent}
           onSaveAndSend={async (body, ...to) => {
@@ -62,11 +63,12 @@ export function AtLine({ at, commentary }: AtLineProps) {
           }}
           onAddAsPending={
             actions.pendingOffered
-              ? async (body) => {
+              ? async (body, ...to) => {
                   await actions.addAsPending(
                     { path, ...span },
                     body,
                     select.close,
+                    ...to,
                   );
                 }
               : undefined

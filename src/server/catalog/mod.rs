@@ -48,6 +48,15 @@ impl Catalog {
         answer.await.map_err(|_| stopped())?
     }
 
+    pub fn connect(&self, id: &str, agent: crate::agent::domain::AgentAddress) -> Result<()> {
+        let sessions = self.sessions.borrow();
+        let review = sessions
+            .get(id)
+            .ok_or_else(|| Error::msg("Review closed. Run farol open first."))?;
+        review.connect(agent, &self.notices);
+        Ok(())
+    }
+
     pub async fn close(&self, id: String) -> Result<()> {
         let (reply, answer) = oneshot::channel();
         self.commands

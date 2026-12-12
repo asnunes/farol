@@ -996,27 +996,15 @@ impl crate::comments::domain::ReadMarks for FakePublisher {
 
 /// A pull request draft, remembered in memory.
 #[derive(Default)]
-pub struct InMemoryPullDrafts(
-    Mutex<Option<crate::comments::domain::PullDraft>>,
-    Mutex<Option<String>>,
-);
+pub struct InMemoryPullDrafts(Mutex<Option<crate::comments::domain::PullDraft>>);
 
 impl crate::comments::domain::PullDraftStore for InMemoryPullDrafts {
-    fn waiting_origin(&self) -> Result<Option<String>> {
-        Ok(self.1.lock().unwrap().clone())
-    }
-    fn set_waiting_origin(&self, key: Option<&str>) -> Result<()> {
-        *self.1.lock().unwrap() = key.map(str::to_owned);
-        Ok(())
-    }
-
     fn read(&self) -> Result<Option<crate::comments::domain::PullDraft>> {
         Ok(self.0.lock().unwrap().clone())
     }
 
     fn write(&self, draft: &crate::comments::domain::PullDraft) -> Result<()> {
         *self.0.lock().unwrap() = Some(draft.clone());
-        self.set_waiting_origin(None)?;
         Ok(())
     }
 

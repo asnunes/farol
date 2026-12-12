@@ -1,5 +1,5 @@
-import { useHasRecipients } from "@/hooks/useRecipients";
-import { useState } from "react";
+import { SettingsVisible, useDestination } from "@/hooks/useRecipients";
+import { useContext, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
 import {
@@ -27,7 +27,8 @@ export function CreatePullRequest({
   agent,
   github,
 }: CreatePullRequestProps) {
-  const hasRecipients = useHasRecipients();
+  const choice = useDestination("pull-request");
+  const settingsVisible = useContext(SettingsVisible);
   const [open, setOpen] = useState(false);
   const form = usePullRequestForm(pull.draft, github);
   // Pushed means the host has the branch; without it, Create pushes first.
@@ -52,7 +53,7 @@ export function CreatePullRequest({
         </Button>
       )}
       <Dialog
-        open={open}
+        open={open && !settingsVisible}
         onOpenChange={(next) => {
           setOpen(next);
           // Only now: the page learns there is a pull request, and this button
@@ -82,14 +83,12 @@ export function CreatePullRequest({
                   )}
                 </DialogDescription>
               </DialogHeader>
-              {(agent || hasRecipients) && (
-                <GenerateDraft
-                  agent={agent}
-                  requesting={github.requestingDraft}
-                  asked={form.asked}
-                  onGenerate={(...to) => void form.generate(...to)}
-                />
-              )}
+              <GenerateDraft
+                choice={choice}
+                agent={agent}
+                requesting={github.requestingDraft}
+                onGenerate={(...to) => void form.generate(...to)}
+              />
               <PullRequestFields form={form} />
               <DialogFooter>
                 <Button

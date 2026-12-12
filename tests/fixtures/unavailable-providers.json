@@ -1,0 +1,12 @@
+{
+  "claude": {
+    "label": "Claude Code",
+    "harness": "claude-code",
+    "executable": "/missing/claude"
+  },
+  "codex": {
+    "label": "Codex",
+    "harness": "codex",
+    "executable": "/missing/codex"
+  }
+}

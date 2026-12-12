@@ -4,6 +4,7 @@ use clap::{Args, Parser, Subcommand};
 
 mod block;
 mod config;
+mod connect;
 mod file;
 mod github;
 mod highlight;
@@ -142,6 +143,8 @@ enum Command {
     },
     /// Open or update the review for this worktree.
     Open(OpenArgs),
+    /// Link this agent session to the existing review in this worktree.
+    Connect,
     /// The reviews open on this machine.
     Reviews(ReviewsArgs),
     /// List the files under review, as farol sees them.
@@ -213,6 +216,7 @@ impl Command {
             // Open is the one that does not fit: it takes its refs
             // positionally and hands the use cases to a long-lived server.
             Command::Open(args) => args.run(),
+            Command::Connect => connect::run(),
 
             // And `reviews` asks about the machine rather than a repository:
             // it answers from anywhere, including outside a git repository.
