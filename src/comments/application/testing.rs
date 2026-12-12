@@ -43,13 +43,6 @@ impl World {
         // The pull request holds the files under review, as GitHub's would.
         let publisher = publisher.holding_files(source.paths());
         let dir = tempfile::tempdir().unwrap();
-        // Unit tests must never launch a provider from the developer's PATH.
-        std::fs::create_dir(dir.path().join("agents")).unwrap();
-        std::fs::write(
-            dir.path().join("agents/providers.json"),
-            include_str!("../../../tests/fixtures/unavailable-providers.json"),
-        )
-        .unwrap();
         let source = Arc::new(source);
         let comments = comments_at(
             dir.path(),

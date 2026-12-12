@@ -1,21 +1,27 @@
 use super::AgentSettings;
-use crate::agent::domain::Login;
+use crate::agent::domain::{Login, ProviderId};
 use crate::error::Result;
 use std::collections::BTreeMap;
 
 /// Keep CLI checks off the path that reloads threads on every reply.
 #[derive(Clone)]
-pub struct GetProviderLogins(pub AgentSettings);
+pub struct GetProviderLogins {
+    settings: AgentSettings,
+}
 
 impl GetProviderLogins {
-    pub fn execute(&self) -> Result<BTreeMap<String, Login>> {
+    pub fn new(settings: AgentSettings) -> Self {
+        Self { settings }
+    }
+
+    pub fn execute(&self) -> Result<BTreeMap<ProviderId, Login>> {
         Ok(self
-            .0
+            .settings
             .store
             .providers()?
             .into_iter()
             .filter_map(|(id, p)| {
-                let runtime = self.0.runtime(&p);
+                let runtime = self.settings.runtime(&p);
                 runtime.cli_available(&p).then(|| (id, runtime.login(&p)))
             })
             .collect())

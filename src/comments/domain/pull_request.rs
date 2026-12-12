@@ -33,6 +33,12 @@ pub struct PullDraft {
     pub body: String,
 }
 
+impl PullDraft {
+    pub fn from_agent(text: &str) -> Result<Self> {
+        serde_json::from_str(text).map_err(|_| super::CommentError::InvalidDraft.into())
+    }
+}
+
 /// Where the draft lives between the agent writing it and the page reading it.
 pub trait PullDraftStore: Send + Sync {
     fn read(&self) -> Result<Option<PullDraft>>;

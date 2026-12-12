@@ -3,9 +3,9 @@ import type { AuthoringSaved } from "./wire/AuthoringSaved";
 import type { CatalogDraft } from "./wire/CatalogDraft";
 import type { SkillPreviewView } from "./wire/SkillPreviewView";
 import type { Recipient } from "@/wire/Recipient";
-import type { Login } from "./wire/Login";
+import type { ProviderLoginView } from "./wire/ProviderLoginView";
 import type { AgentsView } from "./wire/AgentsView";
-import type { DomainSettings } from "./wire/DomainSettings";
+import type { AgentChange } from "./wire/AgentChange";
 import { sessionPath } from "./lib/session";
 import type { AboutView } from "./wire/AboutView";
 import type { BlockView } from "./wire/BlockView";
@@ -33,7 +33,9 @@ export const api = {
   previewSkill: (drafts: CatalogDraft[]) =>
     writeJson<SkillPreviewView>("/api/authoring/skill", "POST", drafts),
   providerLogins: () =>
-    fetch("/api/config/agents/logins").then(json<Record<string, Login>>),
+    fetch("/api/config/agents/logins").then(
+      json<Record<string, ProviderLoginView>>,
+    ),
   agents: () => fetch("/api/config/agents").then(json<AgentsView>),
   saveAgents: (changes: AgentDraft[]) =>
     batch<AgentsView>("/api/config/agents", changes),
@@ -335,9 +337,7 @@ export type LensRow = {
   enabled: boolean;
 };
 
-export type AgentDraft =
-  | { key: string; kind: "domain"; settings: DomainSettings }
-  | { key: string; kind: "provider"; executable: string | null };
+export type AgentDraft = AgentChange & { key: string };
 export type InstructionChange = { key: string; value: string | null };
 export type LensDraft =
   | { key: string; kind: "edit"; id: string; title: string; prompt: string }

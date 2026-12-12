@@ -1,4 +1,4 @@
-use crate::agent::domain::{Login, Model, ModelOptions, Provider, ProviderRuntime};
+use crate::agent::domain::{Login, Model, ModelOptions, Provider, ProviderRuntime, ProviderTurn};
 use crate::error::{Error, Result};
 use serde_json::{Value, json};
 use std::{
@@ -52,7 +52,9 @@ impl ProviderRuntime for ClaudeCli {
         )?;
         Ok(Self::models_from_output(&raw))
     }
+}
 
+impl ProviderTurn for ClaudeCli {
     fn run(
         &self,
         provider: &Provider,
@@ -62,10 +64,10 @@ impl ProviderRuntime for ClaudeCli {
     ) -> Result<String> {
         let mut cmd = provider.cli_command(root)?;
         cmd.args(["-p", "--no-session-persistence", "--output-format", "json"]);
-        if let Some(model) = &options.model {
+        if let Some(model) = options.model() {
             cmd.args(["--model", model]);
         }
-        if let Some(effort) = &options.effort {
+        if let Some(effort) = options.effort() {
             cmd.args(["--effort", effort]);
         }
         let raw = Self::output(&mut cmd, prompt, None)?;

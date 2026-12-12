@@ -8,7 +8,7 @@
 use crate::agent::domain::AgentAddress;
 use crate::comments::application::{
     AddThread, AdvanceQueue, CheckReadMarks, ChooseMode, CloseThread, EditPending, GeneratePending,
-    GeneratePullDraft, ListThreads, OpenPullRequest, PublishReview, PushBranch, RemovePending,
+    GeneratePullDraft, GetThreads, OpenPullRequest, PublishReview, PushBranch, RemovePending,
     ReplyToThread, ReviewReadiness, SendComment, ShowPullDraft, SyncReadMarks, WritePending,
 };
 use crate::diff::domain::ScopeRequest;
@@ -45,7 +45,7 @@ pub struct ReadingCases {
 #[derive(Clone)]
 pub struct ThreadCases {
     pub add_thread: AddThread,
-    pub list_threads: ListThreads,
+    pub get_threads: GetThreads,
     pub reply_to_thread: ReplyToThread,
     pub close_thread: CloseThread,
     pub send_comment: SendComment,

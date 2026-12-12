@@ -1,8 +1,9 @@
 use std::sync::Arc;
 
 use super::super::Dispatch;
+use crate::agent::domain::{AgentDomain, AgentError, Recipient};
 use crate::comments::application::{ReviewModes, WritePullDraft, message};
-use crate::comments::domain::{PullDraft, PullDraftStore};
+use crate::comments::domain::PullDraft;
 use crate::config::domain::ConfigRepository;
 use crate::diff::application::ReviewScope;
 use crate::error::Result;
@@ -14,7 +15,7 @@ pub struct GeneratePullDraft {
     config: Arc<dyn ConfigRepository>,
     modes: ReviewModes,
     scope: ReviewScope,
-    drafts: Arc<dyn PullDraftStore>,
+    writer: WritePullDraft,
 }
 
 impl GeneratePullDraft {
@@ -23,23 +24,21 @@ impl GeneratePullDraft {
         config: Arc<dyn ConfigRepository>,
         modes: ReviewModes,
         scope: ReviewScope,
-        drafts: Arc<dyn PullDraftStore>,
+        writer: WritePullDraft,
     ) -> Self {
         Self {
             dispatch,
             config,
             modes,
             scope,
-            drafts,
+            writer,
         }
     }
 
-    pub fn execute(&self, recipient: Option<crate::agent::domain::Recipient>) -> Result<PullDraft> {
-        let (dest, ticket) = self.dispatch.admit(
-            crate::agent::domain::AgentDomain::PullRequest,
-            None,
-            recipient,
-        )?;
+    pub fn execute(&self, recipient: Option<Recipient>) -> Result<PullDraft> {
+        let (dest, ticket) = self
+            .dispatch
+            .admit(AgentDomain::PullRequest, None, recipient)?;
         let _lease = ticket.start()?;
         let scope = self.scope.get()?;
         let config = self.config.read()?;
@@ -53,12 +52,9 @@ impl GeneratePullDraft {
                     config.pull_request_instruction(),
                 )
             })?
-            .ok_or_else(|| {
-                crate::error::Error::msg("Choose an independent provider to generate the draft.")
-            })?
+            .ok_or(AgentError::IndependentRequired)?
             .receive()?;
-        let draft: PullDraft = serde_json::from_str(&body)
-            .map_err(|_| crate::error::Error::msg("The agent did not return a draft with a title and body. Generate it again or edit the fields."))?;
-        WritePullDraft::new(self.drafts.clone()).execute(&draft.title, &draft.body)
+        let draft = PullDraft::from_agent(&body)?;
+        self.writer.execute(&draft.title, &draft.body)
     }
 }

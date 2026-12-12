@@ -1,4 +1,4 @@
-use crate::agent::domain::{AgentDomain, Harness, Provider};
+use crate::agent::domain::{AgentDomain, Harness, Provider, ProviderId};
 use crate::config::domain::agents::{AgentPreferences, Catalog, DomainSettings};
 use crate::error::{Error, Result};
 use serde::{Serialize, de::DeserializeOwned};
@@ -21,11 +21,11 @@ impl FileAgentPreferences {
 }
 
 impl AgentPreferences for FileAgentPreferences {
-    fn providers(&self) -> Result<BTreeMap<String, Provider>> {
+    fn providers(&self) -> Result<BTreeMap<ProviderId, Provider>> {
         let mut providers = BTreeMap::new();
         for (id, harness) in [("claude", Harness::ClaudeCode), ("codex", Harness::Codex)] {
             providers.insert(
-                id.into(),
+                ProviderId::parse(id)?,
                 Provider {
                     label: harness.name().into(),
                     harness,
@@ -34,16 +34,10 @@ impl AgentPreferences for FileAgentPreferences {
                 },
             );
         }
-        let custom: BTreeMap<String, Provider> =
+        let custom: BTreeMap<ProviderId, Provider> =
             read(&self.dir.join("providers.json"))?.unwrap_or_default();
         for (id, provider) in custom {
-            if id.is_empty()
-                || !id
-                    .bytes()
-                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == b'-')
-                || provider.label.trim().is_empty()
-                || provider.label.contains(char::is_control)
-            {
+            if provider.label.trim().is_empty() || provider.label.contains(char::is_control) {
                 return Err(Error::msg(
                     "Invalid provider in agents/providers.json. Use a lowercase ID and a label.",
                 ));
@@ -58,21 +52,24 @@ impl AgentPreferences for FileAgentPreferences {
     fn save(&self, domain: AgentDomain, settings: &DomainSettings) -> Result<()> {
         write(&self.file("domains", domain.id()), settings)
     }
-    fn set_executable(&self, id: &str, provider: Provider) -> Result<()> {
+    fn set_executable(&self, id: &ProviderId, provider: Provider) -> Result<()> {
         let path = self.dir.join("providers.json");
-        let mut custom: BTreeMap<String, Provider> = read(&path)?.unwrap_or_default();
-        custom.insert(id.into(), provider);
+        let mut custom: BTreeMap<ProviderId, Provider> = read(&path)?.unwrap_or_default();
+        custom.insert(id.clone(), provider);
         write(&path, &custom)
     }
-    fn catalog(&self, id: &str, p: &Provider) -> Result<Catalog> {
-        let stored: Option<(u64, Catalog)> = read(&self.file("catalogs", id))?;
+    fn catalog(&self, id: &ProviderId, p: &Provider) -> Result<Catalog> {
+        let stored: Option<(u64, Catalog)> = read(&self.file("catalogs", id.as_str()))?;
         Ok(stored
             .filter(|(k, _)| *k == fingerprint(p))
             .map(|(_, v)| v)
             .unwrap_or_default())
     }
-    fn save_catalog(&self, id: &str, p: &Provider, catalog: &Catalog) -> Result<()> {
-        write(&self.file("catalogs", id), &(fingerprint(p), catalog))
+    fn save_catalog(&self, id: &ProviderId, p: &Provider, catalog: &Catalog) -> Result<()> {
+        write(
+            &self.file("catalogs", id.as_str()),
+            &(fingerprint(p), catalog),
+        )
     }
 }
 

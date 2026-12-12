@@ -271,7 +271,9 @@ it("saves a preferred provider and model options for Ask without changing other 
     ],
   };
 
-  vi.spyOn(api, "providerLogins").mockResolvedValue({ work: "signed-in" });
+  vi.spyOn(api, "providerLogins").mockResolvedValue({
+    work: { login: "signed-in", selectable: true },
+  });
   vi.spyOn(api, "agents").mockResolvedValue(view);
 
   const save = vi
@@ -320,8 +322,8 @@ it("rechecks provider login without confusing an installed CLI with a signed-in 
     ],
   });
   vi.spyOn(api, "providerLogins")
-    .mockResolvedValueOnce({ work: "signed-out" })
-    .mockResolvedValue({ work: "signed-in" });
+    .mockResolvedValueOnce({ work: { login: "signed-out", selectable: false } })
+    .mockResolvedValue({ work: { login: "signed-in", selectable: true } });
   show("agents");
   expect(await screen.findByText("Sign in required")).toBeTruthy();
   expect(screen.getByText("codex login")).toBeTruthy();

@@ -22,6 +22,27 @@ pub enum AgentAddress {
 }
 
 impl AgentAddress {
+    pub fn session_key(&self) -> String {
+        match self {
+            Self::Codex { thread } => format!("codex:{thread}"),
+            Self::ClaudeCode {
+                socket, session, ..
+            } => format!(
+                "claude:{}",
+                session
+                    .clone()
+                    .unwrap_or_else(|| socket.display().to_string())
+            ),
+        }
+    }
+
+    pub fn harness(&self) -> super::Harness {
+        match self {
+            Self::ClaudeCode { .. } => super::Harness::ClaudeCode,
+            Self::Codex { .. } => super::Harness::Codex,
+        }
+    }
+
     /// Claude Code only with both halves: Codex strips variables named like a
     /// token from its shell, so a Codex session opened inside Claude Code
     /// inherits the socket without the token, and should be the one answering.

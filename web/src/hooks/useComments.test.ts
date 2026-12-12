@@ -45,9 +45,9 @@ describe("a file's comments", () => {
 
   it("falls back to the first signed-in provider when the preferred one is unavailable", async () => {
     vi.spyOn(api, "providerLogins").mockResolvedValue({
-      work: "signed-out",
-      unverified: "unknown",
-      personal: "signed-in",
+      work: { login: "signed-out", selectable: false },
+      unverified: { login: "unknown", selectable: false },
+      personal: { login: "signed-in", selectable: true },
     });
     vi.spyOn(api, "comments").mockResolvedValue({
       files: {},

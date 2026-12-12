@@ -1,7 +1,9 @@
 mod address;
 mod error;
 mod provider;
+mod provider_id;
 pub use provider::*;
+pub use provider_id::ProviderId;
 
 pub use address::AgentAddress;
 pub use error::*;

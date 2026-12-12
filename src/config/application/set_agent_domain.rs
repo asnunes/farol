@@ -1,19 +1,25 @@
-use super::{AgentsView, GetAgentSettings};
-use crate::agent::domain::{AgentDomain, AgentTarget};
-use crate::config::domain::agents::DomainSettings;
-use crate::error::{Error, Result};
+use super::AgentSettings;
+use crate::agent::domain::AgentDomain;
+use crate::config::domain::agents::{AgentConfiguration, DomainSettings};
+use crate::error::Result;
 
 #[derive(Clone)]
-pub struct SetAgentDomain(pub GetAgentSettings);
+pub struct SetAgentDomain {
+    settings: AgentSettings,
+}
 
 impl SetAgentDomain {
-    pub fn execute(&self, id: &str, settings: DomainSettings) -> Result<AgentsView> {
-        let domain = AgentDomain::ALL
-            .into_iter()
-            .find(|domain| domain.id() == id)
-            .ok_or_else(|| Error::msg("Unknown agent domain. Choose a domain in Settings."))?;
-        let agents = &self.0.settings;
-        let saved = agents.domain(domain)?;
+    pub fn new(settings: AgentSettings) -> Self {
+        Self { settings }
+    }
+
+    pub fn execute(
+        &self,
+        domain: AgentDomain,
+        settings: DomainSettings,
+    ) -> Result<AgentConfiguration> {
+        let agents = &self.settings;
+        let saved = agents.store.domain(domain)?;
         if let Some(id) = &settings.preferred
             && saved.preferred != settings.preferred
         {
@@ -23,12 +29,9 @@ impl SetAgentDomain {
             if saved.providers.get(id) == Some(options) {
                 continue;
             }
-            agents.resolve_target(&AgentTarget::Independent {
-                provider: id.clone(),
-                options: options.clone(),
-            })?;
+            agents.validate(id, options)?;
         }
         agents.store.save(domain, &settings)?;
-        self.0.execute()
+        self.settings.snapshot()
     }
 }

@@ -60,13 +60,13 @@ export function AgentsSection({
           <ProviderSettings
             key={provider.id}
             provider={provider}
-            login={logins.data?.[provider.id]}
+            login={logins.data?.[provider.id]?.login}
             status={
               !provider.available
                 ? "Executable unavailable"
                 : logins.isFetching
                   ? "Checking sign-in…"
-                  : loginLabel(logins.data?.[provider.id])
+                  : loginLabel(logins.data?.[provider.id]?.login)
             }
             drafts={drafts}
             refresh={refresh}

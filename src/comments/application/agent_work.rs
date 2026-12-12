@@ -1,16 +1,15 @@
 use super::{Admission, SubjectKey, Ticket};
 use crate::agent::domain::{
-    AgentChannel, AgentDomain, AgentError, AgentTarget, CapturedReply, Login, ModelOptions,
-    Provider, ProviderRuntime, Recipient, RecipientOption, ReplyVia,
+    AgentChannel, AgentDomain, AgentError, AgentTarget, CapturedReply, ProviderDirectory,
+    Recipient, RecipientOption, ReplyVia, SelectedProvider,
 };
-use crate::config::application::AgentSettings;
-use crate::error::{Error, Result};
+use crate::error::Result;
 use std::path::PathBuf;
 use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct AgentWork {
-    settings: AgentSettings,
+    providers: Arc<dyn ProviderDirectory>,
     admission: Admission,
     root: PathBuf,
     review: PathBuf,
@@ -19,14 +18,14 @@ pub struct AgentWork {
 
 impl AgentWork {
     pub fn new(
-        settings: AgentSettings,
+        providers: Arc<dyn ProviderDirectory>,
         admission: Admission,
         root: PathBuf,
         review: PathBuf,
         origin: Option<(String, Arc<dyn AgentChannel>)>,
     ) -> Self {
         Self {
-            settings,
+            providers,
             admission,
             root,
             review,
@@ -34,66 +33,22 @@ impl AgentWork {
         }
     }
 
-    pub fn origin(&self) -> Option<&str> {
-        self.origin
-            .as_ref()
-            .filter(|(_, channel)| channel.has_route())
-            .map(|(_, channel)| channel.harness())
-    }
-
-    /// Preserve provider order within a domain so filtering signed-out entries
-    /// in the browser and choosing a default on the server agree.
     pub fn recipients(&self) -> Vec<RecipientOption> {
         let mut options = Vec::new();
-        if let Some(harness) = self.origin() {
+        if let Some((_, channel)) = &self.origin
+            && channel.has_route()
+        {
             options.push(RecipientOption {
                 domain: AgentDomain::Ask,
-                harness: harness.into(),
+                harness: channel.harness().into(),
                 model: None,
                 effort: None,
                 recipient: Recipient::Origin {},
                 label: "Original session".into(),
             });
         }
-        let Ok(providers) = self.settings.available_providers() else {
-            return options;
-        };
-        for domain in AgentDomain::ALL {
-            let Ok(settings) = self.settings.domain(domain) else {
-                continue;
-            };
-            let mut choices = Vec::new();
-            for (id, provider, catalog) in &providers {
-                let selection = settings.options(id);
-                if selection.requires_catalog() && catalog.validate_selection(&selection).is_err() {
-                    continue;
-                }
-                let model = catalog.selected_model(selection.model.as_deref());
-                let label = match selection.model {
-                    Some(id) => Some(model.map(|m| m.label.clone()).unwrap_or(id)),
-                    None => model.and_then(|m| m.resolved_label.clone()),
-                };
-                let effort = selection
-                    .effort
-                    .or_else(|| model.and_then(|m| m.default_effort.clone()));
-                let option = RecipientOption {
-                    domain,
-                    harness: provider.harness.name().into(),
-                    label: provider.label.clone(),
-                    recipient: Recipient::Independent {
-                        provider: id.clone(),
-                    },
-                    model: label,
-                    effort,
-                };
-                if settings.preferred.as_ref() == Some(id) {
-                    choices.insert(0, option)
-                } else {
-                    choices.push(option)
-                }
-            }
-            options.extend(choices);
-        }
+        // A broken preferences file must not hide the linked session.
+        options.extend(self.providers.choices().unwrap_or_default());
         options
     }
 
@@ -102,56 +57,22 @@ impl AgentWork {
         domain: AgentDomain,
         recipient: Option<Recipient>,
     ) -> Result<Destination> {
-        if matches!(recipient, Some(Recipient::Origin {})) {
-            if domain != AgentDomain::Ask {
-                return Err(Error::msg(
-                    "Only Ask can use the original session. Choose an independent provider.",
-                ));
-            }
-            return self.from_target(AgentTarget::Origin {});
-        }
-        if let Some(Recipient::Independent { provider }) = recipient {
-            return self.independent(domain, provider);
-        }
-        if domain == AgentDomain::Ask && self.origin().is_some() {
-            return self.from_target(AgentTarget::Origin {});
+        if let Some(recipient) = recipient {
+            return self.resolve(domain, recipient);
         }
         for option in self.recipients().into_iter().filter(|o| o.domain == domain) {
-            if let Recipient::Independent { provider } = option.recipient
-                && let Ok(dest) = self.independent(domain, provider)
-            {
-                return Ok(dest);
+            if let Ok(destination) = self.resolve(domain, option.recipient) {
+                return Ok(destination);
             }
         }
-        if domain == AgentDomain::Ask {
+        if domain.allows_origin() {
             return self.from_target(AgentTarget::Origin {});
         }
-        Err(Error::msg(
-            "No signed-in provider available. Configure one in Settings → Agents.",
-        ))
-    }
-
-    fn independent(&self, domain: AgentDomain, id: String) -> Result<Destination> {
-        let options = self.settings.domain(domain)?.options(&id);
-        let destination = self.from_target(AgentTarget::Independent {
-            provider: id,
-            options,
-        })?;
-        if let Destination::Independent {
-            runtime, provider, ..
-        } = &destination
-            && runtime.login(provider) != Login::SignedIn
-        {
-            return Err(Error::msg(format!(
-                "Check sign-in for {} in Settings → Agents.",
-                provider.label
-            )));
-        }
-        Ok(destination)
+        Err(AgentError::NoProvider.into())
     }
 
     pub fn from_target(&self, target: AgentTarget) -> Result<Destination> {
-        match &target {
+        match target {
             AgentTarget::Origin {} => {
                 let (key, channel) = self.origin.as_ref().ok_or(AgentError::NoSession)?;
                 Ok(Destination::Origin {
@@ -159,22 +80,10 @@ impl AgentWork {
                     channel: channel.clone(),
                 })
             }
-            AgentTarget::Independent {
-                options,
-                provider: id,
-            } => {
-                let provider = self
-                    .settings
-                    .resolve_target(&target)?
-                    .ok_or_else(|| Error::msg("Independent provider required."))?;
-                Ok(Destination::Independent {
-                    runtime: self.settings.runtime(&provider).clone(),
-                    options: options.clone(),
-                    provider,
-                    root: self.root.clone(),
-                    provider_id: id.clone(),
-                })
-            }
+            AgentTarget::Independent { provider, options } => Ok(Destination::Independent {
+                selected: self.providers.restore(&provider, options)?,
+                root: self.root.clone(),
+            }),
         }
     }
 
@@ -205,37 +114,44 @@ impl AgentWork {
             dest.origin_key().map(str::to_owned),
         )
     }
+
+    fn resolve(&self, domain: AgentDomain, recipient: Recipient) -> Result<Destination> {
+        match recipient {
+            Recipient::Origin {} if !domain.allows_origin() => {
+                Err(AgentError::IndependentRequired.into())
+            }
+            Recipient::Origin {} => self.from_target(AgentTarget::Origin {}),
+            Recipient::Independent { provider } => Ok(Destination::Independent {
+                selected: self.providers.select(domain, &provider)?,
+                root: self.root.clone(),
+            }),
+        }
+    }
 }
+
 pub enum Destination {
     Origin {
         key: String,
         channel: Arc<dyn AgentChannel>,
     },
     Independent {
-        runtime: Arc<dyn ProviderRuntime>,
-        provider: Provider,
-        options: ModelOptions,
+        selected: SelectedProvider,
         root: PathBuf,
-        provider_id: String,
     },
 }
 impl Destination {
     pub fn name(&self) -> &str {
         match self {
             Self::Origin { channel, .. } => channel.harness(),
-            Self::Independent { provider, .. } => &provider.label,
+            Self::Independent { selected, .. } => &selected.provider.label,
         }
     }
     pub fn target(&self) -> AgentTarget {
         match self {
             Self::Origin { .. } => AgentTarget::Origin {},
-            Self::Independent {
-                provider_id,
-                options,
-                ..
-            } => AgentTarget::Independent {
-                provider: provider_id.clone(),
-                options: options.clone(),
+            Self::Independent { selected, .. } => AgentTarget::Independent {
+                provider: selected.id.clone(),
+                options: selected.options.clone(),
             },
         }
     }
@@ -249,13 +165,13 @@ impl Destination {
     pub fn request(self, make: impl FnOnce(ReplyVia) -> String) -> Result<Option<CapturedReply>> {
         match self {
             Self::Origin { channel, .. } => Ok(channel.request(make)?),
-            Self::Independent {
-                runtime,
-                provider,
-                options,
-                root,
-                ..
-            } => {
+            Self::Independent { selected, root } => {
+                let SelectedProvider {
+                    runtime,
+                    provider,
+                    options,
+                    ..
+                } = selected;
                 let text = make(ReplyVia::Chat);
                 Ok(Some(CapturedReply::direct(move || {
                     runtime
@@ -270,75 +186,31 @@ impl Destination {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::agent::domain::ModelOptions;
     use crate::agent::domain::ReplyVia;
-    use crate::config::domain::agents::DomainSettings;
+    use crate::testing::FakeProviders;
 
     #[test]
     fn queued_work_uses_the_model_and_effort_from_acceptance() {
-        let dir = tempfile::tempdir().unwrap();
-        let executable = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/direct-provider.sh");
-        let path = dir.path().join("agents");
-        std::fs::create_dir(&path).unwrap();
-        let providers = serde_json::json!({
-            "local": {
-                "harness":"claude-code",
-                "label":"Local",
-                "executable": executable,
-                "env":{"FAROL_TEST_RETURN_ARGS":"1","FAROL_TEST_ACCOUNT":"fixture"}
-            }
-        });
-        std::fs::write(path.join("providers.json"), providers.to_string()).unwrap();
-        let jobs = crate::cmd::test_agent_work(None, dir.path(), Admission::default());
-        let settings = &jobs.settings;
-        let provider = settings
-            .resolve_target(&AgentTarget::Independent {
-                provider: "local".into(),
-                options: ModelOptions::default(),
-            })
-            .unwrap()
-            .unwrap();
-        let store = crate::config::infra::FileAgentPreferences::new(dir.path().into());
-        use crate::config::domain::agents::{AgentPreferences, Catalog};
-        store
-            .save_catalog(
-                "local",
-                &provider,
-                &Catalog {
-                    models: ["first", "next"]
-                        .into_iter()
-                        .map(|id| crate::agent::domain::Model {
-                            resolved_label: None,
-                            default_effort: None,
-                            provider_default: false,
-                            id: id.into(),
-                            label: id.into(),
-                            efforts: vec!["low".into(), "high".into()],
-                        })
-                        .collect(),
-                    diagnostic: None,
-                },
+        let admission = Admission::default();
+        let jobs_for = |model: &str, effort: &str| {
+            let options =
+                ModelOptions::new(Some(model.into()), Some(effort.into()), false).unwrap();
+            AgentWork::new(
+                Arc::new(FakeProviders(Some(options))),
+                admission.clone(),
+                PathBuf::new(),
+                PathBuf::new(),
+                None,
             )
-            .unwrap();
-        let choice = |model: &str, effort: &str| DomainSettings {
-            preferred: Some("local".into()),
-            providers: [(
-                "local".into(),
-                ModelOptions {
-                    model: Some(model.into()),
-                    effort: Some(effort.into()),
-                    manual: false,
-                },
-            )]
-            .into(),
         };
+        let jobs = jobs_for("first", "high");
         let action = AgentDomain::PullRequest;
-        store.save(action, &choice("first", "high")).unwrap();
         let dest = jobs.resolve_for_send(action, None).unwrap();
         let held = jobs.reserve(None, &dest).unwrap().start().unwrap();
         let queued = jobs.reserve(None, &dest).unwrap();
         assert!(queued.queued, "the first draft occupies the same subject");
-        store.save(action, &choice("next", "low")).unwrap();
+        let jobs = jobs_for("next", "low");
         drop(held);
         let lease = queued.start().unwrap();
         let run = |dest: Destination| {
@@ -351,10 +223,10 @@ mod tests {
             .receive()
             .unwrap()
         };
-        assert!(run(dest).contains("--model first --effort high"));
+        assert_eq!(run(dest), "first high");
         drop(lease);
         let next = jobs.resolve_for_send(action, None).unwrap();
         let _lease = jobs.reserve(None, &next).unwrap().start().unwrap();
-        assert!(run(next).contains("--model next --effort low"));
+        assert_eq!(run(next), "next low");
     }
 }

@@ -1,21 +1,27 @@
-use super::{AgentsView, GetAgentSettings};
-use crate::error::{Error, Result};
+use super::AgentSettings;
+use crate::agent::domain::ProviderId;
+use crate::config::domain::agents::AgentConfiguration;
+use crate::error::Result;
 use std::path::PathBuf;
 
 #[derive(Clone)]
-pub struct SetProviderExecutable(pub GetAgentSettings);
+pub struct SetProviderExecutable {
+    settings: AgentSettings,
+}
 
 impl SetProviderExecutable {
-    pub fn execute(&self, id: &str, path: Option<String>) -> Result<AgentsView> {
-        let settings = &self.0.settings;
+    pub fn new(settings: AgentSettings) -> Self {
+        Self { settings }
+    }
+
+    pub fn execute(&self, id: &ProviderId, path: Option<PathBuf>) -> Result<AgentConfiguration> {
+        let settings = &self.settings;
         let mut provider = settings.provider(id)?;
-        provider.executable = path.map(PathBuf::from);
+        provider.executable = path;
         if !settings.runtime(&provider).cli_available(&provider) && provider.executable.is_some() {
-            return Err(Error::msg(
-                "Executable unavailable. Enter an executable path or leave it blank for the default.",
-            ));
+            return Err(crate::config::domain::ConfigError::InvalidExecutable.into());
         }
         settings.store.set_executable(id, provider)?;
-        self.0.execute()
+        self.settings.snapshot()
     }
 }

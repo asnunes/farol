@@ -48,7 +48,7 @@ pub struct CommentsView {
 }
 
 impl CommentsView {
-    pub fn of(found: &Found, agent: Option<&str>) -> Self {
+    pub fn of(found: &Found, recipients: Vec<crate::agent::domain::RecipientOption>) -> Self {
         let mut files: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut lenses: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
         let mut blocks: BTreeMap<String, Vec<CommentView>> = BTreeMap::new();
@@ -94,8 +94,11 @@ impl CommentsView {
                     why: says(one.why),
                 })
                 .collect(),
-            agent: agent.map(str::to_owned),
-            recipients: vec![],
+            agent: recipients
+                .iter()
+                .find(|o| matches!(o.recipient, crate::agent::domain::Recipient::Origin {}))
+                .map(|o| o.harness.clone()),
+            recipients,
         }
     }
 }
@@ -338,7 +341,7 @@ mod tests {
             unreadable: Vec::new(),
         };
 
-        let view = CommentsView::of(&found, None);
+        let view = CommentsView::of(&found, vec![]);
 
         assert_eq!(view.files.len(), 2);
         assert_eq!(
@@ -354,7 +357,7 @@ mod tests {
     fn a_file_nobody_commented_on_is_simply_absent() {
         // The page asks for a key that is not there and gets nothing, which is
         // what "no questions on this file" has to look like.
-        let view = CommentsView::of(&Found::default(), None);
+        let view = CommentsView::of(&Found::default(), vec![]);
 
         assert!(view.files.is_empty());
     }

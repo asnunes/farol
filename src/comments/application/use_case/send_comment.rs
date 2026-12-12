@@ -17,13 +17,6 @@ impl SendComment {
         Self { dispatch }
     }
 
-    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
-        self.dispatch.recipients()
-    }
-    pub fn harness(&self) -> Option<&str> {
-        self.dispatch.origin()
-    }
-
     /// The instruction is read when the thread goes, not when it is queued: a
     /// change made from the terminal counts on the next one that leaves. An
     /// unreadable configuration stops it instead of falling back to the
@@ -238,7 +231,6 @@ mod tests {
             world.write_pending(),
         ));
 
-        assert_eq!(send.harness(), None);
         let error = send.execute(&comment.id, None).unwrap_err();
         assert!(error.to_string().contains("copy the comment"), "{error}");
     }

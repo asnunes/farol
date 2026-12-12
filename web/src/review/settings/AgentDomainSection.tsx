@@ -6,7 +6,7 @@ import { loginLabel } from "@/hooks/useProviderLogins";
 import { ModelFields } from "./ModelFields";
 import type { DomainView } from "@/wire/DomainView";
 import type { DomainSettings } from "@/wire/DomainSettings";
-import type { Login } from "@/wire/Login";
+import type { ProviderLoginView } from "@/wire/ProviderLoginView";
 import type { ProviderView } from "@/wire/ProviderView";
 import type { Drafts } from "@/hooks/useDrafts";
 import type { AgentDraft } from "@/api";
@@ -50,7 +50,7 @@ export function AgentDomainSection({
         </p>
       )}
       {providers.map((p) => {
-        const ready = p.available && logins?.[p.id] === "signed-in";
+        const ready = logins?.[p.id]?.selectable;
         const preferred = settings.preferred === p.id;
 
         const options = settings.providers[p.id] ?? {
@@ -66,7 +66,7 @@ export function AgentDomainSection({
         );
 
         const reason = p.available
-          ? loginLabel(logins?.[p.id])
+          ? loginLabel(logins?.[p.id]?.login)
           : "Executable unavailable";
 
         return (
@@ -143,7 +143,7 @@ type Props = {
   domain: DomainView;
   providers: ProviderView[];
   drafts: Drafts<AgentDraft>;
-  logins?: Record<string, Login>;
+  logins?: Record<string, ProviderLoginView>;
   busy: boolean;
   navigate: (anchor: string) => void;
 };

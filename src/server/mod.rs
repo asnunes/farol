@@ -7,8 +7,8 @@
 mod assets;
 mod cases;
 mod catalog;
+pub use crate::review_sessions::domain::{OpenRequest, SessionConfig};
 use crate::review_sessions::presentation::ReviewInfo;
-pub use catalog::OpenRequest;
 mod control;
 pub mod detach;
 mod health;
@@ -25,8 +25,6 @@ pub use cases::{
     ConfigUseCases, GitHubCases, ReadingCases, ServerUseCaseFactory, ServerUseCases, ThreadCases,
 };
 pub use registry::{Registry, ServerEntry};
-
-pub use session::SessionConfig;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -60,6 +58,9 @@ pub struct ServeConfig {
     pub open_browser: bool,
     pub registry: Arc<Registry>,
     pub prepare: Prepare,
+    pub attach_agent: fn(
+        Arc<dyn crate::review_sessions::domain::SessionLinks>,
+    ) -> crate::review_sessions::application::AttachAgent,
 }
 
 struct AppState {
@@ -88,6 +89,11 @@ impl Server {
     }
 }
 
+pub fn open_browser(_url: &str) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("open").arg(_url).spawn();
+}
+
 async fn serve(config: ServeConfig) -> Result<()> {
     let registry = config.registry.clone();
     let (stopping, stops) = signal::channel(false);
@@ -107,13 +113,14 @@ async fn serve(config: ServeConfig) -> Result<()> {
     let catalog =
         catalog::Catalog::start(config.names, entry.clone(), config.prepare, asked.clone());
     let first = catalog.open(config.request).await?;
-    let url = format!("{}{}", entry.url(), first.path());
-    let app = routes::router(catalog.clone(), entry.clone(), config.preferences, stops);
+    let url = first.url(port);
+    let attach = (config.attach_agent)(Arc::new(catalog.clone()));
+    let app = routes::router(catalog.clone(), entry.clone(), config.preferences, stops)
+        .layer(axum::Extension(attach));
     registry.register(&entry)?;
     println!("farol is reading at {url}");
-    #[cfg(target_os = "macos")]
     if config.open_browser {
-        let _ = std::process::Command::new("open").arg(&url).spawn();
+        open_browser(&url);
     }
 
     let served = axum::serve(listener, app)

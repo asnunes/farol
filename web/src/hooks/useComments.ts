@@ -51,7 +51,7 @@ export function useThreads(
   const recipients = options.filter(
     ({ recipient }) =>
       recipient.kind === "origin" ||
-      logins.data?.[recipient.provider] === "signed-in",
+      logins.data?.[recipient.provider]?.selectable,
   );
 
   const cache = commentCache(client, generation);

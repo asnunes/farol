@@ -1,11 +1,10 @@
+use super::OpenRequest;
 use std::collections::BTreeMap;
-use std::path::PathBuf;
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
 use tokio::sync::{broadcast, oneshot, watch};
 
-use super::{Prepare, ServerEntry, SessionConfig};
+use super::{Prepare, ServerEntry};
 use crate::error::{Error, Result};
 use crate::review_sessions::application::RegisterReviewNames;
 use crate::review_sessions::presentation::ReviewInfo;
@@ -48,15 +47,6 @@ impl Catalog {
         answer.await.map_err(|_| stopped())?
     }
 
-    pub fn connect(&self, id: &str, agent: crate::agent::domain::AgentAddress) -> Result<()> {
-        let sessions = self.sessions.borrow();
-        let review = sessions
-            .get(id)
-            .ok_or_else(|| Error::msg("Review closed. Run farol open first."))?;
-        review.connect(agent, &self.notices);
-        Ok(())
-    }
-
     pub async fn close(&self, id: String) -> Result<()> {
         let (reply, answer) = oneshot::channel();
         self.commands
@@ -93,14 +83,6 @@ impl Catalog {
     }
 }
 
-#[derive(Clone, Serialize, Deserialize)]
-pub struct OpenRequest {
-    pub root: PathBuf,
-    pub name: Option<String>,
-    pub mode: Option<crate::comments::domain::ReviewMode>,
-    pub config: SessionConfig,
-}
-
 fn stopped() -> Error {
     Error::msg("server is stopping. Run farol open again.")
 }
@@ -112,3 +94,14 @@ enum Command {
 }
 
 pub(super) type Notice = (String, String, Option<super::revision::Revision>);
+
+impl crate::review_sessions::domain::SessionLinks for Catalog {
+    fn replace_agent(&self, id: &str, agent: crate::agent::domain::AgentAddress) -> bool {
+        let sessions = self.sessions.borrow();
+        let Some(review) = sessions.get(id) else {
+            return false;
+        };
+        review.connect(agent, &self.notices);
+        true
+    }
+}

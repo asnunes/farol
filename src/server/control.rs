@@ -1,8 +1,12 @@
 use super::{OpenRequest, ReviewInfo, ServerEntry};
 use crate::error::{Error, Result};
 
-impl ServerEntry {
-    pub fn open_review(&self, request: &OpenRequest) -> Result<ReviewInfo> {
+impl crate::review_sessions::domain::ReviewHost for ServerEntry {
+    fn port(&self) -> u16 {
+        self.port
+    }
+
+    fn open_review(&self, request: &OpenRequest) -> Result<ReviewInfo> {
         let body = serde_json::to_vec(request)?;
         let response = client()
             .post(format!("{}/api/sessions", self.url()))
@@ -11,11 +15,7 @@ impl ServerEntry {
         Ok(serde_json::from_str(&answer(response)?)?)
     }
 
-    pub fn connect_agent(
-        &self,
-        id: &str,
-        agent: &crate::agent::domain::AgentAddress,
-    ) -> Result<()> {
+    fn connect_agent(&self, id: &str, agent: &crate::agent::domain::AgentAddress) -> Result<()> {
         answer(
             client()
                 .put(format!("{}/api/sessions/{id}/agent", self.url()))
@@ -25,13 +25,13 @@ impl ServerEntry {
         Ok(())
     }
 
-    pub fn reviews(&self) -> Result<Vec<ReviewInfo>> {
+    fn reviews(&self) -> Result<Vec<ReviewInfo>> {
         Ok(serde_json::from_str(&answer(
             client().get(format!("{}/api/sessions", self.url())).call(),
         )?)?)
     }
 
-    pub fn close_review(&self, id: &str) -> Result<()> {
+    fn close_review(&self, id: &str) -> Result<()> {
         answer(
             client()
                 .delete(format!("{}/api/sessions/{id}", self.url()))

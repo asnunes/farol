@@ -38,13 +38,6 @@ impl Dispatch {
         }
     }
 
-    pub fn recipients(&self) -> Vec<crate::agent::domain::RecipientOption> {
-        self.agents.recipients()
-    }
-    pub fn origin(&self) -> Option<&str> {
-        self.agents.origin()
-    }
-
     pub fn submit(
         &self,
         id: &str,

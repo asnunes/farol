@@ -1,10 +1,10 @@
 use std::sync::Arc;
 
-use serde::{Deserialize, Serialize};
+use super::SessionConfig;
 use tokio::sync::watch;
 
 use crate::agent::domain::AgentAddress;
-use crate::diff::domain::ScopeRequest;
+
 use crate::error::Result;
 use crate::server::{ServerUseCaseFactory, ServerUseCases};
 
@@ -42,13 +42,8 @@ impl Session {
         Ok(cases)
     }
 
-    /// The latest invocation wins, except where it knows less: an `open` typed
-    /// in a plain terminal has no session to report to, which is not the same as
-    /// saying there is none, so the one already known is kept.
     pub fn configure(&self, mut config: SessionConfig, identity: ReviewScopeInfo) {
-        if config.agent.is_none() {
-            config.agent = self.config.borrow().agent.clone();
-        }
+        config.inherit_agent(&self.config.borrow());
         self.identity.send_replace(identity);
         self.config.send_replace(config);
     }
@@ -76,14 +71,4 @@ impl Session {
         self.identity.send_replace(entry);
         Ok(())
     }
-}
-
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct SessionConfig {
-    #[serde(flatten)]
-    pub scope: ScopeRequest,
-    pub watch: bool,
-    /// The session the review reports to, from the invocation that knew one.
-    #[serde(default)]
-    pub agent: Option<AgentAddress>,
 }

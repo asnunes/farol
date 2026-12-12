@@ -2785,7 +2785,10 @@ fn provider_preferences_are_scoped_to_the_domain_and_the_selected_provider() {
     assert_eq!(
         server.json("/api/config/agents/logins"),
         serde_json::json!({
-            "work":"signed-in","claude":"signed-in","offline":"signed-out","codex":"signed-in"
+            "work":{"login":"signed-in","selectable":true},
+            "claude":{"login":"signed-in","selectable":true},
+            "offline":{"login":"signed-out","selectable":false},
+            "codex":{"login":"signed-in","selectable":true}
         }),
         "only the login state leaves the CLI, scoped to each provider environment"
     );
@@ -2809,7 +2812,7 @@ fn provider_preferences_are_scoped_to_the_domain_and_the_selected_provider() {
     assert_eq!(saved["errors"], serde_json::json!({}));
     assert!(!body.contains("private-value"));
     assert_eq!(
-        server.json("/api/config/agents/logins")["work"],
+        server.json("/api/config/agents/logins")["work"]["login"],
         "signed-in",
         "editing the executable retains the provider environment"
     );
