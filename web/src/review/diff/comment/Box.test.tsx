@@ -7,7 +7,7 @@ import { threadOn } from "./quoted";
 const span = { side: "new" as const, from: 9, to: 9 };
 
 describe("the box a comment is written in", () => {
-  it("explains how to connect and keeps signed-out providers out of the send menu", () => {
+  it("keeps connection help inside the menu even before typing", async () => {
     const open = vi.fn();
 
     render(
@@ -15,13 +15,12 @@ describe("the box a comment is written in", () => {
         <ReviewRecipients.Provider
           value={[
             {
-              recipient: { kind: "independent", provider: "work" },
-              label: "Work",
+              recipient: { kind: "independent", provider: "codex" },
+              label: "Codex",
               harness: "Codex",
               model: null,
               effort: null,
-              defaultFor: ["thread.answer"],
-              login: "signed-out",
+              defaultFor: [],
             },
           ]}
         >
@@ -36,13 +35,24 @@ describe("the box a comment is written in", () => {
         </ReviewRecipients.Provider>
       </OpenAgentSettings.Provider>,
     );
+    expect(screen.queryByText("farol open")).toBeNull();
+    fireEvent.keyDown(
+      screen.getByRole("button", { name: "Send: choose destination" }),
+      { key: "Enter" },
+    );
+    const menu = await screen.findByRole("menu");
+
+    expect(within(menu).getByText("farol open")).toBeTruthy();
     expect(
-      screen.getByText(/Work · Independent · Sign in required/),
-    ).toBeTruthy();
-    expect(screen.getByText("farol open")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Check providers" }));
+      within(menu)
+        .getByRole("menuitem", { name: /Codex/ })
+        .getAttribute("aria-disabled"),
+    ).toBe("true");
+    expect(
+      within(menu).queryByText(/Codex|signed in/i, { selector: "span,div" }),
+    ).toBeNull();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Providers" }));
     expect(open).toHaveBeenCalledOnce();
-    expect(screen.queryByRole("button", { name: /Send/ })).toBeNull();
   });
 
   it("offers only Comment when no agent session is connected", () => {
@@ -139,8 +149,11 @@ describe("the box a comment is written in", () => {
 
     const ask = screen.getByRole("button", { name: "Send to Claude Code" });
 
-    expect(ask.textContent).toContain("Send to");
-    expect(ask.textContent).toContain("Claude Code");
+    expect(ask.querySelector("svg")).toBeTruthy();
+    expect(within(ask).getByText("Send")).toBeTruthy();
+    expect(
+      within(ask).queryByText(/Claude Code/, { selector: "button,span" }),
+    ).toBeNull();
     expect(screen.getByRole("button", { name: "Save locally" })).toBeTruthy();
   });
 

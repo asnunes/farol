@@ -2,7 +2,7 @@ import { useDefaultRecipient, useRecipientLabel } from "@/hooks/useRecipients";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
-import { HarnessMark } from "@/components/HarnessMark";
+import { RecipientMark } from "@/review/RecipientMark";
 import { Check } from "lucide-react";
 import { LoadingButton } from "@/components/ui/loading-button";
 import type { CommentActions } from "@/hooks/useComments";
@@ -58,12 +58,7 @@ export function Send({ comment, agent, actions, pending }: SendProps) {
             <Check className="size-3.5 text-add-ink" aria-hidden="true" />
           ) : (
             <>
-              Send to{" "}
-              <span aria-hidden="true">
-                <HarnessMark harness={agent} className="text-current" />
-              </span>{" "}
-              {agent}
-              {target && ` · ${target}`}
+              Send <RecipientMark agent={agent} />
             </>
           )}
         </LoadingButton>

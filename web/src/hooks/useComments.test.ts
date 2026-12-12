@@ -46,6 +46,7 @@ describe("a file's comments", () => {
   it("withholds a signed-out default without redirecting the shortcut to another provider", async () => {
     vi.spyOn(api, "providerLogins").mockResolvedValue({
       work: "signed-out",
+      unverified: "unknown",
       personal: "signed-in",
     });
     vi.spyOn(api, "comments").mockResolvedValue({
@@ -56,7 +57,7 @@ describe("a file's comments", () => {
       unreadable: [],
       agent: "work",
       actionAgents: {},
-      recipients: ["work", "personal"].map((provider) => ({
+      recipients: ["work", "personal", "unverified"].map((provider) => ({
         recipient: { kind: "independent", provider },
         label: provider,
         harness: "Codex",
@@ -68,10 +69,11 @@ describe("a file's comments", () => {
     const { result } = renderHook(() => useComments(vi.fn()));
 
     await waitFor(() =>
-      expect(result.current.recipients[0]?.login).toBe("signed-out"),
+      expect(result.current.recipients.map((o) => o.label)).toEqual([
+        "personal",
+      ]),
     );
     expect(result.current.agent).toBeNull();
-    expect(result.current.recipients[1].login).toBe("signed-in");
   });
 
   it("shows the saved thread even when sending it to the agent fails", async () => {

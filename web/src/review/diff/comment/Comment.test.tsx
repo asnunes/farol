@@ -184,7 +184,7 @@ describe("a comment on the page", () => {
 
     expect(screen.getByRole("status").textContent).toBe("Asked");
     expect(
-      screen.getByText(/Codex · Original session · Awaiting confirmation/),
+      screen.getByText(/Original session · Awaiting confirmation/),
     ).toBeTruthy();
     expect(
       screen.getByRole("img", { name: "Codex" }),

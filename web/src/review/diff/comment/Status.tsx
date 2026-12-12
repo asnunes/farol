@@ -14,8 +14,7 @@ export function Status({ waiting }: StatusProps) {
         {waitingLine(waiting)}
       </p>
       <HarnessMark harness={waiting.on} />
-      <span className="text-xs text-ink-muted">
-        {waiting.on} ·{" "}
+      <span className="sr-only">
         {waiting.independent ? "Independent" : "Original session"}
         {waiting.stage === "sent" && " · Awaiting confirmation"}
       </span>

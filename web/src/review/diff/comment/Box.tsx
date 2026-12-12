@@ -1,8 +1,7 @@
 import type { CommentAction } from "@/hooks/useComments";
-import { AgentHint } from "@/review/AgentHint";
+import { RecipientMark } from "@/review/RecipientMark";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
-import { HarnessMark } from "@/components/HarnessMark";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { LoadingButton } from "@/components/ui/loading-button";
@@ -102,14 +101,10 @@ export function Box({
           }
         }}
       />
-      {/* The same sentence the placeholder shows, read out as the box's
-          description instead of as its name — and still there once the box has
-          something in it and the placeholder has gone. */}
       <span id={keys} className="sr-only">
         {keysText}
       </span>
 
-      <AgentHint agent={agent} />
       <div className="mt-2 flex flex-wrap gap-2">
         <LoadingButton
           size="xs"
@@ -150,44 +145,29 @@ export function Box({
             <LoadingButton
               size="xs"
               className="bg-comment-ink text-surface hover:bg-comment-ink/90"
-              title={`Send this message to ${agent}`}
+              aria-label={active === "send" ? undefined : `Send to ${agent}`}
+              title={`Send to ${agent}`}
               loading={active === "send"}
               loadingLabel="Sending…"
               disabled={!text.trim() || saving}
               onClick={() => void save("send")}
             >
-              Send to{" "}
-              <span aria-hidden="true">
-                <HarnessMark harness={agent} className="text-current" />
-              </span>{" "}
-              {agent}
+              Send <RecipientMark agent={agent} />
             </LoadingButton>
           )}
           <RecipientMenu
             label="Send"
             standalone={!agent}
-            disabled={!text.trim() || saving}
+            empty={!text.trim()}
+            disabled={saving}
             onChoose={(to) => void save("send", to)}
           />
         </span>
       </div>
-      <p
-        className="hint mt-1.5 font-sans text-xs text-faint"
-        aria-hidden="true"
-      >
-        {keysText}
-      </p>
     </div>
   );
 }
 
-/** What the box is for, in the words the finished comment will carry — the
- * span first and the side after it, which is how `span` writes one everywhere
- * else. Worded the other way round from the `+` in the gutter on purpose: the
- * two sit on the same line while the box is open, and one name over both would
- * leave nothing to tell the control apart from the box it opened. */
-
-/** How the box is worked, which is a description of it and never its name. */
 function keysFor(agent: string | null, pending: boolean): string {
   const main = agent ? `⌘↵ sends to ${agent}` : "⌘↵ saves";
 

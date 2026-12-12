@@ -47,21 +47,16 @@ export function useThreads(
     options.some((o) => o.recipient.kind === "independent"),
   );
 
-  const recipients = options.map((option) => ({
-    ...option,
-    checking: option.recipient.kind === "independent" && logins.isPending,
-    login:
-      option.recipient.kind === "independent"
-        ? logins.data?.[option.recipient.provider]
-        : undefined,
-  }));
+  const recipients = options.filter(
+    ({ recipient }) =>
+      recipient.kind === "origin" ||
+      logins.data?.[recipient.provider] === "signed-in",
+  );
 
   function destination(action: string, name: string | null) {
-    const chosen = recipients.find((o) => o.defaultFor.includes(action));
+    const chosen = options.find((o) => o.defaultFor.includes(action));
 
-    if (chosen?.checking || chosen?.login === "signed-out") return null;
-
-    return name;
+    return chosen && !recipients.includes(chosen) ? null : name;
   }
 
   const cache = commentCache(client, generation);

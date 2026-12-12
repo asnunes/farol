@@ -1,44 +1,47 @@
-import { loginLabel } from "@/hooks/useProviderLogins";
-import { Monitor } from "lucide-react";
-import { useAlternatives } from "@/hooks/useRecipients";
 import { HarnessMark } from "@/components/HarnessMark";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import type { Recipient } from "@/wire/Recipient";
+import { useAlternatives } from "@/hooks/useRecipients";
 import { modelSummary } from "@/lib/modelSummary";
+import type { Recipient } from "@/wire/Recipient";
 
-export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
+export function RecipientItems({
+  onChoose,
+  action,
+  disabled,
+}: RecipientItemsProps) {
   const options = useAlternatives(action);
-
-  if (!options.length) return null;
+  const origin = options.find((o) => o.recipient.kind === "origin");
+  const providers = options.filter((o) => o.recipient.kind === "independent");
 
   return (
     <>
-      <div className="px-2 py-1 text-xs text-ink-muted">Send once to</div>
-      {options.map(({ recipient, label, harness, model, effort, login }) => (
+      {origin && (
         <DropdownMenuItem
-          key={
-            recipient.kind === "origin"
-              ? "origin"
-              : "provider:" + recipient.provider
-          }
+          disabled={disabled}
           className="flex-row items-center gap-2"
+          onSelect={() => onChoose(origin.recipient)}
+        >
+          <HarnessMark harness={origin.harness} /> Original session
+        </DropdownMenuItem>
+      )}
+      {providers.length > 0 && (
+        <div className="px-2 py-1 text-xs text-ink-muted">Independent</div>
+      )}
+      {providers.map(({ recipient, label, harness, model, effort }) => (
+        <DropdownMenuItem
+          key={recipient.kind === "independent" ? recipient.provider : "origin"}
+          disabled={disabled}
+          className="flex-row items-center gap-2"
+          title={label}
           onSelect={() => onChoose(recipient)}
         >
-          {recipient.kind === "origin" ? (
-            <Monitor className="size-3.5" />
-          ) : (
-            <span aria-hidden="true">
-              <HarnessMark harness={harness} />
-            </span>
-          )}
+          <HarnessMark harness={harness} />
           <span className="grid min-w-0 gap-0.5">
-            <span className="break-words font-medium">
-              {recipient.kind === "origin" ? "Original session" : label}
-            </span>
-            <span className="break-words text-xs text-ink-muted">
-              {recipient.kind === "origin"
-                ? `${harness} · Linked · Activity unknown`
-                : `Independent · ${loginLabel(login)} · ${modelSummary(model, effort)}`}
+            {label !== harness && (
+              <span className="break-words font-medium">{label}</span>
+            )}
+            <span className="break-words text-xs text-ink-soft">
+              {modelSummary(model, effort)}
             </span>
           </span>
         </DropdownMenuItem>
@@ -50,4 +53,5 @@ export function RecipientItems({ onChoose, action }: RecipientItemsProps) {
 type RecipientItemsProps = {
   action: string;
   onChoose: (recipient: Recipient) => void;
+  disabled?: boolean;
 };

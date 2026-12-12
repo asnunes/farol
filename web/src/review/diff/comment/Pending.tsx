@@ -1,6 +1,6 @@
 import { RecipientMenu } from "@/review/RecipientMenu";
-import { useDefaultRecipient, useHasRecipients } from "@/hooks/useRecipients";
-import { HarnessMark } from "@/components/HarnessMark";
+import { RecipientMark } from "@/review/RecipientMark";
+import { useHasRecipients } from "@/hooks/useRecipients";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +20,6 @@ import type { CommentView, RemotePendingView } from "@/api";
  * request's page or left by a thread that was closed: then there is no
  * conversation to ask the agent from. */
 export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
-  const destination = useDefaultRecipient();
   const hasRecipients = useHasRecipients();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState("");
@@ -164,18 +163,11 @@ export function Pending({ id, thread, remote, actions, busy }: PendingProps) {
                     variant="outline"
                     size="xs"
                     className="h-6 px-2 font-sans"
+                    aria-label={`Ask ${actions.agent} about it`}
+                    title={`Ask ${actions.agent} about it`}
                     onClick={() => void actions.send(thread.id)}
                   >
-                    Ask{" "}
-                    <span aria-hidden={!!destination}>
-                      <HarnessMark
-                        harness={actions.agent}
-                        className="text-current"
-                      />
-                    </span>{" "}
-                    {destination
-                      ? `${actions.agent} · ${destination.recipient.kind === "origin" ? "Original" : "Independent"}`
-                      : "about it"}
+                    Ask <RecipientMark agent={actions.agent} />
                   </Button>
                 )}
                 <RecipientMenu

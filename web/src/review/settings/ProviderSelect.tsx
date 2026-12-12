@@ -35,7 +35,8 @@ export function ProviderSelect({
           )}
         {providers.map((p) => (
           <option key={p.id} value={p.id} disabled={!p.available}>
-            {p.label} · {p.status}
+            {p.label}
+            {!p.available && ` · ${p.status}`}
           </option>
         ))}
       </select>

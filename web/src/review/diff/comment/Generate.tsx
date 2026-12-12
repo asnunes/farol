@@ -1,6 +1,6 @@
 import type { PendingRequest } from "@/hooks/usePending";
 import type { Recipient } from "@/wire/Recipient";
-import { useDefaultRecipient } from "@/hooks/useRecipients";
+import { RecipientMark } from "@/review/RecipientMark";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import { RecipientItems } from "@/review/RecipientItems";
 import { useId, useState } from "react";
@@ -22,7 +22,6 @@ import { Textarea } from "@/components/ui/textarea";
  * wants a word added just this once: the click already is the plain case, so
  * a menu offering it again would be a second way to do the same thing. */
 export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
-  const destination = useDefaultRecipient("thread.pending");
   const [asking, setAsking] = useState(false);
   const [note, setNote] = useState("");
   const busy = Boolean(pending);
@@ -119,8 +118,7 @@ export function Generate({ label, onGenerate, agent, pending }: GenerateProps) {
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
           {label}
-          {destination &&
-            ` · ${destination.recipient.kind === "origin" ? "Original session" : destination.label}`}
+          <RecipientMark agent={agent} action="thread.pending" />
         </LoadingButton>
       )}
       <DropdownMenu>

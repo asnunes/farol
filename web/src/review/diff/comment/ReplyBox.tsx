@@ -1,5 +1,5 @@
 import type { ReplyAction } from "@/hooks/useComments";
-import { AgentHint } from "@/review/AgentHint";
+import { RecipientMark } from "@/review/RecipientMark";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { useEffect, useRef, useState } from "react";
@@ -52,7 +52,6 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
           }
         }}
       />
-      <AgentHint agent={agent} />
       <div className="flex gap-2">
         <LoadingButton
           size="xs"
@@ -83,13 +82,14 @@ export function ReplyBox({ active, agent, onReply, onCancel }: ReplyBoxProps) {
               disabled={!text.trim() || saving}
               onClick={() => void save(true)}
             >
-              Reply &amp; send
+              Reply &amp; send <RecipientMark agent={agent} />
             </LoadingButton>
           )}
           <RecipientMenu
             label="Reply & send"
             standalone={!agent}
-            disabled={!text.trim() || saving}
+            empty={!text.trim()}
+            disabled={saving}
             onChoose={(to) => void save(true, to)}
           />
         </span>

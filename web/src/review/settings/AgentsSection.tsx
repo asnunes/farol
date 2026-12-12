@@ -22,7 +22,8 @@ export function AgentsSection({
   const providers =
     view?.providers.map((p) => ({
       ...p,
-      available: p.available && logins.data?.[p.id] !== "signed-out",
+      installed: p.available,
+      available: p.available && logins.data?.[p.id] === "signed-in",
       status: !p.available
         ? "Executable unavailable"
         : logins.isFetching
@@ -95,43 +96,44 @@ export function AgentsSection({
                   in the provider environment, then check sign-in again.
                 </p>
               )}
-              {provider.available && (
-                <div className="pb-5 pl-6 text-sm">
-                  <div className="mb-2 flex items-center justify-between gap-2">
-                    <h3 className="font-medium">Models</h3>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => refresh(provider.id)}
-                    >
-                      <RefreshCw className="size-3.5" />
-                      Refresh models
-                    </Button>
+              {provider.installed &&
+                logins.data?.[provider.id] !== "signed-out" && (
+                  <div className="pb-5 pl-6 text-sm">
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <h3 className="font-medium">Models</h3>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => refresh(provider.id)}
+                      >
+                        <RefreshCw className="size-3.5" />
+                        Refresh models
+                      </Button>
+                    </div>
+                    {provider.catalog.diagnostic ? (
+                      <p className="text-ink-muted">
+                        {provider.catalog.diagnostic}
+                      </p>
+                    ) : provider.catalog.models.length ? (
+                      <ul className="divide-y divide-rule">
+                        {provider.catalog.models.map((m) => (
+                          <li
+                            key={m.id}
+                            className="flex flex-wrap justify-between gap-x-3 py-2"
+                          >
+                            <span>{m.label}</span>
+                            <code className="break-all text-xs text-ink-muted">
+                              {m.id}
+                            </code>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-ink-muted">No models reported.</p>
+                    )}
                   </div>
-                  {provider.catalog.diagnostic ? (
-                    <p className="text-ink-muted">
-                      {provider.catalog.diagnostic}
-                    </p>
-                  ) : provider.catalog.models.length ? (
-                    <ul className="divide-y divide-rule">
-                      {provider.catalog.models.map((m) => (
-                        <li
-                          key={m.id}
-                          className="flex flex-wrap justify-between gap-x-3 py-2"
-                        >
-                          <span>{m.label}</span>
-                          <code className="break-all text-xs text-ink-muted">
-                            {m.id}
-                          </code>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <p className="text-ink-muted">No models reported.</p>
-                  )}
-                </div>
-              )}
+                )}
             </article>
           ))}
         </section>

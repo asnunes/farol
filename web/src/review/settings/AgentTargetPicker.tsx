@@ -51,7 +51,7 @@ export function AgentTargetPicker({
             )}
           </span>
           <span className="font-medium">{name}</span>
-          {provider && (
+          {provider && !provider.available && (
             <span className="text-ink-muted">{provider.status}</span>
           )}
           {caption && <span className="text-ink-soft">{caption}</span>}

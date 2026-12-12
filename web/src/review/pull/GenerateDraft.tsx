@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useDefaultRecipient, useRecipientLabel } from "@/hooks/useRecipients";
+import { RecipientMark } from "@/review/RecipientMark";
 import { RecipientMenu } from "@/review/RecipientMenu";
 import type { Recipient } from "@/wire/Recipient";
 import { Sparkles } from "lucide-react";
@@ -40,7 +41,7 @@ export function GenerateDraft({
           onClick={() => send()}
         >
           <Sparkles className="size-3.5" aria-hidden="true" />
-          Generate{destination && ` · ${destination.label}`}
+          Generate{agent && <RecipientMark agent={agent} action="pull.draft" />}
         </LoadingButton>
       )}
       <RecipientMenu
