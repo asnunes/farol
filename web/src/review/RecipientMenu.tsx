@@ -49,8 +49,12 @@ export function RecipientMenu({
           <Button
             type="button"
             size="xs"
-            variant="outline"
-            className="min-w-0 gap-1.5 bg-surface"
+            variant={selected ? "ghost" : "outline"}
+            className={
+              selected
+                ? "min-w-0 gap-1.5 font-normal text-ink-muted hover:bg-ink/5 hover:text-ink"
+                : "min-w-0 gap-1.5 bg-surface"
+            }
             disabled={disabled}
             aria-label={
               selected
@@ -61,13 +65,16 @@ export function RecipientMenu({
           >
             {selected ? (
               <>
-                <HarnessMark harness={selected.harness} />
+                <HarnessMark
+                  harness={selected.harness}
+                  className="text-current"
+                />
                 <span className="max-w-36 truncate">{name}</span>
               </>
             ) : (
               "Connect agent"
             )}
-            <ChevronDown className="size-3.5" aria-hidden="true" />
+            <ChevronDown className="size-3 opacity-75" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent
