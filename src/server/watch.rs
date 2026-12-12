@@ -506,8 +506,6 @@ mod tests {
     fn news_of_one_kind_does_not_swallow_news_of_another() {
         // A comment write must not silence a map written immediately afterwards.
         let dir = tempfile::tempdir().unwrap();
-        let maps = dir.path().join("farol").join("x").join("maps");
-        std::fs::create_dir_all(&maps).unwrap();
 
         let (tx, mut rx) = broadcast::channel(16);
         let _watch = spawn(dir.path().to_path_buf(), tx);
@@ -525,6 +523,9 @@ mod tests {
             "the watcher has to be awake, or the map below proves nothing"
         );
 
+        // macOS can deliver the directory creation itself as a map event.
+        let maps = dir.path().join("farol/x/maps");
+        std::fs::create_dir_all(&maps).unwrap();
         let map = maps.join("abc123.json");
         assert_eq!(
             nudged_by(|| std::fs::write(&map, "{}").unwrap(), &mut rx).as_deref(),
