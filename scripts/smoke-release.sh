@@ -48,7 +48,7 @@ git commit -qm change
 if [[ $(uname -s) == Linux ]]; then
     started=$("$binary" open --name package-review --initial-port 0)
 else
-    started=$("$binary" open --name package-review --initial-port 0 --no-browser)
+    started=$("$binary" open --name package-review --initial-port 0 --no-open)
 fi
 printf '%s\n' "$started"
 port=$(printf '%s\n' "$started" | sed -n 's/.*http:\/\/127\.0\.0\.1:\([0-9][0-9]*\).*/\1/p')
@@ -71,7 +71,7 @@ curl -fsS --max-time 10 "$url$style" > "$work/app.css"
 if [[ $(uname -s) == Linux ]]; then
     reused=$("$binary" open --name package-review)
 else
-    reused=$("$binary" open --name package-review --no-browser)
+    reused=$("$binary" open --name package-review --no-open)
 fi
 [[ "$reused" == *"reading at $url/r/repo/package-review"* ]]
 "$binary" reviews close repo/package-review

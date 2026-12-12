@@ -293,7 +293,7 @@ farol config set open-browser false
 farol config set send-instruction "Answer it. Leave it open."
 farol config reset send-instruction
 farol open --open
-farol open --no-browser
+farol open --no-open
 ```
 
 `farol config list` shows the settings available on this system, including their
@@ -315,7 +315,7 @@ The review's **Settings** button reads and writes the same preferences; a text
 setting is saved with its **Save** button. The send instruction is read on every
 Send, so a change counts on the next press. Changes to opening the browser
 apply to future `farol open` invocations, including when reusing a running
-server. `--open` and `--no-browser` override the saved value for one invocation;
+server. `--open` and `--no-open` override the saved value for one invocation;
 they cannot be combined. Configuration commands work outside a repository.
 
 Each invocation replaces the previous comparison options. `--initial-port` chooses a

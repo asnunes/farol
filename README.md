@@ -79,7 +79,7 @@ farol open
 
 On macOS the browser opens automatically. Save your preference with
 `farol config set open-browser false`, or change **Open browser automatically**
-in the review's **Settings**. Use `--open` or `--no-browser` with `farol open` to
+in the review's **Settings**. Use `--open` or `--no-open` with `farol open` to
 override it for one invocation. On Linux, open the printed URL.
 To link an agent to an existing review, ask it to run `farol connect` in that
 worktree. [Choose a destination for Ask](docs/usage.md#ask-the-agent) or set

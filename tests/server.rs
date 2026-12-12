@@ -57,7 +57,7 @@ impl Serving {
         // Each test owns its listener and gets an ephemeral port.
         let mut args = vec![
             "open".to_string(),
-            "--no-browser".to_string(),
+            "--no-open".to_string(),
             "--foreground".to_string(),
             "--initial-port".to_string(),
             "0".to_string(),
@@ -443,7 +443,7 @@ fn the_local_page_and_cli_can_still_read_and_update_the_review() {
         );
     }
     assert_eq!(s.json("/api/review")["viewedFiles"], 1);
-    let result = s.repo.ok(&["open", "--no-browser", "--no-watch"]);
+    let result = s.repo.ok(&["open", "--no-open", "--no-watch"]);
     assert!(
         result.contains(&s.url("")),
         "the CLI must reuse its existing server: {result}"
@@ -1282,10 +1282,10 @@ fn explicit_arguments_update_the_same_process_and_port() {
             "--foreground",
             "--initial-port",
             "0",
-            "--no-browser",
+            "--no-open",
         ],
-        vec!["open", "main", head.trim(), "--no-browser"],
-        vec!["open", "--no-browser", "--no-watch"],
+        vec!["open", "main", head.trim(), "--no-open"],
+        vec!["open", "--no-open", "--no-watch"],
     ] {
         let said = s.repo.ok(&args);
         assert!(said.contains(&s.url("")), "{said}");
@@ -1302,7 +1302,7 @@ fn explicit_arguments_update_the_same_process_and_port() {
         "omitted options restore CLI defaults"
     );
     let before = s.json("/api/review");
-    let error = s.repo.fails(&["open", "missing-ref", "--no-browser"]);
+    let error = s.repo.fails(&["open", "missing-ref", "--no-open"]);
     assert!(error.contains("missing-ref"), "{error}");
     assert_eq!(
         s.json("/api/review"),
@@ -1325,7 +1325,7 @@ fn changing_branches_reuses_the_worktree_and_reads_its_own_store() {
     assert_eq!(current["branch"], "feature/other");
     assert_eq!(current["blocks"][0]["context"], "the other branch");
     let pid = s.json("/health")["pid"].clone();
-    assert!(s.repo.ok(&["open", "--no-browser"]).contains(&s.url("")));
+    assert!(s.repo.ok(&["open", "--no-open"]).contains(&s.url("")));
     assert_eq!(s.json("/health")["pid"], pid);
     assert!(s.repo.ok(&["reviews"]).contains("feature/other"));
 }
@@ -1337,32 +1337,32 @@ fn a_symbolic_head_follows_changes_but_an_explicit_commit_stays_selected() {
         .as_str()
         .unwrap()
         .to_string();
-    s.repo.ok(&["open", "main", &original, "--no-browser"]);
+    s.repo.ok(&["open", "main", &original, "--no-open"]);
     s.repo
         .git(&["commit", "--allow-empty", "-qm", "advance", "--no-gpg-sign"]);
     s.repo.derive();
     assert_eq!(s.json("/api/review")["generatedAt"], original);
-    s.repo.ok(&["open", "main", "HEAD", "--no-browser"]);
+    s.repo.ok(&["open", "main", "HEAD", "--no-open"]);
     assert_ne!(s.json("/api/review")["generatedAt"], original);
 }
 
 #[test]
 fn a_direct_comparison_uses_the_updated_window() {
     let s = Serving::new();
-    s.repo.ok(&["open", "--no-browser"]);
+    s.repo.ok(&["open", "--no-open"]);
     s.repo.write("src/a.rs", "uncommitted edit\n");
     assert!(
         !s.get("/api/file?path=src/a.rs")
             .contains("uncommitted edit"),
         "only commits are reviewed: work on disk stays out of the diff"
     );
-    s.repo.ok(&["open", "HEAD", "--direct", "--no-browser"]);
+    s.repo.ok(&["open", "HEAD", "--direct", "--no-open"]);
     assert_eq!(
         s.probe("GET", "/api/file?path=src/a.rs", None).0,
         400,
         "HEAD compared with itself has no changed files"
     );
-    s.repo.ok(&["open", "main", "--no-browser"]);
+    s.repo.ok(&["open", "main", "--no-open"]);
     assert_eq!(s.probe("GET", "/api/file?path=src/a.rs", None).0, 200);
 }
 
@@ -1372,7 +1372,7 @@ fn reaching_a_worktree_through_a_symlink_reuses_its_canonical_identity() {
     let alias_dir = tempfile::tempdir().unwrap();
     let alias = alias_dir.path().join("review");
     std::os::unix::fs::symlink(s.repo.path(), &alias).unwrap();
-    let result = s.repo.farol_in(&alias, &["open", "main", "--no-browser"]);
+    let result = s.repo.farol_in(&alias, &["open", "main", "--no-open"]);
     assert!(
         result.status.success(),
         "{}",
@@ -1387,13 +1387,7 @@ fn removing_the_first_checkout_leaves_the_other_repository_readable() {
     let first = mapped();
     let second = mapped();
     let mut child = first
-        .command(&[
-            "open",
-            "--initial-port",
-            "0",
-            "--foreground",
-            "--no-browser",
-        ])
+        .command(&["open", "--initial-port", "0", "--foreground", "--no-open"])
         .env("FAROL_STATE_DIR", second.state_dir())
         .stdout(Stdio::piped())
         .spawn()
@@ -1406,9 +1400,7 @@ fn removing_the_first_checkout_leaves_the_other_repository_readable() {
         port,
         id: first_id.clone(),
     };
-    server
-        .repo
-        .ok(&["open", "--no-browser", "--name", "second"]);
+    server.repo.ok(&["open", "--no-open", "--name", "second"]);
     drop(first);
     let rows = server.json("/api/sessions");
     let first = rows
@@ -1448,7 +1440,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     assert!(derive.status.success());
     let start = s
         .repo
-        .farol_in(linked.path(), &["open", "--no-browser", "--no-watch"]);
+        .farol_in(linked.path(), &["open", "--no-open", "--no-watch"]);
     assert!(
         start.status.success(),
         "{}",
@@ -1491,7 +1483,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     let inbox = Inbox::new();
     let opened = s
         .repo
-        .command(&["open", "--no-browser"])
+        .command(&["open", "--no-open"])
         .current_dir(linked.path())
         .envs(inbox.env())
         .output()
@@ -1514,10 +1506,9 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
             .unwrap()
             .contains("Linked worktree only")
     );
-    let renamed = s.repo.farol_in(
-        linked.path(),
-        &["open", "--name", "renamed", "--no-browser"],
-    );
+    let renamed = s
+        .repo
+        .farol_in(linked.path(), &["open", "--name", "renamed", "--no-open"]);
     assert!(renamed.status.success());
     assert_eq!(s.json(&format!("{uri}/review"))["branch"], "feature/linked");
     let stable = format!(
@@ -1528,7 +1519,7 @@ fn linked_worktrees_share_a_port_but_have_independent_reviews() {
     assert_eq!(s.probe("GET", &stable, None).0, 307);
     assert!(
         s.repo
-            .fails(&["open", "--name", "renamed", "--no-browser"])
+            .fails(&["open", "--name", "renamed", "--no-open"])
             .contains("already open")
     );
     drop(linked);
@@ -1604,13 +1595,7 @@ fn shared_ref_changes_reach_a_linked_worktree_and_its_next_read() {
             .success()
     );
     let mut child = repo
-        .command(&[
-            "open",
-            "--foreground",
-            "--no-browser",
-            "--initial-port",
-            "0",
-        ])
+        .command(&["open", "--foreground", "--no-open", "--initial-port", "0"])
         .current_dir(linked.path())
         .stdout(Stdio::piped())
         .spawn()
@@ -1665,7 +1650,7 @@ fn serve_will_not_start_without_a_map() {
     let repo = Repo::new();
     repo.feature();
 
-    let out = repo.farol(&["open", "--initial-port", "0", "--no-browser", "--no-watch"]);
+    let out = repo.farol(&["open", "--initial-port", "0", "--no-open", "--no-watch"]);
 
     assert!(!out.status.success());
     let err = String::from_utf8_lossy(&out.stderr);
@@ -1700,7 +1685,7 @@ fn serve_refuses_a_port_that_is_already_taken() {
         "open",
         "--initial-port",
         &port.to_string(),
-        "--no-browser",
+        "--no-open",
         "--no-watch",
     ]);
 
@@ -1727,7 +1712,7 @@ impl Detached {
 
     /// Start one and read back the port it announced.
     fn start(repo: &Repo) -> u16 {
-        let out = repo.farol(&["open", "--no-browser", "--no-watch", "--initial-port", "0"]);
+        let out = repo.farol(&["open", "--no-open", "--no-watch", "--initial-port", "0"]);
         assert!(
             out.status.success(),
             "serve should have returned:\n{}",
@@ -2241,7 +2226,7 @@ fn the_shared_server_advances_the_review_queue_without_bypassing_the_active_sess
     }
     // With the fixture's watcher disabled, reopening supplies the comments
     // notification after both replies have reached disk.
-    s.repo.ok(&["open", "--no-browser", "--no-watch"]);
+    s.repo.ok(&["open", "--no-open", "--no-watch"]);
     assert!(
         inbox.next()[1]["message"]["content"]
             .as_str()
@@ -2384,7 +2369,7 @@ fn connect_only_attaches_an_agent_to_the_open_worktree() {
 fn a_second_serve_from_another_session_redirects_where_comments_go() {
     let s = Serving::new();
     let inbox = Inbox::new();
-    let mut again = s.repo.command(&["open", "--no-browser"]);
+    let mut again = s.repo.command(&["open", "--no-open"]);
     for (name, value) in inbox.env() {
         again.env(name, value);
     }
@@ -2404,7 +2389,7 @@ fn a_second_serve_from_another_session_redirects_where_comments_go() {
 
     // A plain terminal knows no session, which is not the same as there being
     // none: the one already known stays.
-    let plain = s.repo.ok(&["open", "--no-browser"]);
+    let plain = s.repo.ok(&["open", "--no-open"]);
     assert!(plain.contains("/r/"));
     assert_eq!(s.json("/api/comments")["agent"], "Claude Code");
 }
