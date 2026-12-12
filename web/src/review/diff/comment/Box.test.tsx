@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { OpenAgentSettings, ReviewRecipients } from "@/hooks/useRecipients";
+import { bindSession } from "@/lib/session";
 import { Box } from "./Box";
 import { threadOn } from "./quoted";
 
@@ -53,8 +54,17 @@ describe("the box a comment is written in", () => {
   });
 
   it("offers both connection paths when the review has no agents", async () => {
+    bindSession({
+      id: "test",
+      repo: "cart",
+      alias: "shipping",
+      key: "cart",
+      branch: "feat/shipping",
+      base: "main",
+      root: "/work/Cart API",
+      available: true,
+    });
     const open = vi.fn();
-
     const send = vi.fn();
 
     const editor = (linked: boolean) => (
@@ -98,7 +108,27 @@ describe("the box a comment is written in", () => {
     expect(await screen.findByText("Configure providers")).toBeTruthy();
     fireEvent.click(screen.getByText("Connect original session"));
     expect(await screen.findByText("Waiting for connection…")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy prompt" })).toBeTruthy();
+
+    const preview = screen.getByRole<HTMLTextAreaElement>("textbox", {
+      name: "Connection prompt",
+    });
+
+    expect(preview.readOnly).toBe(true);
+    expect(preview.value).toContain("farol connect");
+    expect(preview.value).toContain("/work/Cart API");
+    expect(preview.value).toContain("feat/shipping");
+    const writeText = vi.fn().mockResolvedValue(undefined);
+
+    vi.stubGlobal("navigator", { clipboard: { writeText } });
+    try {
+      expect(writeText).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Copy prompt" }));
+      expect(writeText).toHaveBeenCalledWith(preview.value);
+      expect(await screen.findByText("Copied")).toBeTruthy();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+
     rerender(editor(true));
     expect(await screen.findByText("Original")).toBeTruthy();
     expect(screen.queryByRole("dialog")).toBeNull();
